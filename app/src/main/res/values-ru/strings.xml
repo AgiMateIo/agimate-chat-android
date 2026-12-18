@@ -153,8 +153,12 @@
     <string name="chat_draft_label">Черновик</string>
     <string name="draft_attachments_gone">Часть вложений больше недоступна — они убраны</string>
     <string name="chat_attachment_uploading">загружается…</string>
-    <string name="chat_empty_title">Напишите первое сообщение</string>
-    <string name="chat_empty_description">Обычным языком — как человеку. Можно приложить фото или документ.</string>
+    <string name="chat_recent_sessions">Недавние диалоги</string>
+    <string name="chat_try_starters">С чего начать</string>
+    <string name="chat_sections_label">Разделы нового чата</string>
+    <string name="chat_show_other_sessions">Показать другие</string>
+    <string name="chat_no_messages">Сообщений пока нет — поздоровайтесь!</string>
+    <string name="chat_starter_from_skill">из навыка «%1$s»</string>
     <string name="chat_starter_hide">Скрыть подсказку</string>
     <string name="chat_input_hint">Сообщение</string>
     <string name="chat_composer_closed">Сессия закрыта. Чтобы продолжить разговор, начните новый чат.</string>
@@ -328,6 +332,12 @@
     <string name="chat_view_waiting">Ждём результат…</string>
     <string name="chat_view_unavailable">Вью больше недоступна</string>
 
+    <plurals name="chat_more_starters">
+        <item quantity="one">Ещё %1$d подсказка</item>
+        <item quantity="few">Ещё %1$d подсказки</item>
+        <item quantity="many">Ещё %1$d подсказок</item>
+        <item quantity="other">Ещё %1$d подсказки</item>
+    </plurals>
     <plurals name="chat_progress_more">
         <item quantity="one">%1$s · ещё %2$d</item>
         <item quantity="few">%1$s · ещё %2$d</item>

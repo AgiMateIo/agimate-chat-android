@@ -160,9 +160,13 @@
     <string name="chat_draft_label">Draft</string>
     <string name="draft_attachments_gone">Some attachments are no longer available and were removed</string>
     <string name="chat_attachment_uploading">uploading…</string>
-    <string name="chat_empty_title">Write the first message</string>
-    <string name="chat_empty_description">In plain words — the way you would write to a person. You can attach a photo or a document.</string>
-    <string name="chat_starter_hide">Hide suggestion</string>
+    <string name="chat_recent_sessions">Recent chats</string>
+    <string name="chat_try_starters">Start with</string>
+    <string name="chat_sections_label">New chat sections</string>
+    <string name="chat_show_other_sessions">Show others</string>
+    <string name="chat_no_messages">No messages yet — say hello!</string>
+    <string name="chat_starter_from_skill">from the %1$s skill</string>
+    <string name="chat_starter_hide">Hide this suggestion</string>
     <string name="chat_input_hint">Message</string>
     <string name="chat_composer_closed">This session is closed. Start a new chat to continue the conversation.</string>
     <string name="chat_composer_agent_disabled">The agent is off</string>
@@ -343,6 +347,10 @@
     <string name="chat_view_waiting">Waiting for the result…</string>
     <string name="chat_view_unavailable">This view is no longer available</string>
 
+    <plurals name="chat_more_starters">
+        <item quantity="one">%1$d more suggestion</item>
+        <item quantity="other">%1$d more suggestions</item>
+    </plurals>
     <!--
       Число со словом после него — форма, зависящая от количества. В английском и русском «more» и
       «ещё» не склоняются, и все варианты здесь совпадают; объявлены они всё равно, потому что в

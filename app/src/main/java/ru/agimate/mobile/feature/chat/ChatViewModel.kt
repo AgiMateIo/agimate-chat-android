@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -166,7 +167,9 @@ data class ChatUiState(
      * загрузилась, пустота ещё ничего не значит.
      */
     val visibleStarters: Starters?
-        get() = starters?.takeIf { !loading && error == null && items.isEmpty() && !it.isEmpty }
+        get() = starters?.takeIf {
+            !closed && !loading && error == null && items.isEmpty() && !isRunning && !it.isEmpty
+        }
 
     /** Подсказка — то же сообщение: куда нельзя писать, туда нельзя и нажать. */
     val canSendStarter: Boolean
@@ -259,6 +262,9 @@ class ChatViewModel @Inject constructor(
     private var nextPage = 0
     private var loadOlderJob: Job? = null
 
+    /** Срок ожидания подсказок: ответ отменяет его раньше, чем пустой экран успеет мигнуть. */
+    private var startersPendingJob: Job? = null
+
     /** Дело с файлом — одно за раз; строка о нём — тоже одна. */
     private var fileJob: Job? = null
 
@@ -318,11 +324,14 @@ class ChatViewModel @Inject constructor(
         observeInlineViews()
         resolveEntry()
         routeAgentId?.let(::learnAgent)
-        // Агента может не оказаться вовсе, а подсказки — не прийти: пустой чат не должен ждать их
-        // дольше, чем человек готов смотреть на одну аватарку.
+        // Подсказки просим один раз, когда экран действительно оказался пустым: на непустой
+        // переписке они не нужны, а пока история грузится или решается вход, просить рано.
         viewModelScope.launch {
-            delay(STARTERS_WAIT_MS)
-            _state.update { it.copy(startersPending = false) }
+            _state.first {
+                it.agentId != null && !it.loading && it.error == null && it.entryError == null &&
+                    it.items.isEmpty() && !it.isRunning && !it.closed && !it.resolvingSessions
+            }
+            loadStarters(checkNotNull(_state.value.agentId))
         }
     }
 
@@ -953,7 +962,6 @@ class ChatViewModel @Inject constructor(
         inlineViews.setAgentId(agentId)
         _state.update { it.copy(agentId = agentId) }
         startSessionsController(agentId)
-        loadStarters(agentId)
         // Переименовать могли и в другом чате этого агента, лежащем выше в стеке.
         viewModelScope.launch {
             agentNames.of(agentId).collect { name -> _state.update { it.copy(agentName = name) } }
@@ -1061,13 +1069,24 @@ class ChatViewModel @Inject constructor(
     // ---------------------------------------------------------------- подсказки
 
     /**
-     * Приветствие и подсказки — один раз на экран, вместе с [learnAgent]. Запрашиваются, даже если переписка окажется не
-     * пустой: ждать истории значило бы показывать их с задержкой ровно там, где они нужны. Не
-     * пришли — пустой чат остаётся прежним, ошибку показывать не о чем.
+     * Приветствие и подсказки — один раз на пустой экран. Не пришли — пустой чат обходится без них,
+     * ошибку показывать не о чем.
+     *
+     * Ждём их недолго: пустая переписка приходит раньше подсказок, и общее приглашение успевало бы
+     * мелькнуть перед приветствием. Пока ждём, экран не показывает плейсхолдер; после срока —
+     * показывает то, что есть.
      */
     private fun loadStarters(agentId: String) {
+        startersPendingJob?.cancel()
+        _state.update { it.copy(startersPending = true) }
+        startersPendingJob = viewModelScope.launch {
+            delay(STARTERS_WAIT_MS)
+            _state.update { it.copy(startersPending = false) }
+        }
         viewModelScope.launch {
             val starters = runCatching { agents.forChat(agentId) }.getOrNull()
+            startersPendingJob?.cancel()
+            startersPendingJob = null
             _state.update { it.copy(starters = starters, startersPending = false) }
         }
     }

@@ -16,16 +16,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,6 +89,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
@@ -130,7 +127,6 @@ import ru.agimate.mobile.core.views.ViewCsp
 import ru.agimate.mobile.core.views.ViewHostContext
 import ru.agimate.mobile.core.views.viewHostContext
 import ru.agimate.mobile.data.agents.Starter
-import ru.agimate.mobile.data.agents.Starters
 import ru.agimate.mobile.data.views.ToolCallDescriptor
 import ru.agimate.mobile.data.webchat.Attachment
 import ru.agimate.mobile.data.webchat.ChatMessage
@@ -421,17 +417,88 @@ fun ChatScreen(
                         onRetry = onRetryLoad,
                     )
 
-                    state.items.isEmpty() -> EmptyChatHint(
-                        agentName = state.agentName,
-                        starters = state.visibleStarters,
-                        pending = state.startersPending,
-                        // Закрытой переписке и выключенному агенту подсказки не показываем,
-                        // а во время отправки оставляем на месте, но неактивными.
-                        startersAvailable = state.agentEnabled && !state.closed,
-                        startersEnabled = state.canSendStarter,
-                        onStarter = onStarter,
-                        onHideStarter = onHideStarter,
-                    )
+                    state.items.isEmpty() -> {
+                        val starters = state.visibleStarters
+                        val hasGreeting = starters?.greeting?.isNotBlank() == true
+                        val hasStarters = starters?.items?.isNotEmpty() == true
+                        val hasRecents = state.sessions.sessions.isNotEmpty()
+                        val sessionsLoading =
+                            state.sessions.loading && state.sessions.sessions.isEmpty()
+                        val sessionsError = state.sessions.error != null
+                        val isEmpty = !state.loading && state.items.isEmpty() &&
+                            !state.isRunning && state.error == null
+                        val mode = emptyChatMode(
+                            isEmpty = isEmpty,
+                            isDraft = state.isDraft,
+                            closed = state.closed,
+                            hasGreeting = hasGreeting,
+                            hasStarters = hasStarters,
+                            startersPending = state.startersPending,
+                            sessionsLoading = sessionsLoading,
+                            sessionsError = sessionsError,
+                            hasRecents = hasRecents,
+                        )
+                        val greeting = starters?.greeting?.takeIf { it.isNotBlank() }
+                        val startersList = starters?.items.orEmpty()
+                        val resources = LocalContext.current.resources
+                        val moreLabel: (Int) -> String = remember(resources) {
+                            { count ->
+                                resources.getQuantityString(
+                                    R.plurals.chat_more_starters,
+                                    count,
+                                    count,
+                                )
+                            }
+                        }
+                        when (mode) {
+                            // Подсказки ещё в пути: пустой экран ждёт, чтобы плейсхолдер не
+                            // мелькнул перед приветствием.
+                            null -> Unit
+
+                            EmptyChatMode.Placeholder -> EmptyChatPlaceholder()
+
+                            EmptyChatMode.StartersOnly -> EmptyChatColumn {
+                                ChatIntro(agentName = state.agentName, greeting = greeting)
+                                if (startersList.isNotEmpty()) {
+                                    Spacer(Modifier.height(AgiTheme.spacing.lg))
+                                    StarterList(
+                                        starters = startersList,
+                                        enabled = state.canSendStarter,
+                                        onStarter = onStarter,
+                                        onHideStarter = onHideStarter,
+                                        showMoreLabel = moreLabel,
+                                    )
+                                }
+                            }
+
+                            EmptyChatMode.Sections -> EmptyChatColumn {
+                                ChatIntro(agentName = state.agentName, greeting = greeting)
+                                Spacer(Modifier.height(AgiTheme.spacing.lg))
+                                ChatSections(
+                                    recentSessions = state.sessions.sessions,
+                                    hasMoreSessions = !state.sessions.endReached,
+                                    sessionsLoading = sessionsLoading,
+                                    sessionsError = state.sessions.error,
+                                    activeSessionId = state.activeSessionId,
+                                    drafts = state.drafts,
+                                    starters = startersList,
+                                    startersEnabled = state.canSendStarter,
+                                    canNavigate = state.canNavigateAway,
+                                    onSelectSession = { id ->
+                                        if (state.canNavigateAway) {
+                                            state.sessions.sessions
+                                                .firstOrNull { it.sessionId == id }
+                                                ?.let(onSelectSession)
+                                        }
+                                    },
+                                    onShowSessions = { drawerOpen = true },
+                                    onStarter = onStarter,
+                                    onHideStarter = onHideStarter,
+                                    onRetrySessions = onRetrySessions,
+                                )
+                            }
+                        }
+                    }
 
                     else -> LazyColumn(
                         state = listState,
@@ -948,9 +1015,11 @@ private fun ChatHeader(
                             style = AgiTheme.typography.body,
                         )
                     },
-                    // Без агента черновик нечем адресовать; на открытом черновике пункт
-                    // остаётся видимым, но ничего не делает.
-                    enabled = !state.sending && state.agentKnown,
+                    // Без агента черновик нечем адресовать; пока вход не разрешён или упал,
+                    // экран занят заглушкой/ошибкой и пункт не должен обещать переход. На
+                    // открытом черновике он остаётся видимым, но ничего не делает.
+                    enabled = !state.sending && state.agentKnown &&
+                        !state.resolvingSessions && state.entryError == null,
                     onClick = {
                         menuOpen = false
                         if (!state.isDraft) onNewChat()
@@ -1530,187 +1599,6 @@ private fun OlderPageError(message: String, onRetry: () -> Unit) {
             text = stringResource(R.string.action_retry),
             onClick = onRetry,
         )
-    }
-}
-
-/**
- * Пустая переписка. Приветствие агента — не реплика: пузырём оно не рисуется и в историю не
- * попадает. Без него остаётся общее приглашение написать.
- *
- * Прокрутка — потому что приветствие бывает до тысячи знаков, а подсказок до десятка своих плюс
- * навыков: с клавиатурой на экране всё это в высоту не влезает.
- */
-@Composable
-private fun EmptyChatHint(
-    agentName: String,
-    starters: Starters?,
-    /** Подсказки в пути: только аватар, чтобы общее приглашение не мелькнуло перед приветствием. */
-    pending: Boolean,
-    /** Закрыта переписка или выключен агент — подсказок нет вовсе. */
-    startersAvailable: Boolean,
-    /** Идёт отправка — карточки видны, но нажать и скрыть их нельзя. */
-    startersEnabled: Boolean,
-    onStarter: (Starter) -> Unit,
-    onHideStarter: (Starter) -> Unit,
-) {
-    val colors = AgiTheme.colors
-    val greeting = starters?.greeting
-    val items = starters?.items.orEmpty().takeIf { startersAvailable }.orEmpty()
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = AgiTheme.spacing.xl, vertical = AgiTheme.spacing.lg),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        AgentAvatar(name = agentName, size = 64.dp)
-        if (pending) return@Column
-        Spacer(Modifier.height(AgiTheme.spacing.lg))
-        if (greeting != null) {
-            Text(
-                text = greeting,
-                style = AgiTheme.typography.body,
-                color = colors.textPrimary,
-                textAlign = TextAlign.Center,
-            )
-        } else {
-            Text(
-                text = stringResource(R.string.chat_empty_title),
-                style = AgiTheme.typography.subtitle,
-                color = colors.textPrimary,
-            )
-            Spacer(Modifier.height(AgiTheme.spacing.sm))
-            Text(
-                text = stringResource(R.string.chat_empty_description),
-                style = AgiTheme.typography.secondary,
-                color = colors.textSecondary,
-                textAlign = TextAlign.Center,
-            )
-        }
-        if (items.isNotEmpty()) {
-            Spacer(Modifier.height(AgiTheme.spacing.lg))
-            StarterPager(
-                items = items,
-                enabled = startersEnabled,
-                onStarter = onStarter,
-                onHideStarter = onHideStarter,
-            )
-        }
-    }
-}
-
-/**
- * Подсказки — страницами по [STARTERS_PER_PAGE], листаются вбок. Своих у агента до десяти, да ещё
- * навыков: столбиком они выталкивали приветствие за верх экрана. Край следующей страницы
- * выглядывает, а точки под ней говорят, сколько их, — кнопка «ещё» при этом не нужна.
- */
-@Composable
-private fun StarterPager(
-    items: List<Starter>,
-    enabled: Boolean,
-    onStarter: (Starter) -> Unit,
-    onHideStarter: (Starter) -> Unit,
-) {
-    val pages = items.chunked(STARTERS_PER_PAGE)
-    val pagerState = rememberPagerState { pages.size }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        HorizontalPager(
-            state = pagerState,
-            // Одна страница — листать нечего, и выглядывать нечему.
-            contentPadding = PaddingValues(end = if (pages.size > 1) STARTER_PEEK else 0.dp),
-            pageSpacing = AgiTheme.spacing.sm,
-            verticalAlignment = Alignment.Top,
-            modifier = Modifier.fillMaxWidth(),
-        ) { page ->
-            Column(verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.sm)) {
-                pages.getOrNull(page).orEmpty().forEach { starter ->
-                    key(starter.key) {
-                        StarterChip(
-                            starter = starter,
-                            enabled = enabled,
-                            onClick = { onStarter(starter) },
-                            onHide = { onHideStarter(starter) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-        }
-        if (pages.size > 1) {
-            Spacer(Modifier.height(AgiTheme.spacing.md))
-            PageDots(count = pages.size, current = pagerState.currentPage)
-        }
-    }
-}
-
-@Composable
-private fun PageDots(count: Int, current: Int) {
-    val colors = AgiTheme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(AgiTheme.spacing.xs)) {
-        repeat(count) { index ->
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .background(
-                        if (index == current) colors.textSecondary else colors.hairline,
-                        CircleShape,
-                    )
-            )
-        }
-    }
-}
-
-private const val STARTERS_PER_PAGE = 3
-private val STARTER_PEEK = 32.dp
-
-/**
- * Подсказка показывается целиком, без многоточия: подсказки навыков из каталога пишут чужие люди, а
- * уходят они от имени человека — он должен видеть, что отправит. Сервер держит их в одну строку до
- * 150 знаков, так что больше двух-трёх строк чип не займёт.
- */
-@Composable
-private fun StarterChip(
-    starter: Starter,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    onHide: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = AgiTheme.colors
-    var menuOpen by remember { mutableStateOf(false) }
-    val shape = AgiShapes.bubble
-    Box(modifier) {
-        Text(
-            text = starter.text,
-            style = AgiTheme.typography.body,
-            color = if (enabled) colors.textPrimary else colors.textTertiary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(colors.surface, shape)
-                .border(1.dp, colors.hairline, shape)
-                .combinedClickable(
-                    enabled = enabled,
-                    onClick = onClick,
-                    // Скрыть можно только подсказку навыка — свою агент правит списком.
-                    onLongClick = if (starter.hideable && enabled) ({ menuOpen = true }) else null,
-                )
-                .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.sm),
-        )
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                enabled = enabled,
-                text = {
-                    Text(
-                        text = stringResource(R.string.chat_starter_hide),
-                        style = AgiTheme.typography.body,
-                    )
-                },
-                onClick = { menuOpen = false; onHide() },
-            )
-        }
     }
 }
 
