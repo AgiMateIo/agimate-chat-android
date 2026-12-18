@@ -124,6 +124,7 @@ import ru.agimate.mobile.data.agents.Starters
 import ru.agimate.mobile.data.views.ToolCallDescriptor
 import ru.agimate.mobile.data.webchat.Attachment
 import ru.agimate.mobile.data.webchat.ChatMessage
+import ru.agimate.mobile.data.webchat.ChatSession
 import ru.agimate.mobile.data.webchat.MessageStream
 import ru.agimate.mobile.data.webchat.WebchatRepository
 import ru.agimate.mobile.data.files.PendingAttachment
@@ -177,12 +178,17 @@ fun ChatScreen(
     /** Повторить загрузку переписки после отказа — с экрана ошибки, вместо пустой ленты. */
     onRetryLoad: () -> Unit,
     onReachedBottom: () -> Unit,
-    onRetryMessage: (ChatMessage) -> Unit,
     actions: MessageActions,
     /** Открыть страницу тарифов — действие кнопки в блоке ошибки квоты. */
     onOpenPlans: () -> Unit,
-    onOpenSessions: () -> Unit,
-    onNewSession: () -> Unit,
+    /** Выбор переписки в ящике; сама навигация живёт в [MainGraph]. */
+    onSelectSession: (ChatSession) -> Unit,
+    /** «Новый чат»: переход на черновик (на открытом черновике — no-op). */
+    onNewChat: () -> Unit,
+    /** Повтор загрузки списка переписок на неразрешённом входе. */
+    onRetrySessions: () -> Unit,
+    /** Повтор загрузки переписки по пушу без агента. */
+    onRetrySessionLoad: () -> Unit,
     onCloseSession: () -> Unit,
     /** Вложения этой переписки — посмотреть. Прикладывать оттуда нечего: смотрят и убирают. */
     onOpenFiles: () -> Unit,
@@ -281,8 +287,7 @@ fun ChatScreen(
             ChatHeader(
                 state = state,
                 onBack = onBack,
-                onOpenSessions = onOpenSessions,
-                onNewSession = onNewSession,
+                onNewChat = onNewChat,
                 onCloseSession = onCloseSession,
                 onOpenFiles = onOpenFiles,
                 onOpenViews = onOpenViews,
@@ -309,6 +314,13 @@ fun ChatScreen(
 
             Box(modifier = Modifier.weight(1f)) {
                 when {
+                    state.resolvingSessions -> SessionsLoading()
+
+                    state.entryError != null -> ErrorState(
+                        message = state.entryError.resolve(),
+                        onRetry = onRetrySessions,
+                    )
+
                     state.loading -> ChatSkeleton()
 
                     // Порядок веток важнее, чем кажется: без этой человек с оборвавшейся связью
@@ -367,7 +379,6 @@ fun ChatScreen(
                             state = state,
                             fileUrl = fileUrl,
                             actions = actions,
-                            onRetryMessage = onRetryMessage,
                             onOpenPlans = onOpenPlans,
                             onOpenImage = { viewer = it },
                             hostContext = hostContext,
@@ -411,16 +422,19 @@ fun ChatScreen(
 
             }
 
-            Composer(
-                state = state,
-                onInputChange = onInputChange,
-                onSend = { onSend(); sent++ },
-                onStop = onStop,
-                onAttachFile = onAttachFile,
-                onTakePhoto = onTakePhoto,
-                onPickStored = onPickStored,
-                onRemoveAttachment = onRemoveAttachment,
-            )
+            // Пока вход не разрешён, писать некуда: черновик и переписка ещё не выбраны.
+            if (!state.resolvingSessions && state.entryError == null) {
+                Composer(
+                    state = state,
+                    onInputChange = onInputChange,
+                    onSend = { onSend(); sent++ },
+                    onStop = onStop,
+                    onAttachFile = onAttachFile,
+                    onTakePhoto = onTakePhoto,
+                    onPickStored = onPickStored,
+                    onRemoveAttachment = onRemoveAttachment,
+                )
+            }
         }
 
         viewer?.let { open ->
@@ -462,7 +476,6 @@ private fun LazyListScope.chatItems(
     state: ChatUiState,
     fileUrl: (String) -> String,
     actions: MessageActions,
-    onRetryMessage: (ChatMessage) -> Unit,
     onOpenPlans: () -> Unit,
     onOpenImage: (OpenImage) -> Unit,
     hostContext: ViewHostContext,
@@ -489,7 +502,6 @@ private fun LazyListScope.chatItems(
                     message = item.message,
                     fileUrl = fileUrl,
                     actions = actions,
-                    onRetry = { onRetryMessage(item.message) },
                     onOpenPlans = onOpenPlans,
                     onOpenImage = onOpenImage,
                     modifier = appear,
@@ -708,12 +720,23 @@ private fun ViewCardMessage(message: String, retry: String?, onRetry: (() -> Uni
     }
 }
 
+/** Неразрешённый вход: ждём первую страницу списка, из которой правило выберет разговор. */
+@Composable
+private fun SessionsLoading() {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(
+            text = stringResource(R.string.sessions_loading),
+            style = AgiTheme.typography.secondary,
+            color = AgiTheme.colors.textSecondary,
+        )
+    }
+}
+
 @Composable
 private fun ChatHeader(
     state: ChatUiState,
     onBack: () -> Unit,
-    onOpenSessions: () -> Unit,
-    onNewSession: () -> Unit,
+    onNewChat: () -> Unit,
     onCloseSession: () -> Unit,
     onOpenFiles: () -> Unit,
     onOpenViews: (String) -> Unit,
@@ -797,24 +820,18 @@ private fun ChatHeader(
                 )
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = stringResource(R.string.chat_menu_all_sessions),
-                            style = AgiTheme.typography.body,
-                        )
-                    },
-                    onClick = { menuOpen = false; onOpenSessions() },
-                )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = stringResource(R.string.chat_menu_new_session),
-                            style = AgiTheme.typography.body,
-                        )
-                    },
-                    onClick = { menuOpen = false; onNewSession() },
-                )
+                // Без агента черновик нечем адресовать: «Новый чат» некуда вести.
+                if (state.agentId != null) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.chat_menu_new_session),
+                                style = AgiTheme.typography.body,
+                            )
+                        },
+                        onClick = { menuOpen = false; onNewChat() },
+                    )
+                }
                 // Файлы этого агента: то, что он сделал, — и оттуда же их можно приложить к
                 // сообщению, не загружая заново.
                 DropdownMenuItem(
@@ -872,7 +889,6 @@ private fun MessageBubble(
     message: ChatMessage,
     fileUrl: (String) -> String,
     actions: MessageActions,
-    onRetry: () -> Unit,
     onOpenPlans: () -> Unit,
     onOpenImage: (OpenImage) -> Unit,
     modifier: Modifier = Modifier,
@@ -956,32 +972,23 @@ private fun MessageBubble(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (message.failed) {
-                        Text(
-                            text = stringResource(R.string.chat_message_failed),
-                            style = AgiTheme.typography.caption,
-                            color = colors.danger,
-                            modifier = Modifier.clickable(onClick = onRetry),
-                        )
-                    } else {
-                        Text(
-                            text = if (message.pending) {
-                                stringResource(R.string.chat_message_sending)
-                            } else {
-                                TimeFormat.messageStamp(message.createdAt)
-                            },
-                            style = if (isError) {
-                                AgiTheme.typography.caption.copy(fontSize = 10.sp)
-                            } else {
-                                AgiTheme.typography.caption
-                            },
-                            color = if (isError) {
-                                colors.danger.copy(alpha = 0.70f)
-                            } else {
-                                colors.textTertiary
-                            },
-                        )
-                    }
+                    Text(
+                        text = if (message.pending) {
+                            stringResource(R.string.chat_message_sending)
+                        } else {
+                            TimeFormat.messageStamp(message.createdAt)
+                        },
+                        style = if (isError) {
+                            AgiTheme.typography.caption.copy(fontSize = 10.sp)
+                        } else {
+                            AgiTheme.typography.caption
+                        },
+                        color = if (isError) {
+                            colors.danger.copy(alpha = 0.70f)
+                        } else {
+                            colors.textTertiary
+                        },
+                    )
                 }
             }
 

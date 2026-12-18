@@ -168,8 +168,6 @@ data class ChatMessage(
     val error: MessageError? = null,
     /** Оптимистично показанное своё сообщение, ещё не подтверждённое сервером. */
     val pending: Boolean = false,
-    /** Отправка не удалась — показать повтор. */
-    val failed: Boolean = false,
     /** Локальный ключ оптимистичного сообщения: по нему схлопываем эхо. */
     val localId: String? = null,
     /**

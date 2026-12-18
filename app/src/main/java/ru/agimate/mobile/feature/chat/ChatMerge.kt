@@ -21,13 +21,26 @@ fun mergeLiveMessage(current: List<ChatMessage>, incoming: ChatMessage): LiveMer
     val incomingId = incoming.messageId
 
     if (incoming.isOwn) {
-        val index = current.indexOfFirst { candidate ->
-            candidate.isOwn && candidate.localId != null && when {
-                candidate.messageId != null -> candidate.messageId == incomingId
-                // Ответ на отправку ещё не пришёл, и messageId у нас нет. Совпадение по тексту —
-                // единственное, чем можно отличить своё эхо от сообщения, отправленного в этот же
-                // момент с другого устройства.
-                else -> candidate.text == incoming.text
+        // Сначала кандидат с известным messageId: ответ POST мог уже прийти, и тогда эхо относится
+        // именно к нему, даже если рядом лежит более свежий пузырь с тем же текстом.
+        val byId = if (incomingId != null) {
+            current.indexOfLast { candidate ->
+                candidate.isOwn && candidate.localId != null &&
+                    candidate.messageId != null && candidate.messageId == incomingId
+            }
+        } else {
+            -1
+        }
+        // Ответ на отправку ещё не пришёл, и messageId у нас нет. Совпадение по тексту —
+        // единственное, чем можно отличить своё эхо от сообщения, отправленного в этот же момент с
+        // другого устройства. Список хранится от новых к старым, поэтому indexOfLast — самый
+        // старый кандидат (FIFO: два одинаковых сообщения подряд схлопываются по очереди).
+        val index = if (byId >= 0) {
+            byId
+        } else {
+            current.indexOfLast { candidate ->
+                candidate.isOwn && candidate.localId != null &&
+                    candidate.messageId == null && candidate.text == incoming.text
             }
         }
         if (index >= 0) {
@@ -81,7 +94,7 @@ fun resyncNewestPage(current: List<ChatMessage>, page: List<ChatMessage>): List<
     val known = page.mapNotNullTo(mutableSetOf()) { it.messageId }
     val head = page.firstOrNull()?.createdAt
     val kept = current.filter { message ->
-        message.pending || message.failed || (
+        message.pending || (
             message.rowId == null &&
                 message.messageId != null && message.messageId !in known &&
                 (head == null || message.createdAt == null || message.createdAt >= head)

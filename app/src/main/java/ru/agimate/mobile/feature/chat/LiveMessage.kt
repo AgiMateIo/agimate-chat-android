@@ -32,3 +32,11 @@ internal fun liveMessage(
         error = messageErrorFrom(payload.error, stream),
     )
 }
+
+/**
+ * Гасит ли живое сообщение агента бейдж переписки. Только если она действительно на экране:
+ * модель переживает уход в фон и открытие вложений, а непрочитанное в свёрнутом чате должно
+ * дождаться возврата — иначе push уже показан, а бейдж тихо погас.
+ */
+internal fun shouldMarkLiveMessageRead(sessionId: String, openedSessionId: String?): Boolean =
+    openedSessionId == sessionId

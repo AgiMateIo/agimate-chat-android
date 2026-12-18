@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ru.agimate.mobile.data.webchat.Attachment
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
@@ -42,6 +43,14 @@ class ChatMergeTest {
         text = text,
         attachments = emptyList(),
         createdAt = Instant.parse("2026-08-15T10:00:01Z"),
+    )
+
+    private fun attachment(fileId: String) = Attachment(
+        fileId = fileId,
+        mime = "image/png",
+        size = 10,
+        name = "$fileId.png",
+        url = null,
     )
 
     @Test
@@ -106,6 +115,53 @@ class ChatMergeTest {
         assertEquals(2, result.messages.size)
         assertEquals("m-2", result.messages.first().messageId)
         assertNull(result.messages.first().localId)
+    }
+
+    /**
+     * Два одинаковых сообщения подряд без ответа POST: эхо пришло одно. Список хранится от новых к
+     * старым, поэтому слиться должно с самым старым — FIFO.
+     */
+    @Test
+    fun `echo without id merges with the oldest matching optimistic message`() {
+        val newer = optimistic("local-2", "привет")
+        val older = optimistic("local-1", "привет")
+
+        val result = mergeLiveMessage(listOf(newer, older), echo("m-42", "привет"))
+
+        assertTrue(result.applied)
+        assertEquals(listOf("local-2", "local-1"), result.messages.map { it.localId })
+        assertNull(result.messages[0].messageId)
+        assertEquals("m-42", result.messages[1].messageId)
+        assertFalse(result.messages[1].pending)
+    }
+
+    /**
+     * Если у одного кандидата уже есть messageId ответа, эхо относится к нему, даже когда рядом
+     * лежит более свежий оптимистичный пузырь с тем же текстом.
+     */
+    @Test
+    fun `echo prefers a known-id candidate over a newer text-only candidate`() {
+        val textOnly = optimistic("local-text", "привет")
+        val idMatch = optimistic("local-id", "привет", messageId = "m-42")
+
+        val result = mergeLiveMessage(listOf(textOnly, idMatch), echo("m-42", "привет"))
+
+        assertTrue(result.applied)
+        assertEquals(2, result.messages.size)
+        assertEquals(listOf("local-text", "local-id"), result.messages.map { it.localId })
+        assertNull(result.messages[0].messageId)
+        assertEquals("m-42", result.messages[1].messageId)
+    }
+
+    @Test
+    fun `echo replaces local attachments with the server ones`() {
+        val local = optimistic("local-1", "фото").copy(attachments = listOf(attachment("f-local")))
+        val incoming = echo("m-42", "фото").copy(attachments = listOf(attachment("f-server")))
+
+        val merged = mergeLiveMessage(listOf(local), incoming).messages.single()
+
+        assertEquals(listOf("f-server"), merged.attachments.map { it.fileId })
+        assertEquals("local-1", merged.localId)
     }
 
     @Test
@@ -221,15 +277,14 @@ class ChatMergeTest {
     }
 
     @Test
-    fun `resync starts the feed over and drops the old history`() {
+    fun `resync starts the feed over and keeps only a pending message`() {
         val oldHistory = agent("old", "давнее").copy(rowId = "r0")
-        val failed = optimistic("l1", "не ушло").copy(failed = true)
         val pending = optimistic("l2", "в пути")
         val page = listOf(agent("new", "свежее"))
 
-        val result = resyncNewestPage(listOf(pending, failed, oldHistory), page)
+        val result = resyncNewestPage(listOf(pending, oldHistory), page)
 
-        assertEquals(listOf("l2", "l1", null), result.map { it.localId })
+        assertEquals(listOf("l2", null), result.map { it.localId })
         assertEquals("new", result.last().messageId)
     }
 

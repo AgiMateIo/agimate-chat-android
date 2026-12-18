@@ -100,7 +100,6 @@ class ChatSendFlowTest {
         )
         assertEquals(T10, message.createdAt)
         assertTrue(message.pending)
-        assertFalse(message.failed)
         assertEquals(LOCAL_ID, message.localId)
         assertEquals("hello", prepared.text)
         assertEquals(listOf(attachment), prepared.attachments)

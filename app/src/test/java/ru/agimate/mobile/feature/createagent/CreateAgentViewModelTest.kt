@@ -23,8 +23,6 @@ import org.junit.Test
 import retrofit2.Retrofit
 import ru.agimate.mobile.core.network.ApiJson
 import ru.agimate.mobile.data.agents.AgentsApi
-import ru.agimate.mobile.data.webchat.WebchatApi
-import ru.agimate.mobile.data.webchat.WebchatRepository
 import java.util.concurrent.TimeUnit
 
 /**
@@ -38,7 +36,6 @@ class CreateAgentViewModelTest {
 
     private lateinit var server: MockWebServer
     private lateinit var api: AgentsApi
-    private lateinit var webchat: WebchatRepository
 
     /** Сколько первых открытий коннектора уронить: так проверяется повтор после ошибки. */
     private var bindFailures = 0
@@ -66,8 +63,6 @@ class CreateAgentViewModelTest {
                         ok("""{"response":{"id":"binding-1"}}""")
                     }
                     path.endsWith("/agents/") -> ok(CREATED)
-                    path.endsWith("/webchat/sessions") ->
-                        ok("""{"response":{"id":"s-1","agentId":"agent-1"}}""")
                     else -> MockResponse(code = 404)
                 }
             }
@@ -78,7 +73,6 @@ class CreateAgentViewModelTest {
             .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
             .build()
         api = retrofit.create(AgentsApi::class.java)
-        webchat = WebchatRepository(retrofit.create(WebchatApi::class.java))
     }
 
     @After
@@ -93,7 +87,7 @@ class CreateAgentViewModelTest {
         generateSequence { server.takeRequest(100, TimeUnit.MILLISECONDS) }.toList()
 
     private suspend fun readyViewModel(): CreateAgentViewModel {
-        val vm = CreateAgentViewModel(api, webchat)
+        val vm = CreateAgentViewModel(api)
         val preset = vm.state.first { it.presets.isNotEmpty() }.presets.single()
         vm.select(preset)
         return vm
@@ -109,17 +103,17 @@ class CreateAgentViewModelTest {
         val result = created.await()
 
         assertEquals("agent-1", result.agentId)
-        assertEquals("s-1", result.sessionId)
+        assertEquals("Личный ассистент", result.agentName)
 
         // Словарь грузится параллельно с галереей, и место его запроса в очереди не определено.
         val calls = requests().filterNot { it.url.encodedPath.endsWith("/taxonomy/") }
         assertEquals(
+            "сессию создаёт сам чат лениво, а не мастер",
             listOf(
                 "/control/manage/agent-presets/",
                 "/control/manage/agents/",
                 "/control/manage/agents/agent-1/connections/",
                 "/control/manage/agents/agent-1/connections/",
-                "/control/manage/webchat/sessions",
             ),
             calls.map { it.url.encodedPath },
         )
@@ -157,7 +151,7 @@ class CreateAgentViewModelTest {
     fun `gallery offers only generic presets`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         presets = MIXED_PRESETS
-        val vm = CreateAgentViewModel(api, webchat)
+        val vm = CreateAgentViewModel(api)
 
         val shown = vm.state.first { !it.loading }.presets
         assertEquals(listOf("personal-assistant", "untyped"), shown.map { it.name })
@@ -167,7 +161,7 @@ class CreateAgentViewModelTest {
     fun `gallery is split into dictionary sections`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         presets = MIXED_PRESETS
-        val vm = CreateAgentViewModel(api, webchat)
+        val vm = CreateAgentViewModel(api)
 
         val sections = vm.state.first { !it.loading }.sections
         assertEquals(
@@ -181,7 +175,7 @@ class CreateAgentViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         presets = MIXED_PRESETS
         taxonomyFails = true
-        val vm = CreateAgentViewModel(api, webchat)
+        val vm = CreateAgentViewModel(api)
 
         val state = vm.state.first { !it.loading }
         assertEquals(null, state.error)

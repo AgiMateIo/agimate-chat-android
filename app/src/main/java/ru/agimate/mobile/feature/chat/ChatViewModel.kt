@@ -1,14 +1,14 @@
 package ru.agimate.mobile.feature.chat
 
 import android.content.Intent
-import androidx.annotation.StringRes
-import ru.agimate.mobile.R
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -17,11 +17,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
+import ru.agimate.mobile.R
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.toApiException
@@ -38,23 +41,24 @@ import ru.agimate.mobile.core.share.SavedTo
 import ru.agimate.mobile.core.share.Sharing
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
-import ru.agimate.mobile.data.agents.Starter
-import ru.agimate.mobile.data.agents.Starters
 import ru.agimate.mobile.data.agents.AgentNames
 import ru.agimate.mobile.data.agents.AgentsRepository
+import ru.agimate.mobile.data.agents.Starter
+import ru.agimate.mobile.data.agents.Starters
+import ru.agimate.mobile.data.drafts.Draft
 import ru.agimate.mobile.data.drafts.DraftStore
-import ru.agimate.mobile.data.files.FilesRepository
-import ru.agimate.mobile.data.files.StoredFile
-import ru.agimate.mobile.data.webchat.Attachment
 import ru.agimate.mobile.data.files.AttachmentUploader
+import ru.agimate.mobile.data.files.FilesRepository
+import ru.agimate.mobile.data.files.PendingAttachment
+import ru.agimate.mobile.data.files.StoredFile
+import ru.agimate.mobile.data.views.ToolCallDescriptor
+import ru.agimate.mobile.data.views.ToolCallViewSource
+import ru.agimate.mobile.data.views.ViewsRepository
+import ru.agimate.mobile.data.webchat.Attachment
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.ChatSession
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
-import ru.agimate.mobile.data.files.PendingAttachment
-import ru.agimate.mobile.data.views.ToolCallDescriptor
-import ru.agimate.mobile.data.views.ToolCallViewSource
-import ru.agimate.mobile.data.views.ViewsRepository
 import ru.agimate.mobile.data.webchat.WebchatRepository
 import java.time.Instant
 import java.util.UUID
@@ -116,6 +120,24 @@ data class ChatUiState(
      * лентой, потому что рисуются из её строк и читаются одним состоянием экрана.
      */
     val inlineViews: InlineViewsState = InlineViewsState(),
+    /** Открытая переписка; `null` — черновик, которого на сервере ещё нет. */
+    val activeSessionId: String? = null,
+    /** Вход без явного адресата ждёт решения правила выбора стартовой сессии. */
+    val resolvingSessions: Boolean = false,
+    /** Список переписок агента для ящика и «Недавних»; грузится в фоне и на явном входе. */
+    val sessions: ChatSessionsState = ChatSessionsState(),
+    /** Незаконченные сообщения, по ключу черновика/переписки — для превью строк списка. */
+    val drafts: Map<String, Draft> = emptyMap(),
+    /** Не удалось узнать агента переписки (вход по пушу): ящику нужен повтор. */
+    val sessionLoadError: UiText? = null,
+    /** Ошибка первой страницы списка на неразрешённом входе: экран выбора не случился. */
+    val entryError: UiText? = null,
+    /** Когда переписка закрыта; вместе с [closed]. */
+    val closedAt: Instant? = null,
+    /** Остановка запрошена и ждёт ответа агента или подтверждения сервера. */
+    val stopping: Boolean = false,
+    /** Закрытие переписки в полёте. */
+    val closing: Boolean = false,
 ) {
     /**
      * Агент известен — из маршрута или из самой переписки. Без него нечего переименовывать
@@ -123,10 +145,14 @@ data class ChatUiState(
      */
     val agentKnown: Boolean get() = agentId != null
 
+    /** Черновик: на сервере переписки ещё нет, ключ — `draft:<agentId>`. */
+    val isDraft: Boolean get() = activeSessionId == null
+
     val canSend: Boolean
         get() = agentEnabled && !closed && !sending &&
-            (input.isNotBlank() || attachments.any { it.fileId != null }) &&
-            attachments.none { it.uploading }
+            (activeSessionId != null || agentId != null) &&
+            (input.isNotBlank() || attachments.isNotEmpty()) &&
+            attachments.all { it.fileId != null && !it.uploading && it.error == null }
 
     val composerBlockedReason: UiText?
         get() = when {
@@ -144,7 +170,34 @@ data class ChatUiState(
 
     /** Подсказка — то же сообщение: куда нельзя писать, туда нельзя и нажать. */
     val canSendStarter: Boolean
-        get() = agentEnabled && !closed && !sending
+        get() = agentEnabled && !closed && !sending && (activeSessionId != null || agentId != null)
+
+    /** Переходы, уничтожающие ViewModel, недоступны, пока сообщение в полёте. */
+    val canNavigateAway: Boolean get() = !sending
+}
+
+/** Нажатие «Остановить»: ставит ожидание ответа идемпотентно. */
+fun ChatUiState.requestStop(): ChatUiState = if (stopping) this else copy(stopping = true)
+
+/**
+ * Ответ сервера на отмену. `cancelled == 0` значит, что останавливать было нечего: сообщения от
+ * агента может не прийти вовсе, поэтому и ожидание, и признак работы гасим сами.
+ */
+fun ChatUiState.cancelAnswered(cancelled: Int): ChatUiState =
+    if (cancelled == 0) copy(stopping = false, isRunning = false) else this
+
+/** Запрос остановки не прошёл: ожидание снимается, ошибка уходит в общую полоску. */
+fun ChatUiState.stopFailed(error: UiText): ChatUiState =
+    copy(stopping = false, sendError = error)
+
+/**
+ * Поток сообщения от агента. `progress` подтверждает, что агент работает, а `answer`/`error`
+ * заканчивают ответ и снимают ожидание остановки.
+ */
+fun ChatUiState.onLiveStream(stream: MessageStream): ChatUiState = when (stream) {
+    MessageStream.PROGRESS -> copy(isRunning = true)
+    MessageStream.ANSWER, MessageStream.ERROR -> copy(isRunning = false, stopping = false)
+    MessageStream.NONE -> this
 }
 
 @HiltViewModel
@@ -163,26 +216,33 @@ class ChatViewModel @Inject constructor(
     private val agentNames: AgentNames,
     private val views: ViewsRepository,
     private val viewSource: ToolCallViewSource,
-    savedState: SavedStateHandle,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    val sessionId: String = checkNotNull(savedState["sessionId"])
+    private val routeAgentId: String? = savedState.get<String>("agentId")?.takeIf { it.isNotBlank() }
+    private val routeAgentName: String = savedState.get<String>("agentName").orEmpty()
+    private val routeAgentEnabled: Boolean = savedState.get<String>("agentEnabled") != "0"
+    private val routeSessionId: String? = savedState.get<String>("sessionId")?.takeIf { it.isNotBlank() }
+    private val routeNew: Boolean = savedState.get<String>("new") == "1"
 
     /**
      * Состояние inline-карточек. Отдельный класс, а не поля ViewModel: гонки и `404`-политика
-     * проверяются без Android, а сам ViewModel остаётся оркестратором.
+     * проверяются без Android, а сам ViewModel остаётся оркестратором. Id берётся из активной
+     * переписки: у черновика его нет, а после ленивого создания он появляется без пересоздания
+     * контроллера.
      */
-    private val inlineViews = InlineViewsController(sessionId, viewSource, viewModelScope)
-    private val agentId: String? = savedState.get<String>("agentId")?.takeIf { it.isNotBlank() }
+    private val inlineViews = InlineViewsController({ activeSessionId }, viewSource, viewModelScope)
+
+    private val activeSessionId: String? get() = _state.value.activeSessionId
 
     private val _state = MutableStateFlow(
         ChatUiState(
             // Пустой аргумент маршрута — тот же «агент неизвестен»: чат открылся по пушу без id.
-            agentId = savedState.get<String>("agentId")?.takeIf { it.isNotBlank() },
-            agentName = savedState.get<String>("agentName").orEmpty(),
+            agentId = routeAgentId,
+            agentName = routeAgentName,
             // Выключенный агент: историю показываем, отправку запрещаем. Признак приходит из
             // списка контактов — отдельного запроса за ним делать незачем.
-            agentEnabled = savedState.get<String>("agentEnabled") != "0",
+            agentEnabled = routeAgentEnabled,
         )
     )
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
@@ -226,23 +286,211 @@ class ChatViewModel @Inject constructor(
     /** Агент переписки. Из маршрута или, при открытии по пушу, из самой переписки. */
     private var knownAgentId: String? = null
 
+    /** Список переписок агента: создаётся, когда агент становится известен. */
+    private var sessionsController: ChatSessionsController? = null
+    private val entryResolver = ChatEntryResolver()
+
+    /** Вход ждёт решения правила по первой странице (в том числе после ошибки и повтора). */
+    private var entryPending = false
+
+    /** Ключ текущего черновика: `draft:<agentId>` или id переписки. */
+    private var draftKey = ""
+    private val draftKeyFlow = MutableStateFlow("")
+
+    /** Отметка «прочитано до конца» уже отправлена для этой переписки и ждёт своей строки. */
+    private var readWholeMarkedFor: String? = null
+
+    /** Набранное в хранилище: отправка без активной сессии начинается с ключа агента. */
+    private val sendFlow = ChatSendFlow(ChatMessageSender(repository, drafts), drafts)
+
+    /** Переписка, которая сейчас считается открытой для уведомлений (экран виден). */
+    private var screenVisible = false
+    private var openedSessionId: String? = null
+
     init {
-        restoreDraft()
+        observeDrafts()
         observeDraftAttachments()
         observeRealtimeStatus()
         observeLiveEvents()
         observeInlineViews()
-        loadFirstPage()
-        loadSessionState()
-        agentId?.let(::learnAgent)
+        resolveEntry()
+        routeAgentId?.let(::learnAgent)
         // Агента может не оказаться вовсе, а подсказки — не прийти: пустой чат не должен ждать их
         // дольше, чем человек готов смотреть на одну аватарку.
         viewModelScope.launch {
             delay(STARTERS_WAIT_MS)
             _state.update { it.copy(startersPending = false) }
         }
-        // При открытии чата — отметка прочтения без тела: сессия прочитана до конца.
-        markReadWholeSession()
+    }
+
+    // ---------------------------------------------------------------- вход
+
+    private fun resolveEntry() {
+        val target = initialChatTarget(
+            ChatEntry(
+                routeSessionId = routeSessionId,
+                routeNew = routeNew,
+                savedActiveId = savedState.get<String>("activeSessionId")
+                    ?.takeIf { it.isNotBlank() },
+                savedResolved = savedState.get<Boolean>("resolved") == true,
+            )
+        )
+        when (target) {
+            is ChatStartTarget.Session -> applyStartTarget(target)
+            ChatStartTarget.Draft -> applyStartTarget(target)
+            null -> {
+                if (routeAgentId == null) {
+                    // Защита от недостижимого маршрута: без агента и сессии решать нечего и нечем.
+                    _state.update {
+                        it.copy(loading = false, startersPending = false, resolvingSessions = false)
+                    }
+                } else {
+                    entryPending = true
+                    _state.update { it.copy(resolvingSessions = true, loading = false) }
+                }
+            }
+        }
+    }
+
+    private fun applyStartTarget(target: ChatStartTarget) {
+        entryPending = false
+        when (target) {
+            is ChatStartTarget.Session -> {
+                savedState["activeSessionId"] = target.sessionId
+                savedState["resolved"] = true
+                _state.update { it.copy(resolvingSessions = false, entryError = null) }
+                openSessionTarget(target.sessionId)
+            }
+            ChatStartTarget.Draft -> {
+                savedState["resolved"] = true
+                val agent = knownAgentId ?: routeAgentId
+                _state.update {
+                    it.copy(
+                        resolvingSessions = false,
+                        entryError = null,
+                        loading = false,
+                        activeSessionId = null,
+                        startersPending = if (agent == null) false else it.startersPending,
+                    )
+                }
+                if (agent != null) {
+                    bindDraftKey(DraftStore.draftKey(agent), restoreFromStore = true)
+                }
+            }
+        }
+    }
+
+    /** Строка списка или живое событие пришло, пока вход ещё не разрешён. */
+    private fun onSessionsState(sessions: ChatSessionsState) {
+        _state.update { it.copy(sessions = sessions) }
+        val current = _state.value
+        // Решение входа ждёт первой успешной загрузки, даже если предыдущая попытка уже
+        // показала ошибку: фоновый пересинк без кнопки «Повторить» тоже должен её снять.
+        if (entryPending) {
+            val agent = knownAgentId
+            if (agent != null && sessions.loaded) {
+                val target = entryResolver.decide(
+                    state = sessions,
+                    drafts = drafts.drafts.value,
+                    agentId = agent,
+                    now = Instant.now(),
+                )
+                if (target != null) applyStartTarget(target)
+            } else if (current.resolvingSessions && !sessions.loaded && sessions.error != null) {
+                _state.update { it.copy(resolvingSessions = false, entryError = sessions.error) }
+            }
+        }
+        val activeId = _state.value.activeSessionId
+        if (activeId != null) {
+            val row = sessions.sessions.firstOrNull { it.sessionId == activeId }
+            if (row != null) {
+                applySessionRow(row)
+                maybeMarkRead(row)
+            }
+        }
+    }
+
+    /** Повтор после ошибки списка. На неразрешённом входе снова показывает заглушку и решает правило. */
+    fun retrySessions() {
+        _state.update { current ->
+            current.copy(
+                entryError = null,
+                resolvingSessions = current.resolvingSessions || entryPending,
+            )
+        }
+        sessionsController?.load()
+    }
+
+    /** Повтор загрузки переписки по пушу без агента: сначала узнать, чья она. */
+    fun retrySessionLoad() {
+        if (activeSessionId == null) return
+        _state.update { it.copy(sessionLoadError = null) }
+        loadSessionState()
+    }
+
+    /**
+     * Переписка выбрана правилом или явно. Вся машинерия экрана, которая раньше жила в `init`,
+     * стартует здесь — для черновика она не запускается вовсе.
+     */
+    private fun openSessionTarget(id: String) {
+        savedState["activeSessionId"] = id
+        savedState["resolved"] = true
+        liveSessionRows = 0
+        readWholeMarkedFor = null
+        lastReadMarker = null
+        endRunGrace()
+        bindDraftKey(id, restoreFromStore = true)
+        _state.update {
+            it.copy(
+                activeSessionId = id,
+                loading = true,
+                error = null,
+                closed = false,
+                closedAt = null,
+                sessionTitle = null,
+                isRunning = false,
+            )
+        }
+        loadFirstPage()
+        loadSessionState()
+        syncOpenChat()
+        notifications.cancel(id)
+    }
+
+    /**
+     * Сессию создала ленивая отправка из черновика. Тред остаётся на месте: история не грузится,
+     * активный id просто появляется, а черновик переезжает под ключ созданной переписки.
+     *
+     * Окно [runGraceJob] намеренно не трогаем: его открыла отправка, которая и завела переписку, и
+     * отмена окна дала бы серверной строке с `isRunning = false` погасить индикатор.
+     */
+    private fun onSessionCreated(session: ChatSession) {
+        val id = session.sessionId
+        savedState["activeSessionId"] = id
+        savedState["resolved"] = true
+        liveSessionRows = 0
+        readWholeMarkedFor = null
+        lastReadMarker = null
+        // История у только что созданной переписки — ровно это первое сообщение: старше него
+        // ничего нет, и автоподгрузка у верха не должна тянуть нулевую страницу.
+        nextPage = 1
+        // Черновик композера уже очищен/перенесён отправителем; состояние поля не восстанавливаем.
+        bindDraftKey(id, restoreFromStore = false)
+        _state.update {
+            it.copy(
+                activeSessionId = id,
+                loading = false,
+                endReached = true,
+                error = null,
+                closed = session.isClosed,
+                closedAt = session.closedAt,
+                sessionTitle = session.title?.takeIf(String::isNotBlank),
+            )
+        }
+        sessionsController?.apply(session, created = true)
+        loadSessionState()
+        syncOpenChat()
+        notifications.cancel(id)
     }
 
     /**
@@ -254,26 +502,41 @@ class ChatViewModel @Inject constructor(
      * считал, что человек и так всё видит. Видел он при этом совсем другой экран.
      */
     fun onScreenShown() {
-        openChats.open(sessionId)
-        // Пока переписка на экране, новые уведомления о ней не показываются; висящее с прошлого
-        // раза убирается здесь же — открыта ли она тапом по нему или из списка.
-        notifications.cancel(sessionId)
+        screenVisible = true
+        syncOpenChat()
     }
 
     fun onScreenHidden() {
-        openChats.close(sessionId)
+        screenVisible = false
+        syncOpenChat()
+    }
+
+    /**
+     * Единственное место, где меняется «открытая» переписка приложения: у черновика её нет, а
+     * создание переписки из него включает новую в тот же момент, если экран виден.
+     */
+    private fun syncOpenChat() {
+        val desired = if (screenVisible) activeSessionId else null
+        if (desired == openedSessionId) return
+        openedSessionId?.let(openChats::close)
+        openedSessionId = desired
+        if (desired != null) {
+            openChats.open(desired)
+            // Пока переписка на экране, новые уведомления о ней не показываются; висящее с прошлого
+            // раза убирается здесь же — открыта ли она тапом по нему или из списка.
+            notifications.cancel(desired)
+        }
     }
 
     // ---------------------------------------------------------------- черновик
 
     /**
-     * Набранное, но не отправленное. Хранится дольше экрана, поэтому переход в соседнюю переписку
-     * его больше не теряет.
+     * Карта черновиков — для превью строк списка: у одного агента их может быть несколько.
      */
-    private fun restoreDraft() {
-        val draft = drafts.draft(sessionId) ?: return
-        _state.update { it.copy(input = draft.text, attachments = draft.attachments) }
-        if (draft.attachments.isNotEmpty()) validateDraftAttachments(draft.attachments)
+    private fun observeDrafts() {
+        viewModelScope.launch {
+            drafts.drafts.collect { map -> _state.update { it.copy(drafts = map) } }
+        }
     }
 
     /**
@@ -284,15 +547,37 @@ class ChatViewModel @Inject constructor(
      * Текст, наоборот, живёт в состоянии экрана и пишется в хранилище на ходу: снаружи его никто не
      * меняет, а круг через поток на каждой букве поле ввода не обрадует.
      */
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeDraftAttachments() {
         viewModelScope.launch {
-            drafts.drafts
-                .map { it[sessionId]?.attachments.orEmpty() }
-                .distinctUntilChanged()
+            draftKeyFlow
+                .filter { it.isNotEmpty() }
+                .flatMapLatest { key ->
+                    drafts.drafts
+                        .map { it[key]?.attachments.orEmpty() }
+                        .distinctUntilChanged()
+                }
                 .collect { attachments ->
                     _state.update { it.copy(attachments = attachments) }
                 }
         }
+    }
+
+    /**
+     * Привязать экран к ключу черновика. При входе в переписку набранное восстанавливается из
+     * хранилища; при ленивом создании сессии поле и трей остаются как есть, а поток вложений
+     * просто переезжает на новый ключ.
+     */
+    private fun bindDraftKey(newKey: String, restoreFromStore: Boolean) {
+        if (newKey == draftKey) return
+        draftKey = newKey
+        draftKeyFlow.value = newKey
+        if (!restoreFromStore) return
+        val draft = drafts.draft(newKey)
+        val input = draft?.text.orEmpty()
+        val attachments = draft?.attachments.orEmpty()
+        _state.update { it.copy(input = input, attachments = attachments) }
+        if (attachments.isNotEmpty()) validateDraftAttachments(newKey, attachments)
     }
 
     /**
@@ -308,7 +593,7 @@ class ChatViewModel @Inject constructor(
      * ещё примет, а удаление здесь необратимо. И убирается по идентификатору из текущего черновика,
      * а не заменой на свой снимок: пока шли проверки, человек мог приложить или убрать своё.
      */
-    private fun validateDraftAttachments(attachments: List<PendingAttachment>) {
+    private fun validateDraftAttachments(key: String, attachments: List<PendingAttachment>) {
         viewModelScope.launch {
             val dead = attachments.mapNotNull { attachment ->
                 val fileId = attachment.fileId ?: return@mapNotNull null
@@ -317,7 +602,7 @@ class ChatViewModel @Inject constructor(
                 fileId.takeIf { lookup == FilesRepository.Lookup.Missing }
             }
             if (dead.isEmpty()) return@launch
-            drafts.removeAttachments(sessionId, dead.toSet())
+            drafts.removeAttachments(key, dead.toSet())
             notice(uiText(R.string.draft_attachments_gone), failed = true)
         }
     }
@@ -328,8 +613,9 @@ class ChatViewModel @Inject constructor(
     fun fileUrl(url: String): String = origins.fileUrl(url)
 
     fun onInputChange(value: String) {
+        if (_state.value.sending) return
         _state.update { it.copy(input = value, sendError = null) }
-        drafts.setText(sessionId, agentId, value)
+        if (draftKey.isNotEmpty()) drafts.setText(draftKey, knownAgentId, value)
     }
 
     fun dismissSendError() {
@@ -345,7 +631,7 @@ class ChatViewModel @Inject constructor(
      * в этот момент видит, и кнопка на нём должна вести именно сюда.
      */
     fun reload() {
-        if (_state.value.loading) return
+        if (activeSessionId == null || _state.value.loading) return
         loadFirstPage()
     }
 
@@ -355,10 +641,12 @@ class ChatViewModel @Inject constructor(
      *               менять её на заглушку из-за неудачного повтора нельзя.
      */
     private fun loadFirstPage(resync: Boolean = false) {
+        val id = activeSessionId ?: return
         viewModelScope.launch {
             if (!resync) _state.update { it.copy(loading = true, error = null) }
             try {
-                val page = repository.messages(sessionId, 0)
+                val page = repository.messages(id, 0)
+                if (activeSessionId != id) return@launch
                 // Совместимый путь: если бэкенд не резолвил дескрипторы, id разрешаются
                 // эндпойнтом вызова — по одному запросу, и только в этом случае.
                 inlineViews.onHistory(page.items)
@@ -380,6 +668,7 @@ class ChatViewModel @Inject constructor(
                 }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
+                if (activeSessionId != id) return@launch
                 if (resync) return@launch
                 _state.update { it.copy(loading = false, error = e.toApiException().text) }
             }
@@ -388,6 +677,7 @@ class ChatViewModel @Inject constructor(
 
     /** Листание вверх — это следующая страница: первая страница была концом переписки. */
     fun loadOlder() {
+        val id = activeSessionId ?: return
         val current = _state.value
         if (current.loadingOlder || current.endReached || current.loading) return
 
@@ -395,7 +685,8 @@ class ChatViewModel @Inject constructor(
         loadOlderJob = viewModelScope.launch {
             _state.update { it.copy(loadingOlder = true, olderError = null) }
             try {
-                val page = repository.messages(sessionId, nextPage)
+                val page = repository.messages(id, nextPage)
+                if (activeSessionId != id) return@launch
                 inlineViews.onHistory(page.items)
                 messages = appendOlderPage(messages, page.items)
                 nextPage++
@@ -408,6 +699,7 @@ class ChatViewModel @Inject constructor(
                 }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
+                if (activeSessionId != id) return@launch
                 // Своё поле, а не общее: лента уже показана, и подменять её экраном ошибки из-за
                 // недостающего верха нельзя. Экран покажет строку с повтором там, где крутился
                 // спиннер, — сам он повториться не может, ключи эффекта подгрузки не изменились.
@@ -422,17 +714,42 @@ class ChatViewModel @Inject constructor(
      * Состояние самой переписки: закрыта ли и работает ли агент прямо сейчас. Спрашиваем сессию по
      * идентификатору — экран открывается и по пушу, где про агента ничего не известно.
      */
-    private fun loadSessionState() {
+    private fun loadSessionState(id: String? = activeSessionId) {
+        id ?: return
         val seenBefore = liveSessionRows
         viewModelScope.launch {
-            runCatching { repository.session(sessionId) }
-                .onSuccess { session ->
+            try {
+                val session = repository.session(id)
+                val currentActive = activeSessionId
+                if (currentActive != null && currentActive != id) return@launch
+                if (currentActive == id) {
                     // Пока шёл запрос, живая строка уже пришла — она свежее снимка, и снимок
                     // вернул бы погасшее «печатает…» или открыл закрытую переписку.
                     if (liveSessionRows == seenBefore) applySessionRow(session)
-                    // Открыли по пушу — агент известен только из самой переписки.
-                    session.agentId?.let(::learnAgent)
+                    maybeMarkRead(session)
                 }
+                // Открыли по пушу — агент известен только из самой переписки.
+                val agent = session.agentId
+                if (agent != null) {
+                    learnAgent(agent)
+                } else if (knownAgentId == null) {
+                    // Подсказки без агента не запросить, и пустой чат не должен ждать их вечно.
+                    _state.update { it.copy(startersPending = false) }
+                }
+                _state.update { it.copy(sessionLoadError = null) }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                val currentActive = activeSessionId
+                if (currentActive != null && currentActive != id) return@launch
+                if (knownAgentId == null) {
+                    _state.update {
+                        it.copy(
+                            sessionLoadError = e.toApiException().text,
+                            startersPending = false,
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -446,29 +763,47 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             realtime.events.collect { event ->
                 when (event) {
-                    is RealtimeEvent.Message -> if (event.payload.sessionId == sessionId) {
-                        applyLiveMessage(event.payload)
-                        // Любое следующее сообщение открытой сессии — повод дочитать detached-
-                        // результат у раскрытых карточек: сигнала на него могло не быть.
-                        inlineViews.onSessionMessage()
+                    is RealtimeEvent.Message -> {
+                        val active = activeSessionId
+                        if (active != null && event.payload.sessionId == active) {
+                            applyLiveMessage(event.payload)
+                            // Любое следующее сообщение открытой сессии — повод дочитать detached-
+                            // результат у раскрытых карточек: сигнала на него могло не быть.
+                            inlineViews.onSessionMessage()
+                        }
                     }
-                    is RealtimeEvent.Session -> if (event.row.id == sessionId) {
-                        liveSessionRows++
-                        applySessionRow(ChatSession.from(event.row))
+                    is RealtimeEvent.Session -> {
+                        // Список ведёт контроллер; активную строку — отдельно, для ленты и шапки.
+                        sessionsController?.onEvent(event)
+                        if (event.row.id == activeSessionId) {
+                            liveSessionRows++
+                            applySessionRow(ChatSession.from(event.row))
+                        }
                     }
                     RealtimeEvent.Resync -> {
                         // Догрузка старой страницы легла бы под свежую первую с дырой между ними.
                         loadOlderJob?.cancel()
                         _state.update { it.copy(loadingOlder = false) }
-                        loadFirstPage(resync = true)
-                        loadSessionState()
+                        val active = activeSessionId
+                        if (active != null) {
+                            loadFirstPage(resync = true)
+                            loadSessionState()
+                        } else if (routeSessionId != null &&
+                            (knownAgentId == null || _state.value.sessionLoadError != null)
+                        ) {
+                            // Вход по сессии ещё не знает агента: повторяем и его загрузку.
+                            loadSessionState(routeSessionId)
+                        }
+                        sessionsController?.onResync()
                     }
                     is RealtimeEvent.Contact -> Unit
                     // Канал общий на все сессии; чужие сигналы открытому чату не нужны.
-                    is RealtimeEvent.ToolCall ->
-                        if (event.payload.sessionId == sessionId) {
+                    is RealtimeEvent.ToolCall -> {
+                        val active = activeSessionId
+                        if (active != null && event.payload.sessionId == active) {
                             inlineViews.onSignal(event.payload)
                         }
+                    }
                 }
             }
         }
@@ -488,9 +823,11 @@ class ChatViewModel @Inject constructor(
      * ответ могли на другом устройстве, и узнаём мы об этом только отсюда.
      */
     private fun applySessionRow(session: ChatSession) {
+        val active = activeSessionId ?: return
+        if (session.sessionId != active) return
         // Правило то же, что в [closeSession]: в закрытую переписку писать нельзя, черновику там
         // висеть незачем — живучий черновик уводил бы тап по контакту в мёртвую переписку.
-        if (session.isClosed) drafts.clear(sessionId)
+        if (session.isClosed) drafts.clear(active)
         val running = when {
             session.isRunning -> {
                 endRunGrace()
@@ -505,6 +842,7 @@ class ChatViewModel @Inject constructor(
         _state.update {
             it.copy(
                 closed = session.isClosed,
+                closedAt = session.closedAt,
                 isRunning = running ?: it.isRunning,
                 sessionTitle = session.title?.takeIf(String::isNotBlank),
             )
@@ -551,6 +889,8 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun applyLiveMessage(payload: WebchatMessagePayload) {
+        val id = activeSessionId ?: return
+        if (payload.sessionId != id) return
         val incoming = liveMessage(payload)
 
         val merge = mergeLiveMessage(messages, incoming)
@@ -562,20 +902,15 @@ class ChatViewModel @Inject constructor(
         // гасла бы в одном кадре, а сам ответ встал бы в следующем — между ними лента осталась бы
         // без обоих и подпрыгнула.
         _state.update { current ->
-            val withItems = current.copy(items = buildChatItems(messages))
-            // Эхо схлопнулось с пузырём, на который жаловались, — значит сообщение всё-таки дошло,
-            // и жалоба устарела. Ошибка отправки живёт ради конкретного сообщения: не осталось
-            // неудачных — полосе нечего показывать. Соседняя неудача, если она есть, её удержит.
-            val next = if (current.sendError != null && messages.none { it.failed }) {
-                withItems.copy(sendError = null)
-            } else {
-                withItems
-            }
-            when (incoming.stream) {
-                MessageStream.PROGRESS -> next.copy(isRunning = true)
-                MessageStream.ANSWER, MessageStream.ERROR -> next.copy(isRunning = false)
-                MessageStream.NONE -> next
-            }
+            current.copy(items = buildChatItems(messages)).onLiveStream(incoming.stream)
+        }
+        // Сообщение агента, пришедшее в чат на экране, уже прочитано — бейдж гасим сразу.
+        // Свёрнутый чат (модель в back stack) остаётся непрочитанным до возврата на экран.
+        if (incoming.direction == MessageDirection.AGENT &&
+            (incoming.stream == MessageStream.ANSWER || incoming.stream == MessageStream.ERROR) &&
+            shouldMarkLiveMessageRead(id, openedSessionId)
+        ) {
+            markReadWhole(id)
         }
     }
 
@@ -592,6 +927,7 @@ class ChatViewModel @Inject constructor(
         // Без агента страницу нечем адресовать; карточки появляются вместе с ним.
         inlineViews.setAgentId(agentId)
         _state.update { it.copy(agentId = agentId) }
+        startSessionsController(agentId)
         loadStarters(agentId)
         // Переименовать могли и в другом чате этого агента, лежащем выше в стеке.
         viewModelScope.launch {
@@ -599,8 +935,49 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Список переписок агента — в фоне, для ящика и «Недавних». Первая страница запрашивается
+     * сразу: на неразрешённом входе её ответ и запускает правило, а на явном входе она греется в
+     * фоне. Повтор после ошибки — через [retrySessions].
+     */
+    private fun startSessionsController(agentId: String) {
+        if (sessionsController != null) return
+        val controller = ChatSessionsController(agentId, repository, viewModelScope)
+        sessionsController = controller
+        viewModelScope.launch {
+            controller.state.collect(::onSessionsState)
+        }
+        controller.load()
+    }
+
+    /**
+     * Прочтение целиком — один раз на открытую переписку, и только когда строка подтвердила
+     * непрочитанное: до её прихода отметка ждёт (а у пуша строка приходит из [loadSessionState]).
+     */
+    private fun maybeMarkRead(session: ChatSession) {
+        val id = activeSessionId ?: return
+        if (session.sessionId != id) return
+        if (session.unreadCount <= 0) return
+        if (readWholeMarkedFor == id) return
+        readWholeMarkedFor = id
+        markReadWhole(id)
+    }
+
+    private fun markReadWhole(sessionId: String) {
+        viewModelScope.launch {
+            try {
+                repository.markRead(sessionId, null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Отметка прочтения — best-effort: следующий приход строки её повторит.
+            }
+        }
+    }
+
     fun startRename(target: RenameTarget) {
         if (target == RenameTarget.AGENT && knownAgentId == null) return
+        if (target == RenameTarget.SESSION && activeSessionId == null) return
         _state.update { it.copy(renaming = target, renameError = null) }
     }
 
@@ -622,7 +999,9 @@ class ChatViewModel @Inject constructor(
         val trimmed = value.trim()
         if (trimmed.isEmpty() || current.renameBusy) return
         val agent = knownAgentId
+        val session = activeSessionId
         if (target == RenameTarget.AGENT && agent == null) return
+        if (target == RenameTarget.SESSION && session == null) return
         val unchanged = when (target) {
             RenameTarget.AGENT -> current.agentName
             RenameTarget.SESSION -> current.sessionTitle
@@ -640,8 +1019,10 @@ class ChatViewModel @Inject constructor(
                         ({ it.copy(agentName = saved) })
                     }
                     RenameTarget.SESSION -> {
-                        val saved = repository.renameSession(sessionId, trimmed).title ?: trimmed
-                        ({ it.copy(sessionTitle = saved) })
+                        val saved = repository.renameSession(checkNotNull(session), trimmed)
+                        sessionsController?.apply(saved)
+                        val title = saved.title ?: trimmed
+                        ({ it.copy(sessionTitle = title) })
                     }
                 }
                 _state.update { renamed(it).copy(renaming = null, renameBusy = false) }
@@ -669,7 +1050,7 @@ class ChatViewModel @Inject constructor(
     /** Нажатие на подсказку — обычное сообщение; набранное в поле при этом не трогается. */
     fun sendStarter(starter: Starter) {
         if (!_state.value.canSendStarter) return
-        dispatch(text = starter.text, attachments = emptyList(), fromComposer = false)
+        dispatch(input = starter.text, attachments = emptyList(), fromComposer = false)
     }
 
     /** Подсказка навыка уходит сразу, не дожидаясь сервера: `404` и повтор итог не меняют. */
@@ -709,7 +1090,7 @@ class ChatViewModel @Inject constructor(
         val current = _state.value
         if (!current.canSend) return
         dispatch(
-            text = current.input.trim().takeIf { it.isNotBlank() },
+            input = current.input,
             attachments = current.attachments,
             fromComposer = true,
         )
@@ -719,28 +1100,23 @@ class ChatViewModel @Inject constructor(
      * @param fromComposer сообщение собрано в поле ввода — его и черновик пора очистить. Подсказка
      *                     уходит мимо поля, и набранное там остаётся.
      */
-    private fun dispatch(text: String?, attachments: List<PendingAttachment>, fromComposer: Boolean) {
-        val fileIds = attachments.mapNotNull { it.fileId }
-        val localId = UUID.randomUUID().toString()
-
-        val optimistic = ChatMessage(
-            rowId = null,
-            messageId = null,
-            direction = MessageDirection.USER,
-            stream = MessageStream.NONE,
-            text = text,
-            attachments = attachments.map {
-                Attachment(fileId = it.fileId, mime = it.mime, size = it.sizeBytes, name = it.name, url = null)
-            },
-            createdAt = Instant.now(),
-            pending = true,
-            localId = localId,
+    private fun dispatch(
+        input: String,
+        attachments: List<PendingAttachment>,
+        fromComposer: Boolean,
+    ) {
+        if (_state.value.sending) return
+        val startingSessionId = activeSessionId
+        val prepared = sendFlow.prepare(
+            activeSessionId = startingSessionId,
+            agentId = knownAgentId,
+            draftKey = draftKey,
+            input = input,
+            attachments = attachments,
+            fromComposer = fromComposer,
         )
-
-        messages = listOf(optimistic) + messages
-        // Сообщение ушло в ленту — черновика больше нет. Неудачная отправка его не воскрешает:
-        // сообщение остаётся в ленте с повтором, и второе место для того же текста только запутает.
-        if (fromComposer) drafts.clear(sessionId)
+        val localId = checkNotNull(prepared.optimistic.localId)
+        messages = listOf(prepared.optimistic) + messages
         _state.update {
             val sent = it.copy(sending = true, sendError = null, items = buildChatItems(messages))
             if (fromComposer) sent.copy(input = "", attachments = emptyList()) else sent
@@ -748,25 +1124,50 @@ class ChatViewModel @Inject constructor(
 
         startRunGrace()
         viewModelScope.launch {
-            try {
-                val response = repository.send(sessionId, text, fileIds)
-                updateLocal(localId) { it.copy(pending = false, messageId = response.messageId) }
-                _state.update { it.copy(sending = false, isRunning = true) }
-            } catch (e: Throwable) {
-                if (e is CancellationException) throw e
-                // Ответ не доехал — но сообщение могло доехать. Эхо из сокета приходит своим путём
-                // и часто раньше ответа на отправку; схлопнувшись с оптимистичным пузырём, оно
-                // принесло ему `messageId`. Значит сообщение в переписке есть, и хоронить его
-                // нельзя: человек увидел бы «не отправилось» под тем, что агент уже читает, а
-                // повтор отправил бы второе.
-                if (deliveredLocally(localId)) {
+            val completion = sendFlow.execute(
+                prepared = prepared,
+                activeSessionId = startingSessionId,
+                onSessionCreated = { session -> onSessionCreated(session) },
+                isDelivered = ::deliveredLocally,
+            )
+            when (val outcome = completion.outcome) {
+                is SendOutcome.Sent -> {
+                    updateLocal(localId) { it.copy(pending = false, messageId = outcome.messageId) }
                     _state.update { it.copy(sending = false, isRunning = true) }
-                    return@launch
                 }
-                endRunGrace()
-                val error = e.toApiException()
-                updateLocal(localId) { it.copy(pending = false, failed = true) }
-                _state.update { it.copy(sending = false, sendError = error.text) }
+                is SendOutcome.Failed -> {
+                    if (completion.delivered) {
+                        // Эхо уже пришло: сообщение в переписке есть, жалоба устарела.
+                        _state.update { it.copy(sending = false, isRunning = true, sendError = null) }
+                    } else {
+                        endRunGrace()
+                        messages = messages.filterNot { it.localId == localId }
+                        publishItems()
+                        if (prepared.fromComposer) {
+                            sendFlow.restore(prepared, outcome.finalKey)
+                            _state.update {
+                                it.copy(
+                                    input = prepared.text.orEmpty(),
+                                    attachments = prepared.attachments,
+                                    sending = false,
+                                    isRunning = false,
+                                    sendError = outcome.error.text,
+                                )
+                            }
+                            if (outcome.finalKey != draftKey) {
+                                bindDraftKey(outcome.finalKey, restoreFromStore = true)
+                            }
+                        } else {
+                            _state.update {
+                                it.copy(
+                                    sending = false,
+                                    isRunning = false,
+                                    sendError = outcome.error.text,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -774,29 +1175,6 @@ class ChatViewModel @Inject constructor(
     /** Дошло ли сообщение, несмотря на неудачу запроса: `messageId` даёт только сервер. */
     private fun deliveredLocally(localId: String): Boolean =
         messages.any { it.localId == localId && it.messageId != null }
-
-    /** Повтор неудачной отправки: убираем неудачное сообщение и кладём текст обратно в поле. */
-    fun retry(message: ChatMessage) {
-        val localId = message.localId ?: return
-
-        // Пока пузырь ждал повтора, эхо могло всё-таки прийти. Удалить его теперь значит стереть с
-        // экрана сообщение, которое на сервере есть, — и отправить его во второй раз.
-        if (deliveredLocally(localId)) {
-            updateLocal(localId) { it.copy(pending = false, failed = false) }
-            _state.update { it.copy(sendError = null) }
-            return
-        }
-
-        messages = messages.filterNot { it.localId == localId }
-        drafts.setText(sessionId, agentId, message.text.orEmpty())
-        _state.update {
-            it.copy(
-                input = message.text.orEmpty(),
-                sendError = null,
-                items = buildChatItems(messages),
-            )
-        }
-    }
 
     private fun updateLocal(localId: String, transform: (ChatMessage) -> ChatMessage) {
         val index = messages.indexOfFirst { it.localId == localId }
@@ -808,6 +1186,8 @@ class ChatViewModel @Inject constructor(
     // ---------------------------------------------------------------- вложения
 
     fun addAttachments(uris: List<Uri>) {
+        if (_state.value.sending) return
+        val key = draftKey.takeIf { it.isNotEmpty() } ?: return
         val current = _state.value.attachments
         val room = AttachmentUploader.MAX_ATTACHMENTS - current.size
         if (room <= 0) {
@@ -819,7 +1199,7 @@ class ChatViewModel @Inject constructor(
             uploader.describe(uri, UUID.randomUUID().toString())
         }
         // Загрузку ведёт хранилище черновиков: в его области она переживает уход с экрана.
-        drafts.attach(sessionId, agentId, accepted)
+        drafts.attach(key, knownAgentId, accepted)
     }
 
     /**
@@ -829,6 +1209,8 @@ class ChatViewModel @Inject constructor(
      * игнорируется: один и тот же файл двумя частями одного сообщения смысла не имеет.
      */
     fun attachStored(file: StoredFile) {
+        if (_state.value.sending) return
+        val key = draftKey.takeIf { it.isNotEmpty() } ?: return
         val current = _state.value.attachments
         if (current.any { it.fileId == file.id }) return
         if (current.size >= AttachmentUploader.MAX_ATTACHMENTS) {
@@ -836,8 +1218,8 @@ class ChatViewModel @Inject constructor(
             return
         }
         drafts.attach(
-            sessionId = sessionId,
-            agentId = agentId,
+            sessionId = key,
+            agentId = knownAgentId,
             items = listOf(
                 PendingAttachment(
                     localId = UUID.randomUUID().toString(),
@@ -853,7 +1235,9 @@ class ChatViewModel @Inject constructor(
     }
 
     fun removeAttachment(localId: String) {
-        drafts.removeAttachment(sessionId, localId)
+        if (_state.value.sending) return
+        if (draftKey.isEmpty()) return
+        drafts.removeAttachment(draftKey, localId)
     }
 
     // ------------------------------------------------- поделиться и сохранить
@@ -982,13 +1366,15 @@ class ChatViewModel @Inject constructor(
      * вложению нужна своя. Сообщение лежит не глубже загруженного лентой; страница сверху — запас на
      * то, что живые сообщения сдвинули его вниз.
      */
-    private suspend fun freshUrl(attachment: Attachment): String? =
-        repository.freshAttachmentUrl(
-            sessionId = sessionId,
+    private suspend fun freshUrl(attachment: Attachment): String? {
+        val id = activeSessionId ?: return null
+        return repository.freshAttachmentUrl(
+            sessionId = id,
             fileId = attachment.fileId ?: return null,
             version = attachment.version,
             pages = nextPage + 1,
         )
+    }
 
     /** Подпись принадлежит версии: соседнее сообщение с тем же файлом другой версии её не получает. */
     private fun patchUrl(fileId: String, version: Int, url: String) {
@@ -1037,37 +1423,65 @@ class ChatViewModel @Inject constructor(
      * следующему из очереди этой же переписки. Идемпотентно, повторное нажатие безопасно.
      */
     fun stop() {
+        val id = activeSessionId ?: return
+        if (_state.value.stopping) return
+        _state.update { it.requestStop() }
         viewModelScope.launch {
-            runCatching { repository.cancelSession(sessionId) }
-                .onSuccess {
-                    endRunGrace()
-                    _state.update { it.copy(isRunning = false) }
-                }
-                .onFailure { error -> _state.update { it.copy(sendError = error.toApiException().text) } }
+            try {
+                val response = repository.cancelSession(id)
+                if (activeSessionId != id) return@launch
+                if (response.cancelled == 0) endRunGrace()
+                _state.update { it.cancelAnswered(response.cancelled) }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                if (activeSessionId != id) return@launch
+                _state.update { it.stopFailed(e.toApiException().text) }
+            }
         }
     }
 
-    /** Новую переписку можно создавать в любой момент. */
-    fun startNewSession(onCreated: (String) -> Unit) {
-        val agent = agentId ?: return
+    /**
+     * Закрытие гасит бейдж: сессия помечается прочитанной целиком. Экран не закрывается —
+     * композер на закрытой переписке заменит плашка.
+     */
+    fun closeSession() {
+        val id = activeSessionId ?: return
+        val current = _state.value
+        if (current.closed || current.closing || current.sending) return
+        _state.update { it.copy(closing = true) }
         viewModelScope.launch {
-            runCatching { repository.startSession(agent) }
-                .onSuccess { onCreated(it.sessionId) }
-                .onFailure { error -> _state.update { it.copy(sendError = error.toApiException().text) } }
-        }
-    }
-
-    /** Закрытие гасит бейдж: сессия помечается прочитанной целиком. */
-    fun closeSession(onClosed: () -> Unit) {
-        viewModelScope.launch {
-            runCatching { repository.closeSession(sessionId) }
-                .onSuccess {
-                    // В закрытую переписку писать нельзя — черновику там висеть незачем.
-                    drafts.clear(sessionId)
-                    _state.update { it.copy(closed = true) }
-                    onClosed()
+            try {
+                val session = repository.closeSession(id)
+                if (activeSessionId != id) {
+                    _state.update { it.copy(closing = false) }
+                    return@launch
                 }
-                .onFailure { error -> _state.update { it.copy(sendError = error.toApiException().text) } }
+                val closedRow = session.copy(closedAt = session.closedAt ?: Instant.now())
+                // В закрытую переписку писать нельзя — черновику там висеть незачем.
+                drafts.clear(draftKey)
+                endRunGrace()
+                _state.update {
+                    it.copy(
+                        closing = false,
+                        stopping = false,
+                        sendError = null,
+                    )
+                }
+                // Строка ответа — единственный источник закрытости и заголовка, пока контроллер
+                // списка ещё пуст (например, первая страница не загрузилась или переписку закрыли
+                // из пуша): без этого индикатор работы и «Остановить» оставались бы на экране.
+                applySessionRow(closedRow)
+                sessionsController?.apply(closedRow)
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                if (activeSessionId != id) {
+                    _state.update { it.copy(closing = false) }
+                    return@launch
+                }
+                _state.update {
+                    it.copy(closing = false, sendError = e.toApiException().text)
+                }
+            }
         }
     }
 
@@ -1079,16 +1493,21 @@ class ChatViewModel @Inject constructor(
      * шлём отметку без тела: это и значит «прочитано до конца».
      */
     fun onReachedBottom() {
+        val id = activeSessionId ?: return
         val newest = messages.firstOrNull() ?: return
         val marker = newest.rowId ?: newest.messageId ?: return
         if (marker == lastReadMarker) return
         lastReadMarker = marker
         // Передаётся id строки, а не messageId — иначе 400.
-        viewModelScope.launch { runCatching { repository.markRead(sessionId, newest.rowId) } }
-    }
-
-    private fun markReadWholeSession() {
-        viewModelScope.launch { runCatching { repository.markRead(sessionId, null) } }
+        viewModelScope.launch {
+            try {
+                repository.markRead(id, newest.rowId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Прочтение — best-effort: следующая прокрутка или приход сообщения повторит.
+            }
+        }
     }
 
     // ---------------------------------------------------------------- inline-вью
@@ -1111,13 +1530,14 @@ class ChatViewModel @Inject constructor(
         name: String,
         arguments: JsonObject,
     ): JsonObject {
-        val agent = knownAgentId ?: error("agent is unknown for session $sessionId")
+        val agent = knownAgentId ?: error("agent is unknown for session $activeSessionId")
         return views.callTool(agent, connectionId, name, arguments)
     }
 
     override fun onCleared() {
         inlineViews.clear()
-        openChats.close(sessionId)
+        openedSessionId?.let(openChats::close)
+        openedSessionId = null
         super.onCleared()
     }
 

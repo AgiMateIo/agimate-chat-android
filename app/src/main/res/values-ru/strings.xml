@@ -133,6 +133,7 @@
     <string name="sessions_untitled">Без названия</string>
     <string name="sessions_empty_preview">Пока пусто</string>
     <string name="sessions_closed">закрыта</string>
+    <string name="sessions_loading">Загрузка сессий...</string>
     <string name="sessions_rename">Переименовать</string>
     <string name="sessions_rename_title">Название переписки</string>
 
@@ -149,7 +150,6 @@
     <string name="chat_menu_rename_agent">Переименовать агента</string>
     <string name="chat_rename_agent_title">Имя агента</string>
     <string name="chat_rename_session_action">Переименовать переписку</string>
-    <string name="chat_message_failed">не отправлено · повторить</string>
     <string name="chat_message_sending">отправляется…</string>
     <string name="chat_attachment_generic">Вложение</string>
     <string name="chat_draft_label">Черновик</string>

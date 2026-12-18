@@ -1,7 +1,9 @@
 package ru.agimate.mobile.feature.chat
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.agimate.mobile.core.realtime.WebchatMessagePayload
 import ru.agimate.mobile.data.webchat.MessageDirection
@@ -79,5 +81,12 @@ class LiveMessageTest {
             now = Instant.EPOCH,
         )
         assertNull(answer.error)
+    }
+
+    @Test
+    fun `live agent message marks read only the chat actually on screen`() {
+        assertTrue(shouldMarkLiveMessageRead("s1", "s1"))
+        assertFalse(shouldMarkLiveMessageRead("s1", null))
+        assertFalse(shouldMarkLiveMessageRead("s1", "s2"))
     }
 }

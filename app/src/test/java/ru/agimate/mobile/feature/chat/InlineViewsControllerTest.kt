@@ -84,7 +84,9 @@ class InlineViewsControllerTest {
 
     private class FakeSource : ToolCallViewSource {
         val loads = mutableListOf<ToolCallDescriptor>()
+        val loadSessions = mutableListOf<String>()
         val refreshes = mutableListOf<String>()
+        val refreshSessions = mutableListOf<String>()
         var nextLoad = CompletableDeferred<ToolCallView>()
         var nextRefresh = CompletableDeferred<ToolCallRefresh>()
 
@@ -94,6 +96,7 @@ class InlineViewsControllerTest {
             descriptor: ToolCallDescriptor,
         ): ToolCallView {
             loads += descriptor
+            loadSessions += sessionId
             return nextLoad.await()
         }
 
@@ -108,6 +111,7 @@ class InlineViewsControllerTest {
             toolCallId: String,
         ): ToolCallRefresh {
             refreshes += toolCallId
+            refreshSessions += sessionId
             return nextRefresh.await()
         }
     }
@@ -115,7 +119,7 @@ class InlineViewsControllerTest {
     @Test
     fun `nothing is loaded before expansion`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
 
         controller.onSignal(signal(descriptor()))
@@ -129,7 +133,7 @@ class InlineViewsControllerTest {
     @Test
     fun `history without descriptors resolves each id once and enables the card`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextRefresh.complete(ToolCallRefresh.Updated(call()))
 
@@ -151,7 +155,7 @@ class InlineViewsControllerTest {
     @Test
     fun `history fallback waits for the agent id`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         source.nextRefresh.complete(ToolCallRefresh.Updated(call()))
 
         controller.onHistory(listOf(historyLine(listOf("c1"))))
@@ -167,7 +171,7 @@ class InlineViewsControllerTest {
     @Test
     fun `history fallback without a view hides the card`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextRefresh.complete(ToolCallRefresh.Gone)
 
@@ -181,7 +185,7 @@ class InlineViewsControllerTest {
     @Test
     fun `history with descriptors makes no fallback requests`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
 
         controller.onHistory(listOf(historyLine(listOf("c1"), calls = listOf(descriptor()))))
@@ -199,7 +203,7 @@ class InlineViewsControllerTest {
     @Test
     fun `a resolved history line replaces a stale fallback descriptor`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextRefresh.complete(ToolCallRefresh.Updated(call(view = "ui://old")))
         controller.onHistory(listOf(historyLine(listOf("c1"))))
@@ -221,7 +225,7 @@ class InlineViewsControllerTest {
     @Test
     fun `a signal wins over a late history fallback`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         controller.onHistory(listOf(historyLine(listOf("c1"))))
         advanceUntilIdle()
@@ -236,7 +240,7 @@ class InlineViewsControllerTest {
     @Test
     fun `expand loads and reaches Ready`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextLoad.complete(ToolCallView.Ready(call(), content))
 
@@ -252,7 +256,7 @@ class InlineViewsControllerTest {
     @Test
     fun `a null result stays AwaitingResult and the next message refreshes it`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextLoad.complete(ToolCallView.Ready(call(result = null), content))
         controller.expand(descriptor())
@@ -272,7 +276,7 @@ class InlineViewsControllerTest {
     @Test
     fun `collapse cancels a late response and frees the content`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         controller.expand(descriptor())
         advanceUntilIdle()
@@ -288,7 +292,7 @@ class InlineViewsControllerTest {
     @Test
     fun `page 404 withdraws the card and a later signal revives it`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextLoad.complete(ToolCallView.PageGone)
         controller.expand(descriptor())
@@ -310,7 +314,7 @@ class InlineViewsControllerTest {
     @Test
     fun `call 404 leaves the trigger in Unavailable`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextLoad.complete(ToolCallView.NoView)
         controller.expand(descriptor())
@@ -322,7 +326,7 @@ class InlineViewsControllerTest {
     @Test
     fun `page 502 is Failed and retry loads again`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextLoad.complete(ToolCallView.PageFailed(uiText("bad page")))
         controller.expand(descriptor())
@@ -341,7 +345,7 @@ class InlineViewsControllerTest {
     @Test
     fun `a signal without a view discards the card`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextLoad.complete(ToolCallView.Ready(call(), content))
         controller.expand(descriptor())
@@ -357,7 +361,7 @@ class InlineViewsControllerTest {
     @Test
     fun `a duplicate signal does not start a second load`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         controller.expand(descriptor())
         advanceUntilIdle()
@@ -375,7 +379,7 @@ class InlineViewsControllerTest {
     @Test
     fun `expand without an agent id does nothing`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
 
         controller.expand(descriptor())
         advanceUntilIdle()
@@ -387,7 +391,7 @@ class InlineViewsControllerTest {
     @Test
     fun `renderer gone turns a ready card into Failed`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextLoad.complete(ToolCallView.Ready(call(), content))
         controller.expand(descriptor())
@@ -401,7 +405,7 @@ class InlineViewsControllerTest {
     @Test
     fun `a signal with a changed address reloads an expanded card`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextLoad.complete(ToolCallView.Ready(call(), content))
         controller.expand(descriptor())
@@ -419,7 +423,7 @@ class InlineViewsControllerTest {
     @Test
     fun `a signal without a connection discards the card`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextLoad.complete(ToolCallView.Ready(call(), content))
         controller.expand(descriptor())
@@ -434,7 +438,7 @@ class InlineViewsControllerTest {
     @Test
     fun `a changed address during loading restarts the load`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         controller.expand(descriptor())
         advanceUntilIdle()
@@ -453,7 +457,7 @@ class InlineViewsControllerTest {
     @Test
     fun `a repeated signal on a ready card refreshes the call`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextLoad.complete(ToolCallView.Ready(call(), content))
         controller.expand(descriptor())
@@ -470,7 +474,7 @@ class InlineViewsControllerTest {
     @Test
     fun `refresh Gone makes an open card Unavailable`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         source.nextLoad.complete(ToolCallView.Ready(call(result = null), content))
         controller.expand(descriptor())
@@ -484,9 +488,40 @@ class InlineViewsControllerTest {
     }
 
     @Test
+    fun `a null session id makes operations no-op until the session appears`() = runTest {
+        val source = FakeSource()
+        var sessionId: String? = null
+        val controller = InlineViewsController({ sessionId }, source, this)
+        controller.setAgentId("a1")
+        source.nextLoad.complete(ToolCallView.Ready(call(), content))
+        source.nextRefresh.complete(ToolCallRefresh.Updated(call()))
+
+        controller.expand(descriptor())
+        controller.onHistory(listOf(historyLine(listOf("c1"))))
+        controller.onSignal(signal(descriptor()))
+        controller.onSessionMessage()
+        advanceUntilIdle()
+
+        assertTrue(source.loads.isEmpty())
+        assertTrue(source.refreshes.isEmpty())
+        assertTrue(controller.state.value.cards.isEmpty())
+
+        sessionId = "s-created"
+        controller.expand(descriptor())
+        controller.onHistory(listOf(historyLine(listOf("c2"))))
+        advanceUntilIdle()
+
+        assertEquals(listOf("c1"), source.loads.map { it.toolCallId })
+        assertEquals(listOf("c2"), source.refreshes)
+        assertEquals(listOf("s-created"), source.loadSessions)
+        assertEquals(listOf("s-created"), source.refreshSessions)
+        assertTrue(controller.state.value.cards.getValue("c1").phase is InlineViewPhase.Ready)
+    }
+
+    @Test
     fun `clear resets cards and overrides`() = runTest {
         val source = FakeSource()
-        val controller = InlineViewsController("s1", source, this)
+        val controller = InlineViewsController({ "s1" }, source, this)
         controller.setAgentId("a1")
         controller.onSignal(signal(descriptor()))
 

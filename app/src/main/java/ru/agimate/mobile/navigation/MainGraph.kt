@@ -56,8 +56,6 @@ import ru.agimate.mobile.feature.files.FilesViewModel
 import ru.agimate.mobile.feature.profile.ProfileScreen
 import ru.agimate.mobile.feature.profile.ProfileViewModel
 import ru.agimate.mobile.feature.settings.SettingsScreen
-import ru.agimate.mobile.feature.sessions.SessionsScreen
-import ru.agimate.mobile.feature.sessions.SessionsViewModel
 import ru.agimate.mobile.feature.views.AgentViewScreen
 import ru.agimate.mobile.feature.views.AgentViewViewModel
 import ru.agimate.mobile.feature.views.ViewsScreen
@@ -73,20 +71,30 @@ object Routes {
     const val AUTH_METHODS = "auth-methods"
     const val FILES = "files"
 
-    const val SESSIONS = "sessions/{agentId}?agentName={agentName}&agentEnabled={agentEnabled}"
-    fun sessions(agentId: String, agentName: String, agentEnabled: Boolean = true) =
-        "sessions/$agentId?agentName=${Uri.encode(agentName)}&agentEnabled=${flag(agentEnabled)}"
-
     const val CHAT =
-        "chat/{sessionId}?agentId={agentId}&agentName={agentName}&agentEnabled={agentEnabled}"
+        "chat?agentId={agentId}&sessionId={sessionId}&new={new}&agentName={agentName}&agentEnabled={agentEnabled}"
 
+    /**
+     * Адрес чата. Все параметры необязательны: черновик агента — это `agentId` без `sessionId`,
+     * явный «Новый чат» — `new = true`, а неизвестное имя или выключенность агента опускаются,
+     * чтобы адрес оставался коротким и стабильным.
+     */
     fun chat(
-        sessionId: String,
         agentId: String?,
-        agentName: String,
+        sessionId: String? = null,
+        new: Boolean = false,
+        agentName: String = "",
         agentEnabled: Boolean = true,
-    ) = "chat/$sessionId?agentId=${agentId.orEmpty()}" +
-        "&agentName=${Uri.encode(agentName)}&agentEnabled=${flag(agentEnabled)}"
+    ): String {
+        val params = buildList {
+            agentId?.takeIf { it.isNotBlank() }?.let { add("agentId=${Uri.encode(it)}") }
+            sessionId?.takeIf { it.isNotBlank() }?.let { add("sessionId=${Uri.encode(it)}") }
+            if (new) add("new=1")
+            if (agentName.isNotBlank()) add("agentName=${Uri.encode(agentName)}")
+            if (!agentEnabled) add("agentEnabled=0")
+        }
+        return if (params.isEmpty()) "chat" else "chat?" + params.joinToString("&")
+    }
 
     /** Вью агента. `agentId` обязателен — без него список не у кого спросить. */
     const val AGENT_VIEWS = "agent-views/{agentId}?agentName={agentName}"
@@ -99,9 +107,6 @@ object Routes {
 
     fun agentView(agentId: String, sessionId: String, toolCallId: String) =
         "agent-view/${Uri.encode(agentId)}/${Uri.encode(sessionId)}/${Uri.encode(toolCallId)}"
-
-    /** Булев параметр маршрута — строкой: NavType.BoolType не умеет быть nullable. */
-    private fun flag(value: Boolean) = if (value) "1" else "0"
 }
 
 private fun optionalArg(name: String) = navArgument(name) {
@@ -145,13 +150,20 @@ fun MainGraph(
 ) {
     RequestNotificationPermission()
 
-    // Тап по уведомлению открывает переписку. `launchSingleTop` — чтобы второй пуш той же
-    // переписки не укладывал в стек её копию.
+    // Тап по уведомлению открывает переписку. `popUpTo` вместо `launchSingleTop`: последний
+    // переиспользует запись маршрута вместе с её `ViewModelStore`, и пуш другой переписки при
+    // открытом чате оставил бы старый `ChatViewModel` со старым id, не запустив `init`.
     LaunchedEffect(pendingChat) {
         val target = pendingChat ?: return@LaunchedEffect
         navController.navigate(
-            Routes.chat(target.sessionId, target.agentId, target.agentName)
-        ) { launchSingleTop = true }
+            Routes.chat(
+                agentId = target.agentId,
+                sessionId = target.sessionId,
+                agentName = target.agentName,
+            )
+        ) {
+            popUpTo(Routes.CHAT) { inclusive = true }
+        }
         onPendingChatHandled()
     }
 
@@ -168,13 +180,15 @@ fun MainGraph(
                 state = state,
                 onQueryChange = viewModel::onQueryChange,
                 onContactClick = { contact ->
-                    // Тап по контакту — это «написать». Открываем ту переписку, из которой взято
-                    // превью, а если агенту ещё не писали, заводим первую прямо здесь.
-                    viewModel.openChat(contact) { sessionId ->
-                        navController.navigate(
-                            Routes.chat(sessionId, contact.agentId, contact.name, contact.enabled)
+                    // Тап по контакту — это «написать». Сессию заводит сам чат при первом
+                    // сообщении, а стартовую выбирает правило входа по первой странице списка.
+                    navController.navigate(
+                        Routes.chat(
+                            agentId = contact.agentId,
+                            agentName = contact.name,
+                            agentEnabled = contact.enabled,
                         )
-                    }
+                    )
                 },
                 onCreateAgent = { navController.navigate(Routes.CREATE_AGENT) },
                 onProfile = { navController.navigate(Routes.PROFILE) },
@@ -184,60 +198,30 @@ fun MainGraph(
         }
 
         composable(
-            route = Routes.SESSIONS,
-            arguments = listOf(
-                navArgument("agentId") { type = NavType.StringType },
-                optionalArg("agentName"),
-                optionalArg("agentEnabled"),
-            ),
-        ) { entry ->
-            val viewModel: SessionsViewModel = hiltViewModel()
-            val agentEnabled = entry.arguments?.getString("agentEnabled") != "0"
-            val state by viewModel.state.collectAsStateWithLifecycle()
-
-            SessionsScreen(
-                state = state,
-                onBack = { navController.popBackStack() },
-                onOpen = { session ->
-                    navController.navigate(
-                        Routes.chat(
-                            session.sessionId, viewModel.agentId, state.agentName, agentEnabled
-                        )
-                    )
-                },
-                onNew = {
-                    viewModel.startNew { sessionId ->
-                        navController.navigate(
-                            Routes.chat(sessionId, viewModel.agentId, state.agentName, agentEnabled)
-                        )
-                    }
-                },
-                onLoadMore = viewModel::loadMore,
-                onRetry = viewModel::load,
-                onRename = viewModel::startRename,
-                onRenameConfirm = viewModel::rename,
-                onRenameDismiss = viewModel::cancelRename,
-            )
-        }
-
-        composable(
             route = Routes.CHAT,
             arguments = listOf(
-                navArgument("sessionId") { type = NavType.StringType },
                 optionalArg("agentId"),
+                optionalArg("sessionId"),
+                optionalArg("new"),
                 optionalArg("agentName"),
                 optionalArg("agentEnabled"),
             ),
         ) { entry ->
+            val entryAgentId = entry.arguments?.getString("agentId")?.takeIf { it.isNotBlank() }
+            val entrySessionId = entry.arguments?.getString("sessionId")?.takeIf { it.isNotBlank() }
+            // Недостижимый через `Routes.chat` адрес: без агента и переписки решать нечего, а
+            // `new=1` без агента — тот же случай: черновик без агента нечем адресовать.
+            if (entryAgentId == null && entrySessionId == null) {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+                return@composable
+            }
             val viewModel: ChatViewModel = hiltViewModel()
             val state by viewModel.state.collectAsStateWithLifecycle()
-            val agentId = entry.arguments?.getString("agentId")?.takeIf { it.isNotBlank() }
 
             // Черновик записывается по остановке экрана, а не в `onCleared`: до того дела доходит
             // не всегда — процесс убивают и без разрушения модели, — а набранное к этому моменту
             // уже жалко.
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.persistDraft() }
-            val agentEnabled = entry.arguments?.getString("agentEnabled") != "0"
 
             val picker = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenMultipleDocuments()
@@ -288,7 +272,9 @@ fun MainGraph(
                     scope = if (files == FilesMode.Pick) {
                         FilesScope.All
                     } else {
-                        FilesScope.Session(viewModel.sessionId)
+                        // Просмотр вложений возможен только у существующей переписки: у черновика
+                        // их ещё нет.
+                        state.activeSessionId?.let { FilesScope.Session(it) } ?: FilesScope.All
                     },
                     onBack = { files = null },
                     onPick = if (files == FilesMode.Pick) {
@@ -300,11 +286,18 @@ fun MainGraph(
                 return@composable
             }
 
+            // Пока сообщение в полёте, уход уничтожил бы `viewModelScope` вместе с отменой
+            // `startSession`/`send` и снимком черновика для восстановления при ошибке.
+            BackHandler(enabled = !state.canNavigateAway) { }
+
             // Переписка открыта ровно тогда, когда она на экране, — и это не то же самое, что
             // «модель жива». Эффект стоит после ветки с файлами намеренно: вложения открываются
             // поверх переписки внутри того же маршрута, и уход в них — такой же уход с экрана,
             // как переход вперёд по навигации. Уведомлениям нужно знать именно это.
-            LifecycleResumeEffect(viewModel.sessionId) {
+            //
+            // Ключ — сама модель, а не активный id: ленивое создание меняет id внутри той же
+            // модели, и перезапуск эффекта закрыл бы и заново открыл ту же переписку зря.
+            LifecycleResumeEffect(viewModel) {
                 viewModel.onScreenShown()
                 onPauseOrDispose { viewModel.onScreenHidden() }
             }
@@ -314,7 +307,7 @@ fun MainGraph(
             ChatScreen(
                 state = state,
                 fileUrl = viewModel::fileUrl,
-                onBack = { navController.popBackStack() },
+                onBack = { if (state.canNavigateAway) navController.popBackStack() },
                 onInputChange = viewModel::onInputChange,
                 onSend = viewModel::send,
                 onStop = viewModel::stop,
@@ -324,7 +317,6 @@ fun MainGraph(
                 onLoadOlder = viewModel::loadOlder,
                 onRetryLoad = viewModel::reload,
                 onReachedBottom = viewModel::onReachedBottom,
-                onRetryMessage = viewModel::retry,
                 actions = actions,
                 onOpenPlans = {
                     openPlans(
@@ -333,26 +325,44 @@ fun MainGraph(
                         toolbarColor = plansToolbar,
                     )
                 },
-                onOpenSessions = {
-                    if (agentId != null) {
+                onSelectSession = { session ->
+                    val agent = state.agentId
+                    if (agent != null && state.canNavigateAway &&
+                        session.sessionId != state.activeSessionId
+                    ) {
                         navController.navigate(
-                            Routes.sessions(agentId, state.agentName, agentEnabled)
-                        )
-                    }
-                },
-                onNewSession = {
-                    viewModel.startNewSession { sessionId ->
-                        navController.navigate(
-                            Routes.chat(sessionId, agentId, state.agentName, agentEnabled)
+                            Routes.chat(
+                                agentId = agent,
+                                sessionId = session.sessionId,
+                                agentName = state.agentName,
+                                agentEnabled = state.agentEnabled,
+                            )
                         ) {
                             popUpTo(Routes.CHAT) { inclusive = true }
                         }
                     }
                 },
-                onCloseSession = {
-                    viewModel.closeSession { navController.popBackStack() }
+                onNewChat = {
+                    val agent = state.agentId
+                    if (agent != null && !state.isDraft && state.canNavigateAway) {
+                        navController.navigate(
+                            Routes.chat(
+                                agentId = agent,
+                                new = true,
+                                agentName = state.agentName,
+                                agentEnabled = state.agentEnabled,
+                            )
+                        ) {
+                            popUpTo(Routes.CHAT) { inclusive = true }
+                        }
+                    }
                 },
-                onOpenFiles = { files = FilesMode.Browse },
+                onRetrySessions = viewModel::retrySessions,
+                onRetrySessionLoad = viewModel::retrySessionLoad,
+                onCloseSession = viewModel::closeSession,
+                onOpenFiles = {
+                    if (state.activeSessionId != null) files = FilesMode.Browse
+                },
                 onOpenViews = { id ->
                     navController.navigate(Routes.agentViews(id, state.agentName))
                 },
@@ -366,10 +376,10 @@ fun MainGraph(
                 onCollapseView = viewModel::collapseView,
                 onRetryView = viewModel::retryView,
                 onOpenFullScreenView = { toolCallId ->
-                    state.agentId?.let { agent ->
-                        navController.navigate(
-                            Routes.agentView(agent, viewModel.sessionId, toolCallId),
-                        )
+                    val agent = state.agentId
+                    val sessionId = state.activeSessionId
+                    if (agent != null && sessionId != null) {
+                        navController.navigate(Routes.agentView(agent, sessionId, toolCallId))
                     }
                 },
                 onCallViewTool = viewModel::callViewTool,
@@ -440,7 +450,7 @@ fun MainGraph(
                     // Кнопка завершения ведёт сразу в чат, а не обратно в список.
                     viewModel.create { created ->
                         navController.navigate(
-                            Routes.chat(created.sessionId, created.agentId, created.agentName)
+                            Routes.chat(agentId = created.agentId, agentName = created.agentName)
                         ) {
                             popUpTo(Routes.CREATE_AGENT) { inclusive = true }
                         }

@@ -29,10 +29,13 @@ import ru.agimate.mobile.data.webchat.ChatMessage
  * состояние после того, как его отпустили.
  */
 class InlineViewsController(
-    private val sessionId: String,
+    private val sessionIdProvider: () -> String?,
     private val source: ToolCallViewSource,
     private val scope: CoroutineScope,
 ) {
+
+    /** Текущая переписка; `null` — черновик, и карточкам ещё нечего адресовать. */
+    private fun sessionId(): String? = sessionIdProvider()
 
     private val _state = MutableStateFlow(InlineViewsState())
     val state: StateFlow<InlineViewsState> = _state.asStateFlow()
@@ -63,6 +66,7 @@ class InlineViewsController(
      * работе он не выполняется. Дескрипторы сигнала главнее — их ответ не перетираем.
      */
     fun onHistory(messages: List<ChatMessage>) {
+        if (sessionId() == null) return
         // Резолв истории свежее fallback-ответа: его переопределение снимается, и карточка
         // читает актуальный дескриптор строки. Сигнал при этом не трогаем — он главнее обоих.
         val resolved = messages.asSequence()
@@ -90,6 +94,7 @@ class InlineViewsController(
      * текущее состояние привязок.
      */
     fun onSignal(payload: SessionToolCallPayloadDto) {
+        if (sessionId() == null) return
         val descriptors = payload.toolCalls ?: return
         for (dto in descriptors) {
             val descriptor = ToolCallDescriptor.from(dto)
@@ -129,6 +134,7 @@ class InlineViewsController(
      * ход — единственный повод это заметить.
      */
     fun onSessionMessage() {
+        if (sessionId() == null) return
         _state.value.cards.values
             .filter { it.phase is InlineViewPhase.AwaitingResult }
             .forEach { refreshCall(it.descriptor.toolCallId) }
@@ -136,7 +142,7 @@ class InlineViewsController(
 
     /** Тап по карточке. Повторный тап по раскрытой ничего не перезапускает. */
     fun expand(descriptor: ToolCallDescriptor) {
-        if (agentId == null) return
+        if (agentId == null || sessionId() == null) return
         if (descriptor.viewUri == null || descriptor.connectionId == null) return
         val card = _state.value.cards[descriptor.toolCallId]
         if (card != null &&
@@ -191,12 +197,13 @@ class InlineViewsController(
     /** Разрешить исторические id, если агент уже известен: по одному запросу вызова на id. */
     private fun resolvePendingHistory() {
         if (agentId == null) return
+        val sid = sessionId() ?: return
         val ids = pendingHistory.toList()
         pendingHistory.clear()
         for (id in ids) {
             if (!requestedHistory.add(id) || id in signalIds) continue
             scope.launch {
-                when (val refresh = source.refreshCall(sessionId, id)) {
+                when (val refresh = source.refreshCall(sid, id)) {
                     is ToolCallRefresh.Updated -> applyHistory(id, refresh.call)
                     ToolCallRefresh.Gone -> applyHistory(id, null)
                     // Сбой сети — не приговор: следующий снимок истории попробует снова.
@@ -220,6 +227,7 @@ class InlineViewsController(
     }
 
     private fun refreshForSignal(descriptor: ToolCallDescriptor, addressChanged: Boolean) {
+        if (sessionId() == null) return
         val card = _state.value.cards[descriptor.toolCallId] ?: return
         // Адрес сменился — даже идущая загрузка относится к старой странице и отменяется.
         if (addressChanged) {
@@ -238,6 +246,7 @@ class InlineViewsController(
 
     private fun refreshCall(toolCallId: String) {
         if (jobs[toolCallId]?.isActive == true) return
+        val sid = sessionId() ?: return
         val card = _state.value.cards[toolCallId] ?: return
         val content = when (val phase = card.phase) {
             is InlineViewPhase.AwaitingResult -> phase.content
@@ -247,7 +256,7 @@ class InlineViewsController(
         val generation = generations[toolCallId] ?: 0
 
         jobs[toolCallId] = scope.launch {
-            val refresh = source.refreshCall(sessionId, toolCallId)
+            val refresh = source.refreshCall(sid, toolCallId)
             if (!isCurrent(toolCallId, generation)) return@launch
 
             when (refresh) {
@@ -305,6 +314,7 @@ class InlineViewsController(
 
     private fun startLoad(descriptor: ToolCallDescriptor) {
         val agent = agentId ?: return
+        val sid = sessionId() ?: return
         if (descriptor.connectionId == null || descriptor.viewUri == null) return
 
         val toolCallId = descriptor.toolCallId
@@ -324,7 +334,7 @@ class InlineViewsController(
         }
 
         jobs[toolCallId] = scope.launch {
-            val result = source.load(agent, sessionId, descriptor)
+            val result = source.load(agent, sid, descriptor)
             if (!isCurrent(toolCallId, generation)) return@launch
             applyLoad(toolCallId, result)
         }

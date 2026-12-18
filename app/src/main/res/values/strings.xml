@@ -140,6 +140,7 @@
     <string name="sessions_untitled">Untitled</string>
     <string name="sessions_empty_preview">Nothing yet</string>
     <string name="sessions_closed">closed</string>
+    <string name="sessions_loading">Loading sessions...</string>
     <string name="sessions_rename">Rename</string>
     <string name="sessions_rename_title">Conversation name</string>
 
@@ -156,7 +157,6 @@
     <string name="chat_menu_rename_agent">Rename agent</string>
     <string name="chat_rename_agent_title">Agent name</string>
     <string name="chat_rename_session_action">Rename conversation</string>
-    <string name="chat_message_failed">not sent · retry</string>
     <string name="chat_message_sending">sending…</string>
     <string name="chat_attachment_generic">Attachment</string>
     <string name="chat_draft_label">Draft</string>

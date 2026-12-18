@@ -30,8 +30,6 @@ data class ContactsUiState(
     val refreshing: Boolean = false,
     val error: UiText? = null,
     val realtime: RealtimeStatus = RealtimeStatus.Idle,
-    /** Агент, для которого прямо сейчас заводится первая переписка. */
-    val openingAgentId: String? = null,
     /** Незаконченные сообщения, по агенту: у одного их может быть несколько, показываем свежий. */
     val drafts: Map<String, Draft> = emptyMap(),
 ) {
@@ -143,40 +141,6 @@ class ContactsViewModel @Inject constructor(
 
     fun onQueryChange(value: String) {
         _state.update { it.copy(query = value) }
-    }
-
-    /**
-     * Открыть переписку контакта. Если агенту ещё не писали, первую заводим здесь же: тап по
-     * контакту в мессенджере значит «написать», а не «посмотреть список переписок».
-     */
-    fun openChat(contact: Contact, onReady: (String) -> Unit) {
-        // Переписка с черновиком важнее последней: метка в строке обещает именно её, и открыться
-        // должна она, иначе человек увидит пустое поле и решит, что набранное потерялось.
-        val existing = _state.value.drafts[contact.agentId]?.sessionId ?: contact.lastSessionId
-        if (existing != null) {
-            onReady(existing)
-            return
-        }
-        if (_state.value.openingAgentId != null) return
-
-        viewModelScope.launch {
-            _state.update { it.copy(openingAgentId = contact.agentId) }
-            try {
-                // Пустая переписка в контакт не попадает: lastSessionId сервер берёт из последнего
-                // сообщения. Прошлый такой же тап уже мог завести переписку — сначала ищем её в
-                // листинге (свежие сверху), иначе каждый тап по нетронутому агенту плодит пустые.
-                val existing = repository.sessions(contact.agentId, page = 0).items
-                    .firstOrNull { !it.isClosed }
-                val session = existing ?: repository.startSession(contact.agentId)
-                _state.update { it.copy(openingAgentId = null) }
-                onReady(session.sessionId)
-            } catch (e: Throwable) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.update {
-                    it.copy(openingAgentId = null, error = e.toApiException().text)
-                }
-            }
-        }
     }
 
     /**

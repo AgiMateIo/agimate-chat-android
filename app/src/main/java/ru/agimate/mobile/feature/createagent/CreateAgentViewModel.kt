@@ -24,7 +24,6 @@ import ru.agimate.mobile.data.agents.AgentsApi
 import ru.agimate.mobile.data.agents.BindConnectorRequest
 import ru.agimate.mobile.data.agents.CreateAgentRequest
 import ru.agimate.mobile.data.agents.TaxonomyItemDto
-import ru.agimate.mobile.data.webchat.WebchatRepository
 
 /** Секция галереи. `label == null` — словарь не загрузился, и галерея идёт одним списком. */
 data class PresetSection(val label: String?, val presets: List<AgentPresetDto>)
@@ -49,8 +48,8 @@ data class CreateAgentUiState(
     val createdAgentName: String = "",
 )
 
-/** Созданный агент и открытая для него переписка. */
-data class CreatedAgent(val agentId: String, val agentName: String, val sessionId: String)
+/** Созданный агент: переписку заведёт сам чат при первом сообщении. */
+data class CreatedAgent(val agentId: String, val agentName: String)
 
 /**
  * Создание агента ровно в два шага: галерея ролей и подтверждение. Ни интеграций, ни навыков, ни
@@ -59,7 +58,6 @@ data class CreatedAgent(val agentId: String, val agentName: String, val sessionI
 @HiltViewModel
 class CreateAgentViewModel @Inject constructor(
     private val api: AgentsApi,
-    private val webchat: WebchatRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CreateAgentUiState())
@@ -155,8 +153,8 @@ class CreateAgentViewModel @Inject constructor(
      * объединение по его навыкам). Иначе получается агент-пустышка: роль выбрана, а умеет он ровно
      * то же, что и агент без роли.
      *
-     * Кнопка завершения ведёт сразу в чат, а не обратно в список, поэтому здесь же создаётся первая
-     * переписка.
+     * Кнопка завершения ведёт сразу в чат, а не обратно в список. Переписка не создаётся здесь:
+     * чат заведёт её лениво при первом сообщении.
      */
     fun create(onCreated: (CreatedAgent) -> Unit) {
         val current = _state.value
@@ -205,15 +203,8 @@ class CreateAgentViewModel @Inject constructor(
                     apiCall { api.bindConnector(agentId, BindConnectorRequest(code)) }
                 }
 
-                val session = webchat.startSession(agentId)
                 _state.update { it.copy(creating = false) }
-                onCreated(
-                    CreatedAgent(
-                        agentId = agentId,
-                        agentName = agentName,
-                        sessionId = session.sessionId,
-                    )
-                )
+                onCreated(CreatedAgent(agentId = agentId, agentName = agentName))
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 _state.update { it.copy(creating = false, createError = e.toApiException().text) }
