@@ -5,6 +5,7 @@ import ru.agimate.mobile.data.webchat.Attachment
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
+import ru.agimate.mobile.data.webchat.messageErrorFrom
 import java.time.Instant
 
 /**
@@ -17,13 +18,17 @@ import java.time.Instant
 internal fun liveMessage(
     payload: WebchatMessagePayload,
     now: Instant = Instant.now(),
-): ChatMessage = ChatMessage(
-    rowId = null,
-    messageId = payload.messageId,
-    direction = MessageDirection.parse(payload.direction),
-    stream = MessageStream.parse(payload.stream),
-    text = payload.text,
-    attachments = payload.parts.orEmpty().map(Attachment::from),
-    createdAt = payload.createdAt ?: now,
-    toolCallIds = payload.toolCallIds,
-)
+): ChatMessage {
+    val stream = MessageStream.parse(payload.stream)
+    return ChatMessage(
+        rowId = null,
+        messageId = payload.messageId,
+        direction = MessageDirection.parse(payload.direction),
+        stream = stream,
+        text = payload.text,
+        attachments = payload.parts.orEmpty().map(Attachment::from),
+        createdAt = payload.createdAt ?: now,
+        toolCallIds = payload.toolCallIds,
+        error = messageErrorFrom(payload.error, stream),
+    )
+}

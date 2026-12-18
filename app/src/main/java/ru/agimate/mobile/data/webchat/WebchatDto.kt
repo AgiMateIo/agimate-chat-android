@@ -1,6 +1,18 @@
 package ru.agimate.mobile.data.webchat
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.descriptors.element
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import ru.agimate.mobile.core.network.InstantSerializer
 import ru.agimate.mobile.data.views.ToolCallDescriptorDto
 import java.time.Instant
@@ -139,7 +151,62 @@ data class WebchatMessageDto(
     val toolCalls: List<ToolCallDescriptorDto>? = null,
     @Serializable(with = InstantSerializer::class)
     val createdAt: Instant? = null,
+    /** Машинный дескриптор ошибки; осмыслен только у `stream == error`. */
+    val error: MessageErrorDto? = null,
 )
+
+/**
+ * Структурный дескриптор ошибки сообщения: код для локализации и строковые параметры.
+ *
+ * Пустой default нужен, чтобы `error: {}` или `code: null` не роняли разбор страницы истории или
+ * всего live-события; пустой код отфильтрует маппер [ChatMessage.from].
+ */
+@Serializable(with = MessageErrorDtoSerializer::class)
+data class MessageErrorDto(
+    val code: String = "",
+    val params: Map<String, String> = emptyMap(),
+)
+
+/**
+ * Терпимый разбор дескриптора ошибки: бэкенд может прислать что угодно в `error` или `params`.
+ * Не-объект в `error` даёт пустой DTO; `code` берётся только из JSON-строки; в `params` остаются
+ * только строковые значения — null, числа, булевы, объекты и массивы игнорируются. Одна битая
+ * обёртка не должна ронять разбор всей страницы или события.
+ */
+object MessageErrorDtoSerializer : KSerializer<MessageErrorDto> {
+    override val descriptor: SerialDescriptor =
+        buildClassSerialDescriptor("ru.agimate.MessageErrorDto") {
+            element<String>("code", isOptional = true)
+            element<Map<String, String>>("params", isOptional = true)
+        }
+
+    override fun deserialize(decoder: Decoder): MessageErrorDto {
+        val element = (decoder as JsonDecoder).decodeJsonElement()
+        val obj = element as? JsonObject ?: return MessageErrorDto()
+        val code = (obj["code"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+        val params = (obj["params"] as? JsonObject)
+            ?.mapNotNull { (key, value) ->
+                val primitive = value as? JsonPrimitive ?: return@mapNotNull null
+                if (!primitive.isString) return@mapNotNull null
+                key to primitive.content
+            }
+            ?.toMap()
+            .orEmpty()
+        return MessageErrorDto(code = code, params = params)
+    }
+
+    override fun serialize(encoder: Encoder, value: MessageErrorDto) {
+        (encoder as JsonEncoder).encodeJsonElement(
+            buildJsonObject {
+                put("code", value.code)
+                put(
+                    "params",
+                    buildJsonObject { value.params.forEach { (key, v) -> put(key, v) } },
+                )
+            },
+        )
+    }
+}
 
 @Serializable
 data class StartSessionRequest(val agentId: String)

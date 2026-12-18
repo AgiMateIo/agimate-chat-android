@@ -127,6 +127,26 @@ data class Attachment(
 }
 
 /**
+ * Структурный дескриптор ошибки сообщения: код для локализации и параметры подстановки.
+ * Переносится в модель только у сообщений `stream == error` с непустым кодом.
+ */
+data class MessageError(
+    val code: String,
+    val params: Map<String, String> = emptyMap(),
+)
+
+/**
+ * Правило границы модели для ошибки: она относится только к потоку `error` и требует непустого
+ * кода. Всё остальное — неизвестный или пустой код, ошибка на другом стриме — `null`, и экран
+ * покажет серверный `text`.
+ */
+internal fun messageErrorFrom(dto: MessageErrorDto?, stream: MessageStream): MessageError? {
+    if (stream != MessageStream.ERROR) return null
+    if (dto == null || dto.code.isBlank()) return null
+    return MessageError(code = dto.code, params = dto.params)
+}
+
+/**
  * Сообщение переписки.
  *
  * @param rowId идентификатор строки — по нему считается порядок и им отмечают прочтение
@@ -144,6 +164,8 @@ data class ChatMessage(
     val toolCallIds: List<String>? = null,
     /** Дескрипторы вызовов; `null` — не резолвили, `[]` — резолвили, вью нет. */
     val toolCalls: List<ToolCallDescriptor>? = null,
+    /** Дескриптор ошибки; есть только у `stream == error` с непустым кодом. */
+    val error: MessageError? = null,
     /** Оптимистично показанное своё сообщение, ещё не подтверждённое сервером. */
     val pending: Boolean = false,
     /** Отправка не удалась — показать повтор. */
@@ -168,16 +190,20 @@ data class ChatMessage(
     val isOwn: Boolean get() = direction == MessageDirection.USER
 
     companion object {
-        fun from(dto: WebchatMessageDto) = ChatMessage(
-            rowId = dto.id,
-            messageId = dto.messageId,
-            direction = MessageDirection.parse(dto.direction),
-            stream = MessageStream.parse(dto.stream),
-            text = dto.text,
-            attachments = dto.parts.orEmpty().map(Attachment::from),
-            createdAt = dto.createdAt,
-            toolCallIds = dto.toolCallIds,
-            toolCalls = dto.toolCalls?.map(ToolCallDescriptor::from),
-        )
+        fun from(dto: WebchatMessageDto): ChatMessage {
+            val stream = MessageStream.parse(dto.stream)
+            return ChatMessage(
+                rowId = dto.id,
+                messageId = dto.messageId,
+                direction = MessageDirection.parse(dto.direction),
+                stream = stream,
+                text = dto.text,
+                attachments = dto.parts.orEmpty().map(Attachment::from),
+                createdAt = dto.createdAt,
+                toolCallIds = dto.toolCallIds,
+                toolCalls = dto.toolCalls?.map(ToolCallDescriptor::from),
+                error = messageErrorFrom(dto.error, stream),
+            )
+        }
     }
 }

@@ -7,6 +7,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import ru.agimate.mobile.core.network.ApiJson
 import ru.agimate.mobile.core.network.InstantSerializer
 import ru.agimate.mobile.data.views.ToolCallDescriptorDto
+import ru.agimate.mobile.data.webchat.MessageErrorDto
 import ru.agimate.mobile.data.webchat.WebchatAttachmentDto
 import ru.agimate.mobile.data.webchat.WebchatContactDto
 import ru.agimate.mobile.data.webchat.WebchatSessionDto
@@ -33,6 +34,8 @@ data class WebchatMessagePayload(
     val toolCallIds: List<String>? = null,
     @Serializable(with = InstantSerializer::class)
     val createdAt: Instant? = null,
+    /** Машинный дескриптор ошибки; осмыслен только у `stream == error`. */
+    val error: MessageErrorDto? = null,
 )
 
 /**

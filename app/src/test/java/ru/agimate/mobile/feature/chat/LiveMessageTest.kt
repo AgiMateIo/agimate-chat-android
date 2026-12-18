@@ -1,9 +1,12 @@
 package ru.agimate.mobile.feature.chat
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import ru.agimate.mobile.core.realtime.WebchatMessagePayload
 import ru.agimate.mobile.data.webchat.MessageDirection
+import ru.agimate.mobile.data.webchat.MessageError
+import ru.agimate.mobile.data.webchat.MessageErrorDto
 import ru.agimate.mobile.data.webchat.MessageStream
 import ru.agimate.mobile.data.webchat.WebchatAttachmentDto
 import java.time.Instant
@@ -51,5 +54,30 @@ class LiveMessageTest {
         assertEquals(MessageDirection.USER, message.direction)
         assertEquals("f1", message.attachments.single().fileId)
         assertEquals(at, message.createdAt)
+    }
+
+    @Test
+    fun `a live error keeps its descriptor only on the error stream`() {
+        val error = liveMessage(
+            WebchatMessagePayload(
+                messageId = "m3",
+                direction = "AGENT",
+                stream = "error",
+                error = MessageErrorDto(code = "plan.quota_exceeded", params = mapOf("window" to "WEEK")),
+            ),
+            now = Instant.EPOCH,
+        )
+        assertEquals(MessageError("plan.quota_exceeded", mapOf("window" to "WEEK")), error.error)
+
+        val answer = liveMessage(
+            WebchatMessagePayload(
+                messageId = "m4",
+                direction = "AGENT",
+                stream = "answer",
+                error = MessageErrorDto(code = "plan.quota_exceeded"),
+            ),
+            now = Instant.EPOCH,
+        )
+        assertNull(answer.error)
     }
 }

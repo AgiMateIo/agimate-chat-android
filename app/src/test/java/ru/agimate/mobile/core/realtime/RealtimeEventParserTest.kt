@@ -24,6 +24,39 @@ class RealtimeEventParserTest {
     }
 
     @Test
+    fun `webchat message keeps structured error on the error stream`() {
+        val event = RealtimeEventParser.parse(
+            RealtimeEventType.WEBCHAT_MESSAGE,
+            ApiJson.parseToJsonElement(
+                """{"sessionId":"s1","messageId":"m1","stream":"error",
+                   "error":{"code":"plan.quota_exceeded","params":{"window":"FIVE_HOURS"}}}""",
+            ),
+        ) as RealtimeEvent.Message
+
+        assertEquals("plan.quota_exceeded", event.payload.error?.code)
+        assertEquals(mapOf("window" to "FIVE_HOURS"), event.payload.error?.params)
+    }
+
+    @Test
+    fun `webchat message survives malformed error envelopes`() {
+        val nonObject = RealtimeEventParser.parse(
+            RealtimeEventType.WEBCHAT_MESSAGE,
+            ApiJson.parseToJsonElement("""{"messageId":"m1","stream":"error","error":"oops"}"""),
+        )
+        val nonStringParams = RealtimeEventParser.parse(
+            RealtimeEventType.WEBCHAT_MESSAGE,
+            ApiJson.parseToJsonElement(
+                """{"messageId":"m1","stream":"error","error":{"code":"k","params":{"n":5,"ok":"WEEK"}}}""",
+            ),
+        )
+
+        assertEquals("", (nonObject as RealtimeEvent.Message).payload.error?.code)
+        val payload = (nonStringParams as RealtimeEvent.Message).payload
+        assertEquals("k", payload.error?.code)
+        assertEquals(mapOf("ok" to "WEEK"), payload.error?.params)
+    }
+
+    @Test
     fun `session tool call carries descriptors`() {
         val event = RealtimeEventParser.parse(
             RealtimeEventType.SESSION_TOOL_CALL,
