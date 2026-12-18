@@ -13,3 +13,6 @@ captures/
 !debug.keystore
 app/google-services.json
 .kotlin/
+
+# Superpowers design/plan documents live locally only
+docs/superpowers/
