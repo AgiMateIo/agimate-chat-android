@@ -164,8 +164,9 @@
     <string name="chat_empty_description">In plain words — the way you would write to a person. You can attach a photo or a document.</string>
     <string name="chat_starter_hide">Hide suggestion</string>
     <string name="chat_input_hint">Message</string>
-    <string name="chat_composer_closed">The conversation is closed — start a new one</string>
+    <string name="chat_composer_closed">This session is closed. Start a new chat to continue the conversation.</string>
     <string name="chat_composer_agent_disabled">The agent is off</string>
+    <string name="chat_stopping">Stopping...</string>
     <string name="chat_attachments_limit">No more than five attachments in one message</string>
     <string name="chat_attach_photo">Take a photo</string>
     <string name="chat_attach_file">Upload from the device</string>

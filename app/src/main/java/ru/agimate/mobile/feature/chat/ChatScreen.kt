@@ -19,6 +19,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -51,6 +54,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.Check
@@ -84,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -164,6 +169,44 @@ private data class OpenImage(val image: ViewerImage, val attachment: Attachment)
 /** За сколько элементов до верха ленты просить следующую страницу. */
 private const val LOAD_OLDER_THRESHOLD = 4
 
+/**
+ * Ближе этого к низу лента считается «у низа» и едет за новым содержимым. Дальше человек уже
+ * читает историю, и дёргать её нельзя.
+ */
+private val STICK_TO_BOTTOM_SLOP = 120.dp
+
+/** Сколько строк растёт поле ввода; дальше оно скроллится само. */
+private const val MAX_COMPOSER_ROWS = 5
+
+/** Радиус стеклянной карточки композера. */
+private val COMPOSER_RADIUS = 16.dp
+
+/** Размер текста поля ввода: на телефоне 16 sp. */
+private val COMPOSER_TEXT_SIZE = 16.sp
+
+/**
+ * Стоит ли лента у нижнего края, когда в неё пришла новая строка.
+ *
+ * У перевёрнутого списка низ — элемент 0, а lazy-список удерживает первую видимую строку по
+ * ключу: когда перед ней вставляют одну или несколько строк (сообщение, разделитель дня, карточки
+ * группы прогресса), она переезжает на индекс, равный числу вставленных строк, с тем же смещением.
+ * Поэтому «у низа» — это либо index 0 в пределах допуска, либо всё ещё та же строка, что была
+ * новейшей до обновления: тогда её ключ совпадает с [previousNewestKey]. У отмотанного вверх
+ * человека первая видимая строка старше — его не двигаем. Проверка чистая, чтобы её можно было
+ * проверить без Compose.
+ */
+internal fun isNearListBottom(
+    firstVisibleItemIndex: Int,
+    firstVisibleItemScrollOffset: Int,
+    firstVisibleItemKey: Any?,
+    previousNewestKey: Any?,
+    bottomSlopPx: Int,
+): Boolean {
+    if (firstVisibleItemScrollOffset !in 0..bottomSlopPx) return false
+    if (firstVisibleItemIndex == 0) return true
+    return previousNewestKey != null && firstVisibleItemKey == previousNewestKey
+}
+
 /** Проявление нового элемента ленты. Короче — и появление уже читается как рывок. */
 private const val APPEAR_MS = AgiMotion.nav
 
@@ -180,6 +223,8 @@ fun ChatScreen(
     onTakePhoto: (() -> Unit)?,
     onRemoveAttachment: (String) -> Unit,
     onLoadOlder: () -> Unit,
+    /** Повторить упавшую страницу постарше — с полоски в верху ленты. */
+    onRetryLoadOlder: () -> Unit,
     /** Повторить загрузку переписки после отказа — с экрана ошибки, вместо пустой ленты. */
     onRetryLoad: () -> Unit,
     onReachedBottom: () -> Unit,
@@ -245,25 +290,55 @@ fun ChatScreen(
         }
     }
     val atBottom by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    val density = LocalDensity.current
+    val bottomSlop = remember(density) { with(density) { STICK_TO_BOTTOM_SLOP.roundToPx() } }
 
-    LaunchedEffect(nearOldest, itemCount) {
-        if (nearOldest) onLoadOlder()
+    // Упавшая старая страница отключает автоподгрузку до ручного повтора: иначе лента у верха
+    // просила бы её снова на каждое изменение ключей эффекта.
+    LaunchedEffect(nearOldest, itemCount, state.olderError) {
+        if (nearOldest && state.olderError == null) onLoadOlder()
     }
     LaunchedEffect(atBottom, itemCount) {
         if (atBottom) onReachedBottom()
     }
 
-    // Своё отправленное сообщение и свежий ответ должны оказаться перед глазами. Но только если
-    // человек стоял внизу: тому, кто ушёл читать историю вверх, дёргать ленту нельзя.
+    // Своё отправленное сообщение, свежий ответ, растущее поле ввода, вложения и inline-карточки
+    // меняют низ ленты. Едем за ними, только если человек стоял у низа: тому, кто ушёл читать
+    // историю вверх, дёргать ленту нельзя.
     //
-    // Заготовка ответа — такой же новый низ ленты, как сообщение, поэтому она тоже в ключах: без
-    // этого она появлялась бы за краем экрана и весь смысл заготовки терялся.
+    // У перевёрнутого списка низ — элемент 0, а `firstVisibleItemScrollOffset` говорит, на сколько
+    // он отъехал от края. Пустой экран и начало нового чата не листаем: у них нет низа, за которым
+    // надо держаться, и открываться они должны сверху.
+    //
+    // `requestScrollToItem`, а не `animateScrollToItem`: обычный запрос анимации видит старую
+    // раскладку до перемерки и для уже видимого элемента 0 не сдвигает ничего, а measure тут же
+    // удерживает прежнюю первую строку по ключу и оставляет новую за краем. Request сбрасывает
+    // ключ удержания и гарантированно ставит новую строку на index 0 на следующей перемерке.
     val newestKey = rows.firstOrNull()?.key
-    LaunchedEffect(newestKey, state.isRunning) {
-        val hasBottom = newestKey != null || state.isRunning
-        if (hasBottom && listState.firstVisibleItemIndex <= 2) {
-            listState.animateScrollToItem(0)
-        }
+    // Ключ новейшей строки до этого обновления: по нему узнаём удержание, когда вставка строк
+    // произвольной длины сдвигает первую видимую вглубь списка.
+    var lastNewestKey by remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(
+        newestKey,
+        state.isRunning,
+        state.input.length,
+        state.attachments.size,
+        state.inlineViews,
+    ) {
+        val previousNewestKey = lastNewestKey
+        lastNewestKey = newestKey
+        if (state.items.isEmpty() || state.loading) return@LaunchedEffect
+        // Ключ берём из раскладки, а не из rows по индексу: при `isRunning` перед строками стоит
+        // служебный элемент «печатает…», и индексы LazyColumn сдвинуты относительно rows.
+        val firstVisibleKey = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key
+        val nearBottom = isNearListBottom(
+            firstVisibleItemIndex = listState.firstVisibleItemIndex,
+            firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
+            firstVisibleItemKey = firstVisibleKey,
+            previousNewestKey = previousNewestKey,
+            bottomSlopPx = bottomSlop,
+        )
+        if (nearBottom) listState.requestScrollToItem(0)
     }
 
     // Своя отправка — исключение из правила выше: за низом ленты человек следит сам, но если он
@@ -282,9 +357,10 @@ fun ChatScreen(
     var viewer by remember { mutableStateOf<OpenImage?>(null) }
 
     // Ящик — состояние экрана, а не навигации: он живёт поверх чата, и «назад» из него закрывает
-    // не экран, а сам ящик. Один обработчик на весь экран: его же расширит отмена отправки.
+    // не экран, а сам ящик. Один обработчик на весь экран: пока идёт отправка, уход уничтожил бы
+    // `viewModelScope` вместе с отменой запроса и снимком черновика. Открытый ящик важнее.
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = drawerOpen) { drawerOpen = false }
+    BackHandler(enabled = drawerOpen || state.sending) { if (drawerOpen) drawerOpen = false }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -349,6 +425,9 @@ fun ChatScreen(
                         agentName = state.agentName,
                         starters = state.visibleStarters,
                         pending = state.startersPending,
+                        // Закрытой переписке и выключенному агенту подсказки не показываем,
+                        // а во время отправки оставляем на месте, но неактивными.
+                        startersAvailable = state.agentEnabled && !state.closed,
                         startersEnabled = state.canSendStarter,
                         onStarter = onStarter,
                         onHideStarter = onHideStarter,
@@ -427,7 +506,7 @@ fun ChatScreen(
                             item(key = "older-error") {
                                 OlderPageError(
                                     message = state.olderError.resolve(),
-                                    onRetry = onLoadOlder,
+                                    onRetry = onRetryLoadOlder,
                                 )
                             }
                         }
@@ -1467,14 +1546,16 @@ private fun EmptyChatHint(
     starters: Starters?,
     /** Подсказки в пути: только аватар, чтобы общее приглашение не мелькнуло перед приветствием. */
     pending: Boolean,
-    /** Писать нельзя — закрыта переписка или выключен агент: подсказки нажать некуда. */
+    /** Закрыта переписка или выключен агент — подсказок нет вовсе. */
+    startersAvailable: Boolean,
+    /** Идёт отправка — карточки видны, но нажать и скрыть их нельзя. */
     startersEnabled: Boolean,
     onStarter: (Starter) -> Unit,
     onHideStarter: (Starter) -> Unit,
 ) {
     val colors = AgiTheme.colors
     val greeting = starters?.greeting
-    val items = starters?.items.orEmpty().takeIf { startersEnabled }.orEmpty()
+    val items = starters?.items.orEmpty().takeIf { startersAvailable }.orEmpty()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1509,7 +1590,12 @@ private fun EmptyChatHint(
         }
         if (items.isNotEmpty()) {
             Spacer(Modifier.height(AgiTheme.spacing.lg))
-            StarterPager(items = items, onStarter = onStarter, onHideStarter = onHideStarter)
+            StarterPager(
+                items = items,
+                enabled = startersEnabled,
+                onStarter = onStarter,
+                onHideStarter = onHideStarter,
+            )
         }
     }
 }
@@ -1522,6 +1608,7 @@ private fun EmptyChatHint(
 @Composable
 private fun StarterPager(
     items: List<Starter>,
+    enabled: Boolean,
     onStarter: (Starter) -> Unit,
     onHideStarter: (Starter) -> Unit,
 ) {
@@ -1541,6 +1628,7 @@ private fun StarterPager(
                     key(starter.key) {
                         StarterChip(
                             starter = starter,
+                            enabled = enabled,
                             onClick = { onStarter(starter) },
                             onHide = { onHideStarter(starter) },
                             modifier = Modifier.fillMaxWidth(),
@@ -1584,6 +1672,7 @@ private val STARTER_PEEK = 32.dp
 @Composable
 private fun StarterChip(
     starter: Starter,
+    enabled: Boolean,
     onClick: () -> Unit,
     onHide: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1595,7 +1684,7 @@ private fun StarterChip(
         Text(
             text = starter.text,
             style = AgiTheme.typography.body,
-            color = colors.textPrimary,
+            color = if (enabled) colors.textPrimary else colors.textTertiary,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
@@ -1603,14 +1692,16 @@ private fun StarterChip(
                 .background(colors.surface, shape)
                 .border(1.dp, colors.hairline, shape)
                 .combinedClickable(
+                    enabled = enabled,
                     onClick = onClick,
                     // Скрыть можно только подсказку навыка — свою агент правит списком.
-                    onLongClick = if (starter.hideable) ({ menuOpen = true }) else null,
+                    onLongClick = if (starter.hideable && enabled) ({ menuOpen = true }) else null,
                 )
                 .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.sm),
         )
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
+                enabled = enabled,
                 text = {
                     Text(
                         text = stringResource(R.string.chat_starter_hide),
@@ -1636,6 +1727,7 @@ private fun Composer(
 ) {
     val colors = AgiTheme.colors
     val blocked = state.composerBlockedReason
+    val cardShape = RoundedCornerShape(COMPOSER_RADIUS)
 
     // Пока полоска уезжает, ошибки в состоянии уже нет, и текст ей нужен последний показанный —
     // иначе схлопывание шло бы по пустой строке.
@@ -1687,36 +1779,37 @@ private fun Composer(
             )
         }
 
-        if (state.attachments.isNotEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AgiTheme.spacing.screen, vertical = AgiTheme.spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.xs),
-            ) {
-                state.attachments.forEach { attachment ->
-                    PendingAttachmentRow(
-                        attachment = attachment,
-                        onRemove = { onRemoveAttachment(attachment.localId) },
-                    )
-                }
-            }
-        }
-
         if (blocked != null) {
-            Text(
-                text = blocked.resolve(),
-                style = AgiTheme.typography.secondary,
-                color = colors.textTertiary,
+            // Закрытая переписка и выключенный агент: вместо поля — стеклянная плашка с причиной.
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(AgiTheme.spacing.lg),
-                textAlign = TextAlign.Center,
-            )
+                    .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.sm)
+                    .shadow(6.dp, cardShape)
+                    .clip(cardShape)
+                    .background(colors.surface.copy(alpha = 0.75f))
+                    .border(1.dp, colors.hairline, cardShape)
+                    .padding(horizontal = AgiTheme.spacing.lg, vertical = AgiTheme.spacing.md),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = blocked.resolve(),
+                    style = AgiTheme.typography.secondary,
+                    color = colors.textTertiary,
+                    textAlign = TextAlign.Center,
+                )
+            }
             return@Column
         }
 
-        Row(
+        val focusSource = remember { MutableInteractionSource() }
+        val focused by focusSource.collectIsFocusedAsState()
+        // Кольцо фокуса живёт снаружи карточки и всегда занимает свои 2 dp: иначе при фокусе
+        // поле прыгало бы на пару пикселей.
+        val ringColor = if (focused) colors.accent.copy(alpha = 0.40f) else Color.Transparent
+        val borderColor = if (focused) colors.accent.copy(alpha = 0.60f) else colors.hairline
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
@@ -1724,97 +1817,192 @@ private fun Composer(
                     end = AgiTheme.spacing.sm,
                     top = AgiTheme.spacing.xs,
                     bottom = AgiTheme.spacing.sm,
-                ),
-            verticalAlignment = Alignment.Bottom,
+                )
+                .border(2.dp, ringColor, RoundedCornerShape(COMPOSER_RADIUS + 2.dp))
+                .padding(2.dp),
         ) {
-            // Со скрепки три пути: снять, загрузить с телефона и взять то, что уже лежит на
-            // сервере. Третий не стоит ни байта трафика — у такого файла идентификатор уже есть.
-            var attachMenu by remember { mutableStateOf(false) }
-            Box {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(6.dp, cardShape)
+                    .clip(cardShape)
+                    .background(colors.surface.copy(alpha = 0.75f))
+                    .border(1.dp, borderColor, cardShape)
+                    .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.sm),
+            ) {
+                // Поле растёт до MAX_COMPOSER_ROWS строк и дальше скроллится само.
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clickable { attachMenu = true },
-                    contentAlignment = Alignment.Center,
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp),
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AttachFile,
-                        contentDescription = stringResource(R.string.cd_attach_file),
-                        tint = colors.textSecondary,
-                    )
-                }
-                DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
-                    // Снимать может быть нечем — тогда пункта нет вовсе, а не «нажми и узнай».
-                    onTakePhoto?.let { take ->
-                        AttachAction(R.string.chat_attach_photo) { attachMenu = false; take() }
+                    if (state.input.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.chat_input_hint),
+                            style = AgiTheme.typography.body.copy(fontSize = COMPOSER_TEXT_SIZE),
+                            color = colors.textTertiary,
+                        )
                     }
-                    AttachAction(R.string.chat_attach_file) { attachMenu = false; onAttachFile() }
-                    AttachAction(R.string.chat_attach_stored) { attachMenu = false; onPickStored() }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 44.dp)
-                    .background(colors.surfaceMuted, AgiTheme.shapes.control)
-                    .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.md),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (state.input.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.chat_input_hint),
-                        style = AgiTheme.typography.body,
-                        color = colors.textTertiary,
+                    BasicTextField(
+                        value = state.input,
+                        onValueChange = onInputChange,
+                        enabled = !state.sending,
+                        textStyle = AgiTheme.typography.body.copy(
+                            fontSize = COMPOSER_TEXT_SIZE,
+                            color = colors.textPrimary,
+                        ),
+                        cursorBrush = SolidColor(colors.accent),
+                        maxLines = MAX_COMPOSER_ROWS,
+                        interactionSource = focusSource,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                BasicTextField(
-                    value = state.input,
-                    onValueChange = onInputChange,
-                    textStyle = AgiTheme.typography.body.copy(color = colors.textPrimary),
-                    cursorBrush = SolidColor(colors.accent),
+
+                Spacer(Modifier.height(AgiTheme.spacing.xs))
+
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    maxLines = 6,
-                )
-            }
-
-            Spacer(Modifier.width(AgiTheme.spacing.xs))
-
-            // Кнопка «стоп» соседствует с отправкой, а не заменяет её: поле ввода не блокируется,
-            // пока агент отвечает, и отправить второе сообщение можно прямо сейчас.
-            if (state.isRunning) {
-                CircleAction(
-                    background = colors.surfaceMuted,
-                    onClick = onStop,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Stop,
-                        contentDescription = stringResource(R.string.cd_stop),
-                        tint = colors.textPrimary,
-                    )
-                }
-                Spacer(Modifier.width(AgiTheme.spacing.xs))
-            }
+                    // У «+» три пути: снять, загрузить с телефона и взять то, что уже лежит на
+                    // сервере. Третий не стоит ни байта трафика — у такого файла id уже есть.
+                    var attachMenu by remember { mutableStateOf(false) }
+                    Box {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .background(colors.surfaceMuted, AgiTheme.shapes.pill)
+                                .clickable(enabled = !state.sending) { attachMenu = true },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = stringResource(R.string.cd_attach_file),
+                                tint = if (state.sending) colors.textTertiary else colors.textSecondary,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = attachMenu,
+                            onDismissRequest = { attachMenu = false },
+                        ) {
+                            // Снимать может быть нечем — тогда пункта нет вовсе, а не «нажми и узнай».
+                            onTakePhoto?.let { take ->
+                                AttachAction(
+                                    textRes = R.string.chat_attach_photo,
+                                    enabled = !state.sending,
+                                ) { attachMenu = false; take() }
+                            }
+                            AttachAction(
+                                textRes = R.string.chat_attach_file,
+                                enabled = !state.sending,
+                            ) { attachMenu = false; onAttachFile() }
+                            AttachAction(
+                                textRes = R.string.chat_attach_stored,
+                                enabled = !state.sending,
+                            ) { attachMenu = false; onPickStored() }
+                        }
+                    }
 
-            CircleAction(
-                background = if (state.canSend) colors.action else colors.surfaceMuted,
-                enabled = state.canSend,
-                onClick = onSend,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.Send,
-                    contentDescription = stringResource(R.string.cd_send),
-                    tint = if (state.canSend) colors.onAction else colors.textTertiary,
-                    modifier = Modifier.size(20.dp),
-                )
+                    Spacer(Modifier.width(AgiTheme.spacing.xs))
+
+                    if (state.attachments.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(AgiTheme.spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            state.attachments.forEach { attachment ->
+                                key(attachment.localId) {
+                                    PendingAttachmentChip(
+                                        attachment = attachment,
+                                        removeEnabled = !state.sending,
+                                        onRemove = { onRemoveAttachment(attachment.localId) },
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+
+                    // Остановка соседствует с отправкой, а не заменяет её: поле ввода не
+                    // блокируется, пока агент отвечает, и отправить второе сообщение можно сразу.
+                    if (state.isRunning) {
+                        Spacer(Modifier.width(AgiTheme.spacing.xs))
+                        StopAction(
+                            stopping = state.stopping,
+                            enabled = state.canStop,
+                            onClick = onStop,
+                        )
+                    }
+
+                    Spacer(Modifier.width(AgiTheme.spacing.xs))
+
+                    CircleAction(
+                        background = if (state.canSend) colors.action else colors.surfaceMuted,
+                        enabled = state.canSend,
+                        onClick = onSend,
+                    ) {
+                        if (state.sending) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = colors.textTertiary,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Send,
+                                contentDescription = stringResource(R.string.cd_send),
+                                tint = if (state.canSend) colors.onAction else colors.textTertiary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+/** Квадратная кнопка остановки: во время подтверждения показывает подпись и не нажимается. */
 @Composable
-private fun AttachAction(textRes: Int, onClick: () -> Unit) {
+private fun StopAction(
+    stopping: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = AgiTheme.colors
+    val tint = if (enabled) colors.textPrimary else colors.textTertiary
+    Row(
+        modifier = Modifier
+            .height(44.dp)
+            .background(colors.surfaceMuted, RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = AgiTheme.spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Stop,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(AgiTheme.spacing.xs))
+        Text(
+            text = stringResource(if (stopping) R.string.chat_stopping else R.string.cd_stop),
+            style = AgiTheme.typography.secondary,
+            color = tint,
+        )
+    }
+}
+
+@Composable
+private fun AttachAction(textRes: Int, enabled: Boolean = true, onClick: () -> Unit) {
     DropdownMenuItem(
+        enabled = enabled,
         text = { Text(text = stringResource(textRes), style = AgiTheme.typography.body) },
         onClick = onClick,
     )
@@ -1837,17 +2025,27 @@ private fun CircleAction(
     )
 }
 
+/** Вложение в нижнем ряду композера: имя, состояние и крестик — всё в одну строку. */
 @Composable
-private fun PendingAttachmentRow(attachment: PendingAttachment, onRemove: () -> Unit) {
+private fun PendingAttachmentChip(
+    attachment: PendingAttachment,
+    removeEnabled: Boolean,
+    onRemove: () -> Unit,
+) {
     val colors = AgiTheme.colors
+    val status = when {
+        attachment.error != null -> attachment.error.resolve()
+        attachment.uploading -> stringResource(R.string.chat_attachment_uploading)
+        else -> null
+    }
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .heightIn(min = 36.dp)
             .background(colors.surfaceMuted, AgiTheme.shapes.control)
-            .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.sm),
+            .padding(start = AgiTheme.spacing.sm, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.widthIn(max = 180.dp)) {
             Text(
                 // У файла с сервера имени может не быть вовсе — ни у фото из мессенджера, ни у
                 // картинки, которую нарисовал агент.
@@ -1857,30 +2055,27 @@ private fun PendingAttachmentRow(attachment: PendingAttachment, onRemove: () -> 
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val status = when {
-                attachment.error != null -> attachment.error.resolve()
-                attachment.uploading -> stringResource(R.string.chat_attachment_uploading)
-                else -> null
-            }
             if (status != null) {
                 Text(
                     text = status,
                     style = AgiTheme.typography.caption,
                     color = if (attachment.error != null) colors.danger else colors.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         Box(
             modifier = Modifier
                 .size(28.dp)
-                .clickable(onClick = onRemove),
+                .clickable(enabled = removeEnabled, onClick = onRemove),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Outlined.Close,
                 contentDescription = stringResource(R.string.cd_remove),
-                tint = colors.textSecondary,
-                modifier = Modifier.size(18.dp),
+                tint = if (removeEnabled) colors.textSecondary else colors.textTertiary,
+                modifier = Modifier.size(16.dp),
             )
         }
     }

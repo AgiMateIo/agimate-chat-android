@@ -2,8 +2,10 @@ package ru.agimate.mobile.feature.chat
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ru.agimate.mobile.R
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.files.PendingAttachment
@@ -91,6 +93,26 @@ class ChatUiStateTest {
     fun `canNavigateAway is blocked only while sending`() {
         assertTrue(ChatUiState().canNavigateAway)
         assertFalse(ChatUiState(sending = true).canNavigateAway)
+    }
+
+    @Test
+    fun `composerBlockedReason reports closed before agent disabled`() {
+        val closed = ChatUiState(closed = true)
+        val closedAndDisabled = ChatUiState(closed = true, agentEnabled = false)
+        val disabled = ChatUiState(agentEnabled = false)
+
+        assertEquals(uiText(R.string.chat_composer_closed), closed.composerBlockedReason)
+        assertEquals(uiText(R.string.chat_composer_closed), closedAndDisabled.composerBlockedReason)
+        assertEquals(uiText(R.string.chat_composer_agent_disabled), disabled.composerBlockedReason)
+        assertNull(ChatUiState().composerBlockedReason)
+    }
+
+    @Test
+    fun `canStop is true only while running and not stopping`() {
+        assertFalse(ChatUiState().canStop)
+        assertFalse(ChatUiState(stopping = true).canStop)
+        assertFalse(ChatUiState(isRunning = true, stopping = true).canStop)
+        assertTrue(ChatUiState(isRunning = true).canStop)
     }
 
     @Test

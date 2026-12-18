@@ -174,6 +174,9 @@ data class ChatUiState(
 
     /** Переходы, уничтожающие ViewModel, недоступны, пока сообщение в полёте. */
     val canNavigateAway: Boolean get() = !sending
+
+    /** Останавливать есть что, только пока агент работает и остановка ещё не запрошена. */
+    val canStop: Boolean get() = isRunning && !stopping
 }
 
 /** Нажатие «Остановить»: ставит ожидание ответа идемпотентно. */
@@ -680,8 +683,25 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    /** Листание вверх — это следующая страница: первая страница была концом переписки. */
+    /**
+     * Листание вверх — это следующая страница: первая страница была концом переписки.
+     *
+     * После ошибки автоподгрузка молчит, пока человек не попросит повтор: иначе лента,
+     * стоящая у верха, запрашивала бы упавшую страницу на каждое изменение ключей эффекта.
+     */
     fun loadOlder() {
+        if (_state.value.olderError != null) return
+        startOlderLoad()
+    }
+
+    /** Повтор после ошибки старой страницы: снимает запрет и сразу просит ту же страницу. */
+    fun retryLoadOlder() {
+        if (_state.value.olderError == null) return
+        _state.update { it.copy(olderError = null) }
+        startOlderLoad()
+    }
+
+    private fun startOlderLoad() {
         val id = activeSessionId ?: return
         val current = _state.value
         if (current.loadingOlder || current.endReached || current.loading) return
@@ -1060,6 +1080,7 @@ class ChatViewModel @Inject constructor(
 
     /** Подсказка навыка уходит сразу, не дожидаясь сервера: `404` и повтор итог не меняют. */
     fun hideStarter(starter: Starter) {
+        if (_state.value.sending) return
         val agent = knownAgentId ?: return
         if (!starter.hideable) return
         val index = _state.value.starters?.items?.indexOf(starter)?.takeIf { it >= 0 } ?: return

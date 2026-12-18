@@ -286,10 +286,6 @@ fun MainGraph(
                 return@composable
             }
 
-            // Пока сообщение в полёте, уход уничтожил бы `viewModelScope` вместе с отменой
-            // `startSession`/`send` и снимком черновика для восстановления при ошибке.
-            BackHandler(enabled = !state.canNavigateAway) { }
-
             // Переписка открыта ровно тогда, когда она на экране, — и это не то же самое, что
             // «модель жива». Эффект стоит после ветки с файлами намеренно: вложения открываются
             // поверх переписки внутри того же маршрута, и уход в них — такой же уход с экрана,
@@ -315,6 +311,7 @@ fun MainGraph(
                 onTakePhoto = camera,
                 onRemoveAttachment = viewModel::removeAttachment,
                 onLoadOlder = viewModel::loadOlder,
+                onRetryLoadOlder = viewModel::retryLoadOlder,
                 onRetryLoad = viewModel::reload,
                 onReachedBottom = viewModel::onReachedBottom,
                 actions = actions,
