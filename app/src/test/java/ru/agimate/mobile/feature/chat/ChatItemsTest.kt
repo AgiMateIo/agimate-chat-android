@@ -1,8 +1,10 @@
 package ru.agimate.mobile.feature.chat
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ru.agimate.mobile.data.views.ToolCallDescriptor
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
@@ -18,6 +20,7 @@ class ChatItemsTest {
         stream: MessageStream,
         at: String,
         text: String = id,
+        toolCallIds: List<String>? = null,
     ) = ChatMessage(
         rowId = id,
         messageId = id,
@@ -26,10 +29,18 @@ class ChatItemsTest {
         text = text,
         attachments = emptyList(),
         createdAt = Instant.parse(at),
+        toolCallIds = toolCallIds,
+    )
+
+    private fun descriptor(id: String) = ToolCallDescriptor(
+        toolCallId = id,
+        name = "show_$id",
+        connectionId = "k1",
+        viewUri = "ui://v",
     )
 
     @Test
-    fun `consecutive progress lines collapse into one group`() {
+    fun `consecutive progress lines stay separate items in feed order`() {
         // Лента приходит от новых к старым.
         val feed = listOf(
             message("answer", MessageStream.ANSWER, "2026-08-15T10:00:10Z"),
@@ -41,17 +52,20 @@ class ChatItemsTest {
 
         val items = buildChatItems(feed, zone)
 
-        val groups = items.filterIsInstance<ChatItem.ProgressGroup>()
-        assertEquals("десяток шагов не должен стать десятком пузырей", 1, groups.size)
-        // Внутри группы шаги читаются сверху вниз, то есть в хронологическом порядке.
-        assertEquals(listOf("p1", "p2", "p3"), groups.single().lines.map { it.messageId })
+        val progress = items.filterIsInstance<ChatItem.Progress>()
+        assertEquals("каждая строка прогресса — свой элемент", listOf("p3", "p2", "p1"), progress.map { it.message.messageId })
+        assertEquals(listOf("p:p3", "p:p2", "p:p1"), progress.map { it.key })
 
         val bubbles = items.filterIsInstance<ChatItem.Bubble>()
         assertEquals(listOf("answer", "ask"), bubbles.map { it.message.messageId })
+        assertEquals(
+            listOf("m:answer", "p:p3", "p:p2", "p:p1", "m:ask", "d:ask"),
+            items.map { it.key },
+        )
     }
 
     @Test
-    fun `progress runs separated by an answer stay separate groups`() {
+    fun `progress runs separated by an answer stay separate items`() {
         val feed = listOf(
             message("a2", MessageStream.ANSWER, "2026-08-15T10:10:00Z"),
             message("p2", MessageStream.PROGRESS, "2026-08-15T10:09:00Z"),
@@ -61,7 +75,25 @@ class ChatItemsTest {
 
         val items = buildChatItems(feed, zone)
 
-        assertEquals(2, items.filterIsInstance<ChatItem.ProgressGroup>().size)
+        assertEquals(
+            listOf("p2", "p1"),
+            items.filterIsInstance<ChatItem.Progress>().map { it.message.messageId },
+        )
+    }
+
+    @Test
+    fun `progress keys are unique and stable across rebuilds`() {
+        val feed = listOf(
+            message("answer", MessageStream.ANSWER, "2026-08-15T10:00:10Z"),
+            message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:03Z"),
+            message("p0", MessageStream.PROGRESS, "2026-08-15T10:00:02Z"),
+        )
+
+        val first = buildChatItems(feed, zone).map { it.key }
+        val second = buildChatItems(feed, zone).map { it.key }
+
+        assertEquals(first, second)
+        assertEquals(first.size, first.distinct().size)
     }
 
     @Test
@@ -81,6 +113,18 @@ class ChatItemsTest {
             listOf("m:today", "d:today", "m:yesterday-2", "m:yesterday-1", "d:yesterday-1"),
             keys,
         )
+    }
+
+    @Test
+    fun `day separators around progress lines keep the feed order`() {
+        val feed = listOf(
+            message("p2", MessageStream.PROGRESS, "2026-08-15T10:00:05Z"),
+            message("p1", MessageStream.PROGRESS, "2026-08-14T23:59:00Z"),
+        )
+
+        val keys = buildChatItems(feed, zone).map { it.key }
+
+        assertEquals(listOf("p:p2", "d:p2", "p:p1", "d:p1"), keys)
     }
 
     /** Сообщение без времени разрывает ленту посередине — два разделителя одной даты. */
@@ -125,9 +169,8 @@ class ChatItemsTest {
         )
     }
 
-    /** Внутри свёрнутой группы дубликаты тоже не должны появляться. */
     @Test
-    fun `a repeated progress line does not slip in through its group`() {
+    fun `a repeated progress line never reaches the list twice`() {
         val step = message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:03Z")
         val feed = listOf(
             message("answer", MessageStream.ANSWER, "2026-08-15T10:00:10Z"),
@@ -140,9 +183,106 @@ class ChatItemsTest {
 
         assertEquals(
             listOf("p1"),
-            items.filterIsInstance<ChatItem.ProgressGroup>().single().lines.map { it.messageId },
+            items.filterIsInstance<ChatItem.Progress>().map { it.message.messageId },
         )
         val keys = items.map { it.key }
         assertEquals(keys.size, keys.distinct().size)
+    }
+
+    @Test
+    fun `an older progress line without cards makes the pair tight even when newer has cards`() {
+        val newer = ChatItem.Progress(
+            message("p2", MessageStream.PROGRESS, "2026-08-15T10:00:05Z", toolCallIds = listOf("c1")),
+        )
+        val older = ChatItem.Progress(
+            message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:03Z"),
+        )
+        val olderEmpty = ChatItem.Progress(
+            message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:03Z", toolCallIds = emptyList()),
+        )
+
+        assertTrue(tightProgressGap(newer, older))
+        assertTrue(tightProgressGap(newer, olderEmpty))
+    }
+
+    @Test
+    fun `an older progress line with cards keeps the normal gap`() {
+        val newer = ChatItem.Progress(
+            message("p2", MessageStream.PROGRESS, "2026-08-15T10:00:05Z"),
+        )
+        val older = ChatItem.Progress(
+            message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:03Z", toolCallIds = listOf("c1")),
+        )
+
+        assertFalse(tightProgressGap(newer, older))
+    }
+
+    @Test
+    fun `row spacing is tight between progress lines only when the older one has no cards`() {
+        val feed = listOf(
+            message("p3", MessageStream.PROGRESS, "2026-08-15T10:00:07Z", toolCallIds = listOf("c3")),
+            message("p2", MessageStream.PROGRESS, "2026-08-15T10:00:05Z"),
+            message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:03Z"),
+        )
+
+        val rows = buildChatRows(buildChatItems(feed, zone), InlineViewsState(), agentId = null)
+
+        assertEquals(
+            listOf(true, true, false, false),
+            rows.map { (it as ChatRow.Message).tightBefore },
+        )
+        assertEquals(2, rowTopGapDp(rows[0], isOldest = false))
+        assertEquals(2, rowTopGapDp(rows[1], isOldest = false))
+        assertEquals(12, rowTopGapDp(rows[2], isOldest = false))
+        assertEquals(0, rowTopGapDp(rows[3], isOldest = true))
+    }
+
+    @Test
+    fun `older progress line with cards keeps the twelve dp gap in rows`() {
+        val feed = listOf(
+            message("p2", MessageStream.PROGRESS, "2026-08-15T10:00:05Z"),
+            message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:03Z", toolCallIds = listOf("c1")),
+        )
+
+        val rows = buildChatRows(buildChatItems(feed, zone), InlineViewsState(), agentId = null)
+
+        assertEquals(listOf(false, false, false), rows.map { (it as ChatRow.Message).tightBefore })
+        assertEquals(12, rowTopGapDp(rows[0], isOldest = false))
+    }
+
+    @Test
+    fun `non-progress neighbours keep the normal gap`() {
+        val feed = listOf(
+            message("a2", MessageStream.ANSWER, "2026-08-15T10:00:10Z"),
+            message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:05Z"),
+            message("a1", MessageStream.ANSWER, "2026-08-15T10:00:00Z"),
+        )
+
+        val rows = buildChatRows(buildChatItems(feed, zone), InlineViewsState(), agentId = null)
+
+        assertTrue(rows.all { (it as ChatRow.Message).tightBefore.not() })
+        assertEquals(12, rowTopGapDp(rows[0], isOldest = false))
+        assertEquals(12, rowTopGapDp(rows[1], isOldest = false))
+    }
+
+    @Test
+    fun `cards glue to their progress line with tight spacing and block gap stays on the message`() {
+        val feed = listOf(
+            message(
+                "p2",
+                MessageStream.PROGRESS,
+                "2026-08-15T10:00:05Z",
+                toolCallIds = listOf("c1"),
+            ).copy(toolCalls = listOf(descriptor("c1"))),
+            message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:03Z"),
+        )
+
+        val rows = buildChatRows(buildChatItems(feed, zone), InlineViewsState(), agentId = "a1")
+
+        assertEquals(listOf("v:c1", "p:p2", "p:p1", "d:p1"), rows.map { it.key })
+        assertEquals(2, rowTopGapDp(rows[0], isOldest = false))
+        assertEquals("зазор между блоками — над строкой прогресса", 2, rowTopGapDp(rows[1], isOldest = false))
+        assertEquals(12, rowTopGapDp(rows[2], isOldest = false))
+        assertEquals(0, rowTopGapDp(rows[3], isOldest = true))
     }
 }

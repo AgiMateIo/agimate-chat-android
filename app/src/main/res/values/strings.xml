@@ -156,6 +156,7 @@
     <string name="chat_rename_agent_title">Agent name</string>
     <string name="chat_rename_session_action">Rename conversation</string>
     <string name="chat_message_sending">sending…</string>
+    <string name="chat_agent_working">Agent is working...</string>
     <string name="chat_attachment_generic">Attachment</string>
     <string name="chat_draft_label">Draft</string>
     <string name="draft_attachments_gone">Some attachments are no longer available and were removed</string>
@@ -350,14 +351,5 @@
     <plurals name="chat_more_starters">
         <item quantity="one">%1$d more suggestion</item>
         <item quantity="other">%1$d more suggestions</item>
-    </plurals>
-    <!--
-      Число со словом после него — форма, зависящая от количества. В английском и русском «more» и
-      «ещё» не склоняются, и все варианты здесь совпадают; объявлены они всё равно, потому что в
-      следующем языке совпадать перестанут, а место, где это чинить, должно уже существовать.
-    -->
-    <plurals name="chat_progress_more">
-        <item quantity="one">%1$s · %2$d more</item>
-        <item quantity="other">%1$s · %2$d more</item>
     </plurals>
 </resources>

@@ -149,6 +149,7 @@
     <string name="chat_rename_agent_title">Имя агента</string>
     <string name="chat_rename_session_action">Переименовать переписку</string>
     <string name="chat_message_sending">отправляется…</string>
+    <string name="chat_agent_working">Агент работает...</string>
     <string name="chat_attachment_generic">Вложение</string>
     <string name="chat_draft_label">Черновик</string>
     <string name="draft_attachments_gone">Часть вложений больше недоступна — они убраны</string>
@@ -337,11 +338,5 @@
         <item quantity="few">Ещё %1$d подсказки</item>
         <item quantity="many">Ещё %1$d подсказок</item>
         <item quantity="other">Ещё %1$d подсказки</item>
-    </plurals>
-    <plurals name="chat_progress_more">
-        <item quantity="one">%1$s · ещё %2$d</item>
-        <item quantity="few">%1$s · ещё %2$d</item>
-        <item quantity="many">%1$s · ещё %2$d</item>
-        <item quantity="other">%1$s · ещё %2$d</item>
     </plurals>
 </resources>

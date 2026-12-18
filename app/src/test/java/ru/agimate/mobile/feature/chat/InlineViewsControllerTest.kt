@@ -71,9 +71,6 @@ class InlineViewsControllerTest {
         toolCalls = calls,
     )
 
-    private fun group(vararg lines: ChatMessage) =
-        ChatItem.ProgressGroup(key = "p:g", lines = lines.toList())
-
     private fun signal(vararg descriptors: ToolCallDescriptor) = SessionToolCallPayloadDto(
         sessionId = "s1",
         toolCallIds = descriptors.map { it.toolCallId },
@@ -144,7 +141,7 @@ class InlineViewsControllerTest {
         assertEquals("ui://v", controller.state.value.overrides["c1"]?.viewUri)
         assertEquals(
             listOf("c1"),
-            controller.state.value.cardsFor(group(historyLine(listOf("c1")))).map { it.toolCallId },
+            controller.state.value.cardsFor(historyLine(listOf("c1"))).map { it.toolCallId },
         )
 
         controller.onHistory(listOf(historyLine(listOf("c1"))))
@@ -179,7 +176,7 @@ class InlineViewsControllerTest {
         advanceUntilIdle()
 
         assertNull(controller.state.value.overrides["c1"]?.viewUri)
-        assertTrue(controller.state.value.cardsFor(group(historyLine(listOf("c1")))).isEmpty())
+        assertTrue(controller.state.value.cardsFor(historyLine(listOf("c1"))).isEmpty())
     }
 
     @Test
@@ -195,7 +192,7 @@ class InlineViewsControllerTest {
         assertEquals(
             listOf("c1"),
             controller.state.value.cardsFor(
-                group(historyLine(listOf("c1"), calls = listOf(descriptor()))),
+                historyLine(listOf("c1"), calls = listOf(descriptor())),
             ).map { it.toolCallId },
         )
     }
@@ -218,7 +215,7 @@ class InlineViewsControllerTest {
         assertNull(controller.state.value.overrides["c1"])
         assertEquals(
             "ui://new",
-            controller.state.value.cardsFor(group(resolvedLine)).single().descriptor.viewUri,
+            controller.state.value.cardsFor(resolvedLine).single().descriptor.viewUri,
         )
     }
 

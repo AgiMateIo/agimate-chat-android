@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.sp
@@ -25,8 +26,9 @@ fun MarkdownText(
     content: String,
     textColor: Color,
     modifier: Modifier = Modifier,
+    textStyle: TextStyle = AgiTheme.typography.body,
 ) {
-    val base = AgiTheme.typography.body.copy(color = textColor)
+    val base = textStyle.copy(color = textColor)
     val mono = AgiTheme.typography.mono.copy(color = textColor)
 
     // Разбор — синхронно, прямо в композиции. По умолчанию библиотека разбирает текст в фоне и до

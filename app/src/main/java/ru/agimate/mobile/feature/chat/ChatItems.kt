@@ -15,16 +15,25 @@ sealed interface ChatItem {
     }
 
     /**
-     * Свёрнутые промежуточные шаги. Их бывает десяток подряд на один ответ, и пузырями они
-     * превращают ленту в лог — но выбросить их нельзя: человек по ним понимает, чем агент занят.
+     * Один промежуточный шаг агента. Каждый шаг — отдельная строка: свёрнутая группа прятала,
+     * чем именно агент занят, а компактная строка с шестерёнкой читается как лог и при этом не
+     * превращает ленту в пузыри.
      */
-    data class ProgressGroup(override val key: String, val lines: List<ChatMessage>) : ChatItem
+    data class Progress(val message: ChatMessage) : ChatItem {
+        override val key: String get() = "p:${message.key}"
+    }
 
     data class DaySeparator(override val key: String, val label: UiText) : ChatItem
 }
 
+/** Обычный вертикальный зазор между строками ленты. */
+internal const val CHAT_GAP_DP = 12
+
+/** Зазор внутри плотного блока: карточки-строки прогресса и пара progress-строк без карточек. */
+internal const val CHAT_TIGHT_GAP_DP = 2
+
 /**
- * Собирает ленту: пузыри, свёрнутые progress-группы и разделители дней.
+ * Собирает ленту: пузыри, строки прогресса и разделители дней.
  *
  * Вход — сообщения от новых к старым (как приходят с сервера и как рисует LazyColumn с
  * `reverseLayout`). Разделитель дня встаёт после последнего сообщения этого дня в массиве, потому
@@ -43,32 +52,17 @@ fun buildChatItems(
 ): List<ChatItem> {
     val messages = source.distinctByKey()
     val items = mutableListOf<ChatItem>()
-    var index = 0
 
-    while (index < messages.size) {
-        val message = messages[index]
-
-        if (message.stream == MessageStream.PROGRESS) {
-            val group = mutableListOf<ChatMessage>()
-            while (index < messages.size && messages[index].stream == MessageStream.PROGRESS) {
-                group += messages[index]
-                index++
-            }
-            items += ChatItem.ProgressGroup(
-                key = "p:${group.first().key}",
-                // Внутри группы — в хронологическом порядке: их читают сверху вниз.
-                lines = group.reversed(),
-            )
+    for ((index, message) in messages.withIndex()) {
+        items += if (message.stream == MessageStream.PROGRESS) {
+            ChatItem.Progress(message)
         } else {
-            items += ChatItem.Bubble(message)
-            index++
+            ChatItem.Bubble(message)
         }
 
-        // Индекс уже сдвинут за только что выпущенный элемент, так что предыдущий существует всегда.
-        val anchor = messages[index - 1]
-        val newest = anchor.createdAt
+        val newest = message.createdAt
         if (newest != null) {
-            val older = messages.getOrNull(index)?.createdAt
+            val older = messages.getOrNull(index + 1)?.createdAt
             val startsNewDay = older == null ||
                 older.atZone(zone).toLocalDate() != newest.atZone(zone).toLocalDate()
             if (startsNewDay) {
@@ -76,7 +70,7 @@ fun buildChatItems(
                     // Ключ — по сообщению, над которым разделитель встал, а не по дате. Сообщение
                     // без `createdAt` разрывает ленту на «разные дни» посередине, и одна и та же
                     // дата даёт два разделителя, а на повторившемся ключе LazyColumn падает.
-                    key = "d:${anchor.key}",
+                    key = "d:${message.key}",
                     label = TimeFormat.daySeparator(newest, zone),
                 )
             }
@@ -87,7 +81,18 @@ fun buildChatItems(
 }
 
 /**
- * Строка ленты после разворачивания групп в карточки.
+ * Пара соседних progress-строк читается плотнее, когда у более старой из них нет карточек: тогда
+ * это просто строки лога подряд. Если у старой строки есть вью, её карточка вклинивается между
+ * строками, и зазор над новой строкой должен быть обычным — иначе карточка прилипает к чужой
+ * строке. У новой строки карточки могут быть — они висят под ней и на зазор над ней не влияют.
+ */
+internal fun tightProgressGap(
+    newer: ChatItem.Progress,
+    older: ChatItem.Progress,
+): Boolean = older.message.toolCallIds.isNullOrEmpty()
+
+/**
+ * Строка ленты после разворачивания строк прогресса в карточки.
  *
  * `ChatItem` остаётся про сообщения; карточка — не сообщение, а поверхность, привязанная к строке
  * вызова. Держать её отдельным типом дешевле, чем учить `buildChatItems` знать про дескрипторы.
@@ -95,7 +100,11 @@ fun buildChatItems(
 sealed interface ChatRow {
     val key: String
 
-    data class Message(val item: ChatItem) : ChatRow {
+    /**
+     * @param tightBefore зазор над строкой (к предыдущему блоку в хронологическом порядке) равен
+     * 2 dp вместо обычных 12 dp.
+     */
+    data class Message(val item: ChatItem, val tightBefore: Boolean = false) : ChatRow {
         override val key: String get() = item.key
     }
 
@@ -105,30 +114,55 @@ sealed interface ChatRow {
 }
 
 /**
+ * Зазор над строкой в dp.
+ *
+ * Список перевёрнут, поэтому «над строкой» — это зазор к более старому соседу (следующему в
+ * списке). У самой старой строки зазора сверху нет. Карточки внутри блока прогресса и граница
+ * «карточка — её строка» всегда плотные: 2 dp. Обычный или плотный зазор между блоками живёт
+ * только на строке сообщения.
+ */
+internal fun rowTopGapDp(row: ChatRow, isOldest: Boolean): Int = when {
+    isOldest -> 0
+    row is ChatRow.Card -> CHAT_TIGHT_GAP_DP
+    row is ChatRow.Message && row.tightBefore -> CHAT_TIGHT_GAP_DP
+    else -> CHAT_GAP_DP
+}
+
+/**
  * Разворачивает ленту в строки для `LazyColumn`.
  *
- * Список перевёрнут: меньший индекс — ниже на экране. Карточка «под группой» обязана стоять
- * **перед** ней в списке, а внутри блока — в обратном порядке, чтобы сверху вниз они читались как
- * `toolCallIds` строки. Без агента карточек нет: страницу нечем адресовать.
+ * Список перевёрнут: меньший индекс — ниже на экране. Карточка «под строкой прогресса» обязана
+ * стоять **перед** ней в списке, а внутри блока — в обратном порядке, чтобы сверху вниз они
+ * читались как `toolCallIds` строки. Без агента карточек нет: страницу нечем адресовать.
  */
 fun buildChatRows(
     items: List<ChatItem>,
     inline: InlineViewsState,
     agentId: String?,
 ): List<ChatRow> {
-    if (agentId == null) return items.map(ChatRow::Message)
+    fun tightBeforeAt(index: Int): Boolean {
+        val item = items[index] as? ChatItem.Progress ?: return false
+        val older = items.getOrNull(index + 1) as? ChatItem.Progress ?: return false
+        return tightProgressGap(item, older)
+    }
 
-    // Ключ карточки — `toolCallId`, общий на всю ленту: повтор в двух группах уронил бы
+    if (agentId == null) {
+        return items.mapIndexed { index, item ->
+            ChatRow.Message(item, tightBefore = tightBeforeAt(index))
+        }
+    }
+
+    // Ключ карточки — `toolCallId`, общий на всю ленту: повтор в двух строках уронил бы
     // LazyColumn, поэтому карточка показывается один раз.
     val seenCards = HashSet<String>()
-    return items.flatMap { item ->
-        if (item is ChatItem.ProgressGroup) {
-            val cards = inline.cardsFor(item).asReversed().mapNotNull { ref ->
+    return items.flatMapIndexed { index, item ->
+        if (item is ChatItem.Progress) {
+            val cards = inline.cardsFor(item.message).asReversed().mapNotNull { ref ->
                 if (seenCards.add(ref.toolCallId)) ChatRow.Card(ref) else null
             }
-            cards + ChatRow.Message(item)
+            cards + ChatRow.Message(item, tightBefore = tightBeforeAt(index))
         } else {
-            listOf(ChatRow.Message(item))
+            listOf(ChatRow.Message(item, tightBefore = false))
         }
     }
 }

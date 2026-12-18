@@ -10,7 +10,7 @@ import ru.agimate.mobile.data.webchat.MessageStream
 import java.time.Instant
 
 /**
- * Карточки собираются из строк группы и карты сигналов. Здесь проверяется только чистая часть:
+ * Карточки собираются из строки прогресса и карты сигналов. Здесь проверяется только чистая часть:
  * порядок, приоритет сигнала, скрытие снятых карточек и кламп высоты.
  */
 class InlineViewsTest {
@@ -31,8 +31,7 @@ class InlineViewsTest {
         toolCalls = calls,
     )
 
-    private fun group(vararg lines: ChatMessage) =
-        ChatItem.ProgressGroup(key = "p:g", lines = lines.toList())
+    private fun progress(message: ChatMessage) = ChatItem.Progress(message)
 
     private fun descriptor(id: String, view: String? = "ui://v") = ToolCallDescriptor(
         toolCallId = id,
@@ -42,15 +41,16 @@ class InlineViewsTest {
     )
 
     @Test
-    fun `cards follow line order and id order without duplicates`() {
-        val g = group(
-            line("l1", listOf("c1", "c2"), listOf(descriptor("c1"), descriptor("c2"))),
-            line("l2", listOf("c2", "c3"), listOf(descriptor("c2"), descriptor("c3"))),
+    fun `cards follow id order without duplicates within a line`() {
+        val cardLine = line(
+            "l1",
+            listOf("c1", "c2", "c1"),
+            listOf(descriptor("c1"), descriptor("c2")),
         )
 
-        val cards = InlineViewsState().cardsFor(g)
+        val cards = InlineViewsState().cardsFor(cardLine)
 
-        assertEquals(listOf("c1", "c2", "c3"), cards.map { it.toolCallId })
+        assertEquals(listOf("c1", "c2"), cards.map { it.toolCallId })
     }
 
     @Test
@@ -59,7 +59,7 @@ class InlineViewsTest {
         val signal = descriptor("c1", view = "ui://new")
         val state = InlineViewsState(overrides = mapOf("c1" to signal))
 
-        val card = state.cardsFor(group(line("l1", listOf("c1"), listOf(history)))).single()
+        val card = state.cardsFor(line("l1", listOf("c1"), listOf(history))).single()
 
         assertEquals("ui://new", card.descriptor.viewUri)
         assertEquals(signal, card.descriptor)
@@ -67,37 +67,49 @@ class InlineViewsTest {
 
     @Test
     fun `no view, no connection or a withdrawn card gives no card`() {
-        val g = group(
-            line(
-                "l1",
-                listOf("no-view", "no-connection", "withdrawn"),
-                listOf(
-                    descriptor("no-view", view = null),
-                    descriptor("no-connection").copy(connectionId = null),
-                    descriptor("withdrawn"),
-                ),
+        val cardLine = line(
+            "l1",
+            listOf("no-view", "no-connection", "withdrawn"),
+            listOf(
+                descriptor("no-view", view = null),
+                descriptor("no-connection").copy(connectionId = null),
+                descriptor("withdrawn"),
             ),
         )
 
         assertTrue(
-            InlineViewsState(withdrawn = setOf("withdrawn")).cardsFor(g).isEmpty(),
+            InlineViewsState(withdrawn = setOf("withdrawn")).cardsFor(cardLine).isEmpty(),
         )
     }
 
     @Test
-    fun `cards are emitted before the group in reverse order`() {
-        val item = group(
+    fun `cards are emitted before the line in reverse order`() {
+        val item = progress(
             line("l1", listOf("c1", "c2"), listOf(descriptor("c1"), descriptor("c2"))),
         )
 
         val rows = buildChatRows(listOf(item), InlineViewsState(), agentId = "a1")
 
-        assertEquals(listOf("v:c2", "v:c1", "p:g"), rows.map { it.key })
+        assertEquals(listOf("v:c2", "v:c1", "p:l1"), rows.map { it.key })
+    }
+
+    @Test
+    fun `cards attach to their own progress line`() {
+        val newer = progress(
+            line("l2", listOf("c2"), listOf(descriptor("c2"))),
+        )
+        val older = progress(
+            line("l1", listOf("c1"), listOf(descriptor("c1"))),
+        )
+
+        val rows = buildChatRows(listOf(newer, older), InlineViewsState(), agentId = "a1")
+
+        assertEquals(listOf("v:c2", "p:l2", "v:c1", "p:l1"), rows.map { it.key })
     }
 
     @Test
     fun `an unknown agent renders no cards`() {
-        val item = group(line("l1", listOf("c1"), listOf(descriptor("c1"))))
+        val item = progress(line("l1", listOf("c1"), listOf(descriptor("c1"))))
 
         val rows = buildChatRows(listOf(item), InlineViewsState(), agentId = null)
 
@@ -105,20 +117,15 @@ class InlineViewsTest {
     }
 
     @Test
-    fun `the same call id in two groups gives one card row`() {
-        val first = ChatItem.ProgressGroup(
-            key = "p:1",
-            lines = listOf(line("l1", listOf("c1"), listOf(descriptor("c1")))),
-        )
-        val second = ChatItem.ProgressGroup(
-            key = "p:2",
-            lines = listOf(line("l2", listOf("c1"), listOf(descriptor("c1")))),
-        )
+    fun `the same call id in two lines gives one card row`() {
+        val first = progress(line("l1", listOf("c1"), listOf(descriptor("c1"))))
+        val second = progress(line("l2", listOf("c1"), listOf(descriptor("c1"))))
 
         val rows = buildChatRows(listOf(first, second), InlineViewsState(), agentId = "a1")
 
         // Повтор ключа в LazyColumn — падение процесса, а не порченый кадр.
         assertEquals(1, rows.count { it is ChatRow.Card })
+        assertEquals(listOf("v:c1", "p:l1", "p:l2"), rows.map { it.key })
     }
 
     @Test

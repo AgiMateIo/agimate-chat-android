@@ -4,6 +4,7 @@ import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.data.views.AgentViewContent
 import ru.agimate.mobile.data.views.SessionToolCall
 import ru.agimate.mobile.data.views.ToolCallDescriptor
+import ru.agimate.mobile.data.webchat.ChatMessage
 
 /** Минимум, который нужен карточке: идентификатор вызова и его дескриптор. */
 data class InlineCardRef(
@@ -48,24 +49,22 @@ data class InlineViewsState(
     val cards: Map<String, InlineCardState> = emptyMap(),
 ) {
     /**
-     * Карточки группы в порядке строк и `toolCallIds` — это хронологический порядок группы.
+     * Карточки одной строки прогресса в порядке её `toolCallIds` — это хронологический порядок.
      *
      * Идентификатор склеивается только по `toolCallId`: массив дескрипторов может быть короче
-     * массива идентификаторов, и индекс здесь ничего не значит. Повтор id в группе — не повод
+     * массива идентификаторов, и индекс здесь ничего не значит. Повтор id в строке — не повод
      * показать вторую карточку.
      */
-    fun cardsFor(group: ChatItem.ProgressGroup): List<InlineCardRef> {
+    fun cardsFor(line: ChatMessage): List<InlineCardRef> {
         val seen = HashSet<String>()
-        return group.lines.flatMap { line ->
-            line.toolCallIds.orEmpty().mapNotNull { id ->
-                if (!seen.add(id)) return@mapNotNull null
-                val descriptor = overrides[id]
-                    ?: line.toolCalls?.firstOrNull { it.toolCallId == id }
-                    ?: return@mapNotNull null
-                if (descriptor.viewUri == null || descriptor.connectionId == null) return@mapNotNull null
-                if (id in withdrawn) return@mapNotNull null
-                InlineCardRef(id, descriptor)
-            }
+        return line.toolCallIds.orEmpty().mapNotNull { id ->
+            if (!seen.add(id)) return@mapNotNull null
+            val descriptor = overrides[id]
+                ?: line.toolCalls?.firstOrNull { it.toolCallId == id }
+                ?: return@mapNotNull null
+            if (descriptor.viewUri == null || descriptor.connectionId == null) return@mapNotNull null
+            if (id in withdrawn) return@mapNotNull null
+            InlineCardRef(id, descriptor)
         }
     }
 }

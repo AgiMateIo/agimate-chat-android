@@ -45,6 +45,49 @@ fun Modifier.backdrop(): Modifier {
 }
 
 /**
+ * Канвас ленты сообщений: `surface` и два статичных радиальных пятна из токенов.
+ *
+ * В отличие от [backdrop] пятна не дышат и не двигаются: под текстом переписки меняющийся фон
+ * мешал бы читать. Тёплое пятно — в правом верхнем углу (85 % × 0 %), холодное — в левом нижнем
+ * (10 % × 100 %); оба эллипсы, а не круги, и гаснут в прозрачность.
+ */
+@Composable
+fun Modifier.chatCanvas(): Modifier {
+    val colors = AgiTheme.colors
+    return drawWithCache {
+        val warmCenter = Offset(size.width * 0.85f, 0f)
+        val warmRadiusX = max(size.width * 0.60f, 1f)
+        val warmRadiusY = max(size.height * 0.55f, 1f)
+        val warmBrush = Brush.radialGradient(
+            colors = listOf(colors.chatGlowWarm, Color.Transparent),
+            center = warmCenter,
+            radius = warmRadiusX,
+        )
+        val accentCenter = Offset(size.width * 0.10f, size.height)
+        val accentRadiusX = max(size.width * 0.55f, 1f)
+        val accentRadiusY = max(size.height * 0.50f, 1f)
+        val accentBrush = Brush.radialGradient(
+            colors = listOf(colors.chatGlowAccent, Color.Transparent),
+            center = accentCenter,
+            radius = accentRadiusX,
+        )
+        onDrawBehind {
+            drawRect(colors.surface)
+            withTransform({
+                scale(1f, warmRadiusY / warmRadiusX, pivot = warmCenter)
+            }) {
+                drawCircle(warmBrush, radius = warmRadiusX, center = warmCenter)
+            }
+            withTransform({
+                scale(1f, accentRadiusY / accentRadiusX, pivot = accentCenter)
+            }) {
+                drawCircle(accentBrush, radius = accentRadiusX, center = accentCenter)
+            }
+        }
+    }
+}
+
+/**
  * Земля витрины: интро, вход, ожидание одобрения.
  *
  * Три эллипса с периодами 13, 17 и 21 секунды — рецепт бренд-бука. Периоды подобраны так, чтобы не

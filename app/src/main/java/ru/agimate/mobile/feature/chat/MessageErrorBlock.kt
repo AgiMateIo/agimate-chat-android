@@ -53,7 +53,7 @@ private fun QuotaErrorBlock(
     ) {
         Text(
             text = quotaHeading(quota),
-            style = AgiTheme.typography.secondary,
+            style = bubbleTextStyle(),
             color = danger,
         )
         quota.resetsAt?.let { moment ->
@@ -144,7 +144,7 @@ private fun WorkerErrorBlock(
     Text(
         text = text,
         modifier = modifier,
-        style = AgiTheme.typography.secondary,
+        style = bubbleTextStyle(),
         color = AgiTheme.colors.danger,
     )
 }

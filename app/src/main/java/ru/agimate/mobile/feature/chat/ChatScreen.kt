@@ -3,7 +3,6 @@ package ru.agimate.mobile.feature.chat
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -24,6 +23,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,10 +35,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,6 +59,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Window
 import androidx.compose.material3.CircularProgressIndicator
@@ -92,8 +94,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -120,7 +123,7 @@ import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiMotion
 import ru.agimate.mobile.core.ui.theme.AgiShapes
 import ru.agimate.mobile.core.ui.theme.AgiTheme
-import ru.agimate.mobile.core.ui.theme.backdrop
+import ru.agimate.mobile.core.ui.theme.chatCanvas
 import ru.agimate.mobile.core.views.AgentViewHost
 import ru.agimate.mobile.core.views.ViewCallData
 import ru.agimate.mobile.core.views.ViewCsp
@@ -179,6 +182,17 @@ private val COMPOSER_RADIUS = 16.dp
 
 /** Размер текста поля ввода: на телефоне 16 sp. */
 private val COMPOSER_TEXT_SIZE = 16.sp
+
+/** Читаемая колонка ленты, нового чата и композера: 48 rem. */
+private val READABLE_COLUMN_MAX = 768.dp
+
+/** С этой ширины экрана пузыри уже, чтобы строка не растягивалась на планшете. */
+private const val WIDE_LAYOUT_DP = 600
+
+/** Текст пузыря: 14 sp / 20 sp — общий для своих, ответов агента, ошибок и markdown. */
+@Composable
+internal fun bubbleTextStyle(): TextStyle =
+    AgiTheme.typography.body.copy(fontSize = 14.sp, lineHeight = 20.sp)
 
 /**
  * Стоит ли лента у нижнего края, когда в неё пришла новая строка.
@@ -358,14 +372,14 @@ fun ChatScreen(
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = drawerOpen || state.sending) { if (drawerOpen) drawerOpen = false }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().background(colors.surface)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .backdrop()
-                // Объединение, а не imePadding с navigationBarsPadding под ним: клавиатура
-                // рисуется поверх навигационной панели, и её вставка панель уже включает.
-                // Два отступа подряд давали лишнюю полосу фона между клавиатурой и полем ввода.
+                // Чат занимает весь экран; снизу отступают только клавиатура и навигационная
+                // панель, а статус-бар учитывается внутри шапки. Объединение вставок, а не
+                // imePadding с navigationBarsPadding под ним: клавиатура рисуется поверх
+                // навигационной панели, и два отступа подряд дали бы лишнюю полосу фона.
                 .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
         ) {
             ChatHeader(
@@ -398,7 +412,13 @@ fun ChatScreen(
                 )
             }
 
-            Box(modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .chatCanvas(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
                 when {
                     state.resolvingSessions -> SessionsLoading()
 
@@ -503,21 +523,19 @@ fun ChatScreen(
                     else -> LazyColumn(
                         state = listState,
                         reverseLayout = true,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .widthIn(max = READABLE_COLUMN_MAX)
+                            .fillMaxSize(),
                         contentPadding = PaddingValues(
                             horizontal = AgiTheme.spacing.screen,
                             vertical = AgiTheme.spacing.md,
                         ),
                         // Выравнивание к низу, а не просто отступ между элементами.
-                        // reverseLayout переворачивает порядок, но не аррангемент: голый
-                        // spacedBy пакует к верху, и короткая переписка висела бы под шапкой,
-                        // оторванная от поля ввода. Хуже того, якорь прокрутки у перевёрнутого
-                        // списка держится за низ — при появлении клавиатуры лента ехала за ней,
-                        // а аррангемент тут же тянул её обратно вверх.
-                        verticalArrangement = Arrangement.spacedBy(
-                            AgiTheme.spacing.sm,
-                            Alignment.Bottom,
-                        ),
+                        // reverseLayout переворачивает порядок, но не аррангемент: короткая
+                        // переписка висела бы под шапкой, оторванная от поля ввода. Зазоры
+                        // между строками теперь считает каждая строка (`rowTopGapDp`): между
+                        // progress-строками без карточек он 2 dp, и общий spacedBy его не дал бы.
+                        verticalArrangement = Arrangement.Bottom,
                     ) {
                         // Заготовка объявлена первой: список перевёрнут, и первый элемент — самый низ.
                         //
@@ -526,10 +544,12 @@ fun ChatScreen(
                         if (state.isRunning) {
                             item(key = "typing") {
                                 TypingBubble(
-                                    modifier = Modifier.animateItem(
-                                        fadeInSpec = tween(APPEAR_MS, easing = AgiMotion.arriveEasing),
-                                        fadeOutSpec = null,
-                                    ),
+                                    modifier = Modifier
+                                        .animateItem(
+                                            fadeInSpec = tween(APPEAR_MS, easing = AgiMotion.arriveEasing),
+                                            fadeOutSpec = null,
+                                        )
+                                        .padding(top = CHAT_GAP_DP.dp),
                                 )
                             }
                         }
@@ -584,16 +604,21 @@ fun ChatScreen(
 
             // Пока вход не разрешён, писать некуда: черновик и переписка ещё не выбраны.
             if (!state.resolvingSessions && state.entryError == null) {
-                Composer(
-                    state = state,
-                    onInputChange = onInputChange,
-                    onSend = { onSend(); sent++ },
-                    onStop = onStop,
-                    onAttachFile = onAttachFile,
-                    onTakePhoto = onTakePhoto,
-                    onPickStored = onPickStored,
-                    onRemoveAttachment = onRemoveAttachment,
-                )
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Composer(
+                        state = state,
+                        onInputChange = onInputChange,
+                        onSend = { onSend(); sent++ },
+                        onStop = onStop,
+                        onAttachFile = onAttachFile,
+                        onTakePhoto = onTakePhoto,
+                        onPickStored = onPickStored,
+                        onRemoveAttachment = onRemoveAttachment,
+                    )
+                }
             }
         }
 
@@ -666,15 +691,21 @@ private fun LazyListScope.chatItems(
     onViewRendererGone: (String) -> Unit,
 ) {
     items(count = rows.size, key = { rows[it].key }) { index ->
+        val row = rows[index]
         // Соседи уезжают на новые места пружиной, а не телепортом. Проявление — только самому
         // нижнему элементу: это и есть только что пришедшее сообщение. Подгруженная страница
         // истории для списка такая же вставка, и с проявлением у всех лента мигала бы на каждом
         // листании вверх. Появление отдано tween'у: пружина на коротком пути выглядит вялой.
-        val appear = Modifier.animateItem(
-            fadeInSpec = if (index == 0) tween(APPEAR_MS, easing = AgiMotion.arriveEasing) else null,
-        )
+        //
+        // Зазор — верхний отступ самой строки: список перевёрнут, и сосед сверху — следующий
+        // элемент списка. Карточки и их строка прогресса glued на 2 dp, обычный блок — 12 dp.
+        val appear = Modifier
+            .animateItem(
+                fadeInSpec = if (index == 0) tween(APPEAR_MS, easing = AgiMotion.arriveEasing) else null,
+            )
+            .padding(top = rowTopGapDp(row, isOldest = index == rows.lastIndex).dp)
 
-        when (val row = rows[index]) {
+        when (row) {
             is ChatRow.Message -> when (val item = row.item) {
                 is ChatItem.Bubble -> MessageBubble(
                     message = item.message,
@@ -685,7 +716,7 @@ private fun LazyListScope.chatItems(
                     modifier = appear,
                 )
 
-                is ChatItem.ProgressGroup -> ProgressGroupRow(item, modifier = appear)
+                is ChatItem.Progress -> ProgressRow(item, modifier = appear)
 
                 is ChatItem.DaySeparator -> DaySeparatorRow(item.label, modifier = appear)
             }
@@ -1142,114 +1173,123 @@ private fun MessageBubble(
     var menuOpen by remember { mutableStateOf(false) }
 
     val background = when {
-        isError -> colors.danger.copy(alpha = 0.10f)
+        isError -> colors.bubbleError
         own -> colors.bubbleOwn
         else -> colors.bubbleAgent
     }
     val textColor = when {
-        isError -> colors.danger
+        isError -> colors.bubbleErrorText
         own -> colors.bubbleOwnText
         else -> colors.bubbleAgentText
     }
+    val borderColor = when {
+        isError -> colors.bubbleErrorBorder
+        own -> colors.bubbleOwnBorder
+        else -> null
+    }
     val shape = bubbleShape(own && !isError)
+    val bubbleStyle = bubbleTextStyle()
+    val wide = LocalConfiguration.current.screenWidthDp >= WIDE_LAYOUT_DP
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = if (own && !isError) Arrangement.End else Arrangement.Start,
-    ) {
-        // Box — якорь меню: оно должно выйти у пузыря, а не у края экрана.
-        Box {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 320.dp)
-                    .background(background, shape)
-                    .then(
-                        when {
-                            isError -> Modifier.border(
-                                1.dp,
-                                colors.danger.copy(alpha = 0.30f),
-                                shape,
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        // Пузырь занимает не больше 85% строки на телефоне и 80% на широком экране: длинный
+        // ответ не растягивается в полосу на всю ширину планшета.
+        val maxBubbleWidth = maxWidth * if (wide) 0.80f else 0.85f
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = if (own && !isError) Arrangement.End else Arrangement.Start,
+        ) {
+            // Box — якорь меню: оно должно выйти у пузыря, а не у края экрана.
+            Box {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = maxBubbleWidth)
+                        .background(background, shape)
+                        .then(
+                            if (borderColor != null) {
+                                Modifier.border(1.dp, borderColor, shape)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        // Долгое нажатие — только у сообщения с текстом: пузырь из одного вложения
+                        // весь и есть вложение, и меню там своё, файловое.
+                        .then(
+                            if (hasText) Modifier.combinedClickable(
+                                onClick = {},
+                                onLongClick = { menuOpen = true },
+                            ) else Modifier
+                        )
+                        .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.sm)
+                        .alpha(if (message.pending) 0.6f else 1f),
+                ) {
+                    message.attachments.forEach { attachment ->
+                        AttachmentView(
+                            attachment = attachment,
+                            fileUrl = fileUrl,
+                            actions = actions,
+                            onOpenImage = onOpenImage,
+                        )
+                        Spacer(Modifier.height(AgiTheme.spacing.xs))
+                    }
+
+                    if (errorContent != null) {
+                        MessageErrorBlock(content = errorContent, onOpenPlans = onOpenPlans)
+                    } else if (!text.isNullOrBlank()) {
+                        if (own || isError) {
+                            Text(text = text, style = bubbleStyle, color = textColor)
+                        } else {
+                            // Ответ агента — markdown: списки, жирный, код, ссылки, таблицы.
+                            MarkdownText(
+                                content = text,
+                                textColor = textColor,
+                                modifier = Modifier,
+                                textStyle = bubbleStyle,
                             )
-                            own -> Modifier
-                            else -> Modifier.border(1.dp, colors.hairline, shape)
                         }
-                    )
-                    // Долгое нажатие — только у сообщения с текстом: пузырь из одного вложения весь
-                    // и есть вложение, и меню там своё, файловое.
-                    .then(
-                        if (hasText) Modifier.combinedClickable(
-                            onClick = {},
-                            onLongClick = { menuOpen = true },
-                        ) else Modifier
-                    )
-                    .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.sm)
-                    .alpha(if (message.pending) 0.6f else 1f),
-            ) {
-                message.attachments.forEach { attachment ->
-                    AttachmentView(
-                        attachment = attachment,
-                        fileUrl = fileUrl,
-                        actions = actions,
-                        onOpenImage = onOpenImage,
-                    )
-                    Spacer(Modifier.height(AgiTheme.spacing.xs))
-                }
+                    }
 
-                if (errorContent != null) {
-                    MessageErrorBlock(content = errorContent, onOpenPlans = onOpenPlans)
-                } else if (!text.isNullOrBlank()) {
-                    if (own || isError) {
-                        Text(text = text, style = AgiTheme.typography.body, color = textColor)
-                    } else {
-                        // Ответ агента — markdown: списки, жирный, код, ссылки, таблицы.
-                        MarkdownText(content = text, textColor = textColor, modifier = Modifier)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (message.pending) {
+                                stringResource(R.string.chat_message_sending)
+                            } else {
+                                TimeFormat.messageStamp(message.createdAt)
+                            },
+                            style = AgiTheme.typography.caption.copy(fontSize = 10.sp),
+                            color = if (isError) {
+                                colors.danger.copy(alpha = 0.70f)
+                            } else {
+                                colors.textSecondary
+                            },
+                        )
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = if (message.pending) {
-                            stringResource(R.string.chat_message_sending)
-                        } else {
-                            TimeFormat.messageStamp(message.createdAt)
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.action_share),
+                                style = AgiTheme.typography.body,
+                            )
                         },
-                        style = if (isError) {
-                            AgiTheme.typography.caption.copy(fontSize = 10.sp)
-                        } else {
-                            AgiTheme.typography.caption
+                        onClick = { menuOpen = false; actions.onShare(message) },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.action_copy),
+                                style = AgiTheme.typography.body,
+                            )
                         },
-                        color = if (isError) {
-                            colors.danger.copy(alpha = 0.70f)
-                        } else {
-                            colors.textTertiary
-                        },
+                        onClick = { menuOpen = false; actions.onCopy(message) },
                     )
                 }
-            }
-
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = stringResource(R.string.action_share),
-                            style = AgiTheme.typography.body,
-                        )
-                    },
-                    onClick = { menuOpen = false; actions.onShare(message) },
-                )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = stringResource(R.string.action_copy),
-                            style = AgiTheme.typography.body,
-                        )
-                    },
-                    onClick = { menuOpen = false; actions.onCopy(message) },
-                )
             }
         }
     }
@@ -1257,7 +1297,7 @@ private fun MessageBubble(
 
 /** Радиус — панельная роль темы; срезанный угол показывает, с чьей стороны пузырь. */
 private val bubbleRadius = AgiShapes.bubbleRadius
-private val bubbleTail = 4.dp
+private val bubbleTail = 6.dp
 
 private fun bubbleShape(own: Boolean) = if (own) {
     RoundedCornerShape(bubbleRadius, bubbleRadius, bubbleTail, bubbleRadius)
@@ -1461,47 +1501,38 @@ private fun AttachmentView(
 }
 
 /**
- * Свёрнутые шаги работы. По тапу разворачиваются: человек должен видеть, чем агент занимался, но
- * лента не должна превращаться в лог.
+ * Строка шага агента: компактная, слева, без раскрытия.
+ *
+ * Шагов бывает десяток подряд, и пузырями они превращают ленту в лог — но выбросить их нельзя:
+ * человек по ним видит, чем агент занят. Поэтому строка мелкая, курсивная и не отвлекает.
  */
 @Composable
-private fun ProgressGroupRow(group: ChatItem.ProgressGroup, modifier: Modifier = Modifier) {
+private fun ProgressRow(item: ChatItem.Progress, modifier: Modifier = Modifier) {
     val colors = AgiTheme.colors
-    var expanded by remember(group.key) { mutableStateOf(false) }
-    val last = group.lines.lastOrNull()?.text.orEmpty()
-
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { expanded = !expanded }
-            // Свёрнутая строка и десяток развёрнутых различаются в высоте кратно: без анимации тап
-            // подбрасывает всю ленту выше группы.
-            .animateContentSize()
-            .padding(vertical = AgiTheme.spacing.xs),
+            .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (expanded) {
-            group.lines.forEach { line ->
-                Text(
-                    text = "· ${line.text.orEmpty()}",
-                    style = AgiTheme.typography.caption,
-                    color = colors.textTertiary,
-                    modifier = Modifier.padding(vertical = 1.dp),
-                )
-            }
-        } else {
-            Text(
-                text = if (group.lines.size > 1) {
-                    val more = group.lines.size - 1
-                    pluralStringResource(R.plurals.chat_progress_more, more, last, more)
-                } else {
-                    last
-                },
-                style = AgiTheme.typography.caption,
-                color = colors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Icon(
+            imageVector = Icons.Outlined.Settings,
+            contentDescription = null,
+            tint = colors.textSecondary,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(AgiTheme.spacing.xs))
+        Text(
+            text = item.message.text.orEmpty(),
+            style = AgiTheme.typography.caption.copy(
+                fontSize = 12.sp,
+                fontStyle = FontStyle.Italic,
+            ),
+            color = colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -1519,14 +1550,11 @@ private fun DaySeparatorRow(label: UiText, modifier: Modifier = Modifier) {
 }
 
 /**
- * Заготовка ответа — пузырь агента с точками, стоящий там, где вырастет сам ответ.
+ * Заготовка ответа — плашка агента с точками и подписью, стоящая там, где вырастет сам ответ.
  *
  * Ответ приходит одним куском: сервер стримит только промежуточные шаги, а готовый текст публикует
  * целиком. Без заготовки полотно возникало бы на пустом месте; с ней приход ответа читается как
  * замена уже стоящего элемента, а не как рывок.
- *
- * Только точки, без текста: чем агент занят, сказано строкой progress-группы прямо над заготовкой —
- * там же, откуда этот текст брала прежняя полоска над полем ввода.
  */
 @Composable
 private fun TypingBubble(modifier: Modifier = Modifier) {
@@ -1534,12 +1562,17 @@ private fun TypingBubble(modifier: Modifier = Modifier) {
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
         Row(
             modifier = Modifier
-                .background(colors.bubbleAgent, bubbleShape(false))
-                .border(1.dp, colors.hairline, bubbleShape(false))
-                .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.md),
+                .background(colors.surfaceMuted, RoundedCornerShape(8.dp))
+                .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TypingDots()
+            Spacer(Modifier.width(AgiTheme.spacing.sm))
+            Text(
+                text = stringResource(R.string.chat_agent_working),
+                style = AgiTheme.typography.caption.copy(fontSize = 12.sp),
+                color = colors.textSecondary,
+            )
         }
     }
 }
@@ -1612,6 +1645,7 @@ private fun Composer(
     onTakePhoto: (() -> Unit)?,
     onPickStored: () -> Unit,
     onRemoveAttachment: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = AgiTheme.colors
     val blocked = state.composerBlockedReason
@@ -1625,7 +1659,9 @@ private fun Composer(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier
+            .widthIn(max = READABLE_COLUMN_MAX)
+            .fillMaxWidth()
     ) {
         AnimatedVisibility(
             visible = state.sendError != null,
