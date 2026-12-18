@@ -39,7 +39,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -86,6 +85,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.SolidColor
@@ -220,6 +220,8 @@ internal fun isNearListBottom(
 /** Проявление нового элемента ленты. Короче — и появление уже читается как рывок. */
 private const val APPEAR_MS = AgiMotion.nav
 
+// Модификаторов роли два (окно и шапка), поэтому имена говорящие, а не общий `modifier`.
+@Suppress("ModifierParameter")
 @Composable
 fun ChatScreen(
     state: ChatUiState,
@@ -270,6 +272,10 @@ fun ChatScreen(
     onOpenFullScreenView: (String) -> Unit,
     onCallViewTool: suspend (connectionId: String, name: String, arguments: JsonObject) -> JsonObject,
     onViewRendererGone: (String) -> Unit,
+    /** Shared-bounds окна чата: при переходе из списка агентов раскрывается по высоте. */
+    windowModifier: Modifier = Modifier,
+    /** Shared-bounds блока «аватар + имя»: перетекает из строки агента в шапку. */
+    headerAgentModifier: Modifier = Modifier,
 ) {
     val colors = AgiTheme.colors
     val listState = rememberLazyListState()
@@ -372,7 +378,16 @@ fun ChatScreen(
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = drawerOpen || state.sending) { if (drawerOpen) drawerOpen = false }
 
-    Box(modifier = Modifier.fillMaxSize().background(colors.surface)) {
+    Box(
+        modifier = Modifier
+            // sharedBounds снаружи fillMaxSize: при переходе из списка он перемеряет окно под
+            // анимируемую высоту, а fillMaxSize заполняет уже её. Наоборот — размер был бы
+            // жёстко полным экраном и высота не анимировалась бы.
+            .then(windowModifier)
+            .fillMaxSize()
+            .clipToBounds()
+            .background(colors.surface),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -392,6 +407,7 @@ fun ChatScreen(
                 onOpenFiles = onOpenFiles,
                 onOpenViews = onOpenViews,
                 onRename = onRename,
+                agentModifier = headerAgentModifier,
             )
 
             // Полоска забирает высоту у ленты, и появлением встык она сдвигает всё содержимое
@@ -941,6 +957,8 @@ private fun SessionsLoading() {
     }
 }
 
+// Модификатор относится только к блоку «аватар + имя», а не ко всей шапке.
+@Suppress("ModifierParameter")
 @Composable
 private fun ChatHeader(
     state: ChatUiState,
@@ -952,6 +970,7 @@ private fun ChatHeader(
     onOpenFiles: () -> Unit,
     onOpenViews: (String) -> Unit,
     onRename: (RenameTarget) -> Unit,
+    agentModifier: Modifier = Modifier,
 ) {
     val colors = AgiTheme.colors
     var menuOpen by remember { mutableStateOf(false) }
@@ -987,42 +1006,47 @@ private fun ChatHeader(
             )
         }
 
-        AgentAvatar(
-            name = state.agentName,
-            size = 32.dp,
-            dimmed = !state.agentEnabled,
-            cornerRadius = 8.dp,
-        )
-
-        Spacer(Modifier.width(AgiTheme.spacing.md))
-
-        // Нажатие на шапку — переименовать переписку: заголовок живёт здесь же, второй строкой.
-        // У черновика и закрытой переписки переименовывать нечего, и жест остаётся обычным.
-        val renameModifier = if (canRenameSession) {
-            // Без подписи TalkBack сказал бы только «кнопка» — непонятно, что она делает.
-            Modifier.clickable(
-                onClickLabel = stringResource(R.string.chat_rename_session_action),
-            ) { onRename(RenameTarget.SESSION) }
-        } else {
-            Modifier
-        }
-        Column(modifier = Modifier.weight(1f).then(renameModifier)) {
-            Text(
-                text = state.agentName,
-                style = AgiTheme.typography.secondary.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Row(
+            modifier = Modifier.weight(1f).then(agentModifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AgentAvatar(
+                name = state.agentName,
+                size = 32.dp,
+                dimmed = !state.agentEnabled,
+                cornerRadius = 8.dp,
             )
-            // Работа, закрытость и выключенный агент больше не отнимают у шапки название
-            // переписки: им хватает индикатора, бейджа и плашки композера.
-            Text(
-                text = baseTitle + closedSuffix,
-                style = AgiTheme.typography.caption,
-                color = colors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+
+            Spacer(Modifier.width(AgiTheme.spacing.md))
+
+            // Нажатие на шапку — переименовать переписку: заголовок живёт здесь же, второй строкой.
+            // У черновика и закрытой переписки переименовывать нечего, и жест остаётся обычным.
+            val renameModifier = if (canRenameSession) {
+                // Без подписи TalkBack сказал бы только «кнопка» — непонятно, что она делает.
+                Modifier.clickable(
+                    onClickLabel = stringResource(R.string.chat_rename_session_action),
+                ) { onRename(RenameTarget.SESSION) }
+            } else {
+                Modifier
+            }
+            Column(modifier = Modifier.weight(1f).then(renameModifier)) {
+                Text(
+                    text = state.agentName,
+                    style = AgiTheme.typography.secondary.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // Работа, закрытость и выключенный агент больше не отнимают у шапки название
+                // переписки: им хватает индикатора, бейджа и плашки композера.
+                Text(
+                    text = baseTitle + closedSuffix,
+                    style = AgiTheme.typography.caption,
+                    color = colors.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         Box {

@@ -60,6 +60,10 @@ fun ContactsScreen(
     onProfile: () -> Unit,
     onRetry: () -> Unit,
     onResume: () -> Unit,
+    /** Модификатор shared-bounds окна чата агента для плавного перехода к нему. */
+    rowModifier: @Composable (String) -> Modifier = { Modifier },
+    /** Модификатор shared-bounds блока «аватар + имя», перетекающего в шапку чата. */
+    headModifier: @Composable (String) -> Modifier = { Modifier },
 ) {
     val colors = AgiTheme.colors
 
@@ -111,10 +115,14 @@ fun ContactsScreen(
 
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(state.visible, key = { it.agentId }) { contact ->
+                    val sharedRow = rowModifier(contact.agentId)
+                    val sharedHead = headModifier(contact.agentId)
                     ContactRow(
                         contact = contact,
                         draft = state.drafts[contact.agentId],
                         onClick = { onContactClick(contact) },
+                        modifier = sharedRow,
+                        headModifier = sharedHead,
                     )
                 }
                 item { Spacer(Modifier.height(AgiTheme.spacing.xl)) }
@@ -229,61 +237,73 @@ private fun ConnectionBanner() {
 }
 
 @Composable
-private fun ContactRow(contact: Contact, draft: Draft?, onClick: () -> Unit) {
+private fun ContactRow(
+    contact: Contact,
+    draft: Draft?,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    headModifier: Modifier,
+) {
     val colors = AgiTheme.colors
     val muted = !contact.enabled
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = AgiTheme.spacing.screen, vertical = AgiTheme.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AgentAvatar(name = contact.name, dimmed = muted)
+        Row(
+            modifier = Modifier.weight(1f).then(headModifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AgentAvatar(name = contact.name, dimmed = muted)
 
-        Spacer(Modifier.width(AgiTheme.spacing.md))
+            Spacer(Modifier.width(AgiTheme.spacing.md))
 
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = contact.name,
-                    style = AgiTheme.typography.subtitle,
-                    color = if (muted) colors.textSecondary else colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (muted) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = contact.name,
+                        style = AgiTheme.typography.subtitle,
+                        color = if (muted) colors.textSecondary else colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (muted) {
+                        Spacer(Modifier.width(AgiTheme.spacing.sm))
+                        Text(
+                            text = stringResource(R.string.contacts_agent_disabled),
+                            style = AgiTheme.typography.caption,
+                            color = colors.textTertiary,
+                        )
+                    }
                     Spacer(Modifier.width(AgiTheme.spacing.sm))
                     Text(
-                        text = stringResource(R.string.contacts_agent_disabled),
+                        text = TimeFormat.listStamp(contact.lastActivityAt).resolve(),
                         style = AgiTheme.typography.caption,
                         color = colors.textTertiary,
                     )
                 }
-                Spacer(Modifier.width(AgiTheme.spacing.sm))
-                Text(
-                    text = TimeFormat.listStamp(contact.lastActivityAt).resolve(),
-                    style = AgiTheme.typography.caption,
-                    color = colors.textTertiary,
-                )
-            }
 
-            Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(2.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = secondaryLine(contact, draft),
-                    style = AgiTheme.typography.secondary,
-                    color = if (contact.isRunning) colors.accent else colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (contact.unreadCount > 0) {
-                    Spacer(Modifier.width(AgiTheme.spacing.sm))
-                    UnreadBadge(count = contact.unreadCount)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = secondaryLine(contact, draft),
+                        style = AgiTheme.typography.secondary,
+                        color = if (contact.isRunning) colors.accent else colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (contact.unreadCount > 0) {
+                        Spacer(Modifier.width(AgiTheme.spacing.sm))
+                        UnreadBadge(count = contact.unreadCount)
+                    }
                 }
             }
         }
