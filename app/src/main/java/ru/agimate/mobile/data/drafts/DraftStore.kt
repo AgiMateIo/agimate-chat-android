@@ -39,7 +39,7 @@ class DraftStore @Inject constructor(
     @param:ApplicationContext context: Context,
     private val uploader: AttachmentUploader,
     @param:ApplicationScope private val scope: CoroutineScope,
-) {
+) : DraftGate {
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     private val cipher = KeystoreCipher(KEY_ALIAS)
 
@@ -103,10 +103,10 @@ class DraftStore @Inject constructor(
     }
 
     /** Черновика больше нет: сообщение ушло, переписка закрыта, поле очищено. */
-    fun clear(sessionId: String) {
+    override fun clear(key: String) {
         ensureLoaded()
-        if (_drafts.value[sessionId] == null) return
-        _drafts.update { it - sessionId }
+        if (_drafts.value[key] == null) return
+        _drafts.update { it - key }
         schedulePersist()
     }
 
@@ -114,14 +114,14 @@ class DraftStore @Inject constructor(
      * Вернуть снимок черновика после неудачной отправки. Загрузку из него не запускаем: у
      * загруженных вложений есть `fileId`, а недогруженные просто пережидают следующую попытку.
      */
-    fun restore(key: String, agentId: String?, text: String, attachments: List<PendingAttachment>) {
+    override fun restore(key: String, agentId: String?, text: String, attachments: List<PendingAttachment>) {
         ensureLoaded()
         _drafts.update { it.withRestored(key, agentId, text, attachments, System.currentTimeMillis()) }
         schedulePersist()
     }
 
     /** Перенести черновик с ключа агента на ключ созданной сессии. */
-    fun move(from: String, to: String) {
+    override fun move(from: String, to: String) {
         ensureLoaded()
         _drafts.update { it.withMoved(from, to, System.currentTimeMillis()) }
         schedulePersist()
