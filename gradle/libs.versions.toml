@@ -1,19 +1,22 @@
 [versions]
-agp = "9.3.1"
-# AGP 9.3.1 приносит с собой KGP 2.2.10, но экосистема (coil, markdown-renderer) уже собрана
+agp = "9.5.3"
+# AGP 9.5.3 приносит с собой KGP 2.2.10, но экосистема (coil, markdown-renderer) уже собрана
 # Kotlin 2.4 — компилятор 2.2 её метаданные не читает. Поэтому KGP поднят через buildscript-classpath
 # в корневом build.gradle.kts, и эта версия должна совпадать с тем, что там прописано.
-kotlin = "2.4.10"
+# Выше 2.4 не поднять: Hilt 2.61 в kotlin-metadata-jvm читает метаданные не новее 2.4.0, а на
+# Kotlin 2.5 падает с «Provided Metadata instance has version 2.5.0». Из-за того же coil 3.7
+# (собран Kotlin 2.5 и требует compileSdk 37.1) держим 3.6.3.
+kotlin = "2.4.21"
 # KSP с версии 2.3.0 живёт своим semver и умеет встроенный Kotlin из AGP 9:
 # более старые линии добавляют сгенерированные исходники через kotlin.sourceSets, что AGP 9 запрещает.
-ksp = "2.3.11"
-hilt = "2.60.1"
+ksp = "2.3.16"
+hilt = "2.61"
 
-coreKtx = "1.19.0"
+coreKtx = "1.20.0"
 activityCompose = "1.13.0"
-lifecycle = "2.11.0"
+lifecycle = "2.11.1"
 composeBom = "2026.08.00"
-navigationCompose = "2.9.8"
+navigationCompose = "2.10.2"
 hiltNavigationCompose = "1.4.0"
 browser = "1.10.0"
 # WebMessageListener проверяет origin на стороне WebView — это единственный канал, которому
@@ -21,23 +24,23 @@ browser = "1.10.0"
 webkit = "1.18.0"
 
 coroutines = "1.11.0"
-serialization = "1.11.0"
-okhttp = "5.4.0"
+serialization = "1.13.0"
+okhttp = "5.5.1"
 retrofit = "2.12.0"
 retrofitSerialization = "1.0.0"
-centrifuge = "0.7.0"
-coil = "3.5.0"
-markdown = "0.43.0"
-rustorePush = "7.4.1"
+centrifuge = "0.8.1"
+coil = "3.6.3"
+markdown = "0.46.0"
+rustorePush = "7.6.1"
 # Не прямая зависимость, а пин транзитивной: пуш-SDK тянет WorkManager 2.7.1, а тот — Room 2.2.5,
 # чьи consumer-правила держат класс базы, но не его конструктор. R8 в full mode конструктор
 # вырезает, и релизная сборка падала на старте процесса, не дойдя ни до одной нашей строки:
 # «Failed to create an instance of androidx.work.impl.WorkDatabase». Свежий WorkManager несёт
 # Room с исправленными правилами.
-workManager = "2.11.2"
+workManager = "2.12.0"
 # Плагин читает google-services.json и кладёт его значения в ресурсы — без него Firebase SDK
 # не знает, к какому проекту подключаться.
-googleServices = "4.5.0"
+googleServices = "4.6.0"
 
 junit = "4.13.2"
 androidxTestJunit = "1.3.0"
