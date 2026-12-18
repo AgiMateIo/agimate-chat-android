@@ -358,6 +358,7 @@ fun MainGraph(
                     }
                 },
                 onRetrySessions = viewModel::retrySessions,
+                onLoadMoreSessions = viewModel::loadMoreSessions,
                 onRetrySessionLoad = viewModel::retrySessionLoad,
                 onCloseSession = viewModel::closeSession,
                 onOpenFiles = {

@@ -22,6 +22,8 @@ data class ChatSessionsState(
     val loadingMore: Boolean = false,
     val endReached: Boolean = false,
     val error: UiText? = null,
+    /** Ошибка пришла от догрузки следующей страницы, а не от первой. */
+    val loadMoreFailed: Boolean = false,
 )
 
 /**
@@ -71,7 +73,12 @@ class ChatSessionsController(
         loadJob?.cancel()
         loadJob = scope.launch {
             _state.update {
-                it.copy(loading = it.sessions.isEmpty(), loadingMore = false, error = null)
+                it.copy(
+                    loading = it.sessions.isEmpty(),
+                    loadingMore = false,
+                    error = null,
+                    loadMoreFailed = false,
+                )
             }
             try {
                 val page = repository.sessions(agentId, 0)
@@ -88,11 +95,14 @@ class ChatSessionsController(
                         loadingMore = false,
                         endReached = page.isLast,
                         error = null,
+                        loadMoreFailed = false,
                     )
                 }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
-                _state.update { it.copy(loading = false, error = e.toApiException().text) }
+                _state.update {
+                    it.copy(loading = false, error = e.toApiException().text, loadMoreFailed = false)
+                }
             }
         }
     }
@@ -107,7 +117,7 @@ class ChatSessionsController(
         if (!current.loaded || current.loading || current.loadingMore || current.endReached) return
         if (loadJob?.isActive == true) return
         loadMoreJob = scope.launch {
-            _state.update { it.copy(loadingMore = true) }
+            _state.update { it.copy(loadingMore = true, error = null, loadMoreFailed = false) }
             try {
                 val page = repository.sessions(agentId, nextPage)
                 nextPage++
@@ -120,11 +130,18 @@ class ChatSessionsController(
                         loadingMore = false,
                         endReached = page.isLast,
                         error = null,
+                        loadMoreFailed = false,
                     )
                 }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
-                _state.update { it.copy(loadingMore = false, error = e.toApiException().text) }
+                _state.update {
+                    it.copy(
+                        loadingMore = false,
+                        error = e.toApiException().text,
+                        loadMoreFailed = true,
+                    )
+                }
             }
         }
     }

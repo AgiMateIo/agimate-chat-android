@@ -125,26 +125,24 @@
     <string name="contacts_never_written">Ещё не писали</string>
 
     <!-- Переписки агента -->
-    <string name="sessions_title">Переписки</string>
-    <string name="sessions_subtitle">переписки</string>
-    <string name="sessions_new">Новая переписка</string>
-    <string name="sessions_empty_title">Переписок пока нет</string>
-    <string name="sessions_empty_description">Начните первую — она появится здесь.</string>
-    <string name="sessions_untitled">Без названия</string>
+    <string name="sessions_untitled">Новый диалог</string>
     <string name="sessions_empty_preview">Пока пусто</string>
-    <string name="sessions_closed">закрыта</string>
+    <string name="sessions_closed">Закрыта</string>
     <string name="sessions_loading">Загрузка сессий...</string>
+    <string name="sessions_empty">Сессий пока нет</string>
+    <string name="sessions_load_more">Загрузить ещё</string>
+    <string name="sessions_working">работает…</string>
     <string name="sessions_rename">Переименовать</string>
     <string name="sessions_rename_title">Название переписки</string>
 
     <!-- Переписка -->
     <string name="chat_realtime_lost">Связь потеряна — пробуем восстановить</string>
     <string name="chat_status_typing">печатает…</string>
-    <string name="chat_status_closed">переписка закрыта</string>
-    <string name="chat_status_agent_disabled">агент выключен</string>
-    <string name="chat_menu_all_sessions">Все переписки</string>
-    <string name="chat_menu_new_session">Новая переписка</string>
-    <string name="chat_menu_close_session">Закрыть переписку</string>
+    <string name="chat_menu">Меню чата</string>
+    <string name="chat_menu_new_session">Новый чат</string>
+    <string name="chat_menu_sessions">Чаты</string>
+    <string name="chat_menu_close_session">Закрыть сессию</string>
+    <string name="chat_header_closed">Закрыта %1$s</string>
     <string name="chat_menu_files">Файлы</string>
     <string name="chat_menu_views">Вью</string>
     <string name="chat_menu_rename_agent">Переименовать агента</string>

@@ -138,6 +138,37 @@ class ChatSessionsControllerTest {
     }
 
     @Test
+    fun `loadMore error keeps rows and retries the same page`() = runTest {
+        var moreRequests = 0
+        handler = { request ->
+            when (request.url.queryParameter("page")) {
+                "0" -> ok(PAGE_ONE)
+                "1" -> if (moreRequests++ == 0) {
+                    MockResponse(code = 500)
+                } else {
+                    ok(PAGE_TWO_WITH_OVERLAP)
+                }
+                else -> MockResponse(code = 404)
+            }
+        }
+        val controller = ChatSessionsController(AGENT, repository, this)
+        controller.load()
+        controller.state.first { it.loaded }
+
+        controller.loadMore()
+        val failed = controller.state.first { it.error != null }
+        assertEquals(listOf("s1", "s2"), failed.sessions.map { it.sessionId })
+        assertTrue(failed.loadMoreFailed)
+        assertFalse(failed.loadingMore)
+
+        controller.loadMore()
+        val state = controller.state.first { it.endReached }
+        assertNull(state.error)
+        assertFalse(state.loadMoreFailed)
+        assertEquals(listOf("s1", "s2", "s3"), state.sessions.map { it.sessionId })
+    }
+
+    @Test
     fun `live row during load wins over the page snapshot`() = runTest {
         val (arrived, release) = hold()
         val controller = ChatSessionsController(AGENT, repository, this)

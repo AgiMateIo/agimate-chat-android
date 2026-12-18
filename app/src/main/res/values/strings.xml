@@ -132,26 +132,24 @@
     <string name="contacts_never_written">No messages yet</string>
 
     <!-- Переписки агента -->
-    <string name="sessions_title">Conversations</string>
-    <string name="sessions_subtitle">conversations</string>
-    <string name="sessions_new">New conversation</string>
-    <string name="sessions_empty_title">No conversations yet</string>
-    <string name="sessions_empty_description">Start the first one — it will show up here.</string>
-    <string name="sessions_untitled">Untitled</string>
-    <string name="sessions_empty_preview">Nothing yet</string>
-    <string name="sessions_closed">closed</string>
+    <string name="sessions_untitled">New conversation</string>
+    <string name="sessions_empty_preview">No messages yet</string>
+    <string name="sessions_closed">Closed</string>
     <string name="sessions_loading">Loading sessions...</string>
+    <string name="sessions_empty">No sessions yet</string>
+    <string name="sessions_load_more">Load more</string>
+    <string name="sessions_working">working…</string>
     <string name="sessions_rename">Rename</string>
     <string name="sessions_rename_title">Conversation name</string>
 
     <!-- Переписка -->
     <string name="chat_realtime_lost">Connection lost — reconnecting</string>
     <string name="chat_status_typing">typing…</string>
-    <string name="chat_status_closed">conversation closed</string>
-    <string name="chat_status_agent_disabled">agent is off</string>
-    <string name="chat_menu_all_sessions">All conversations</string>
-    <string name="chat_menu_new_session">New conversation</string>
-    <string name="chat_menu_close_session">Close conversation</string>
+    <string name="chat_menu">Chat menu</string>
+    <string name="chat_menu_new_session">New chat</string>
+    <string name="chat_menu_sessions">Chats</string>
+    <string name="chat_menu_close_session">Close session</string>
+    <string name="chat_header_closed">Closed %1$s</string>
     <string name="chat_menu_files">Files</string>
     <string name="chat_menu_views">Views</string>
     <string name="chat_menu_rename_agent">Rename agent</string>

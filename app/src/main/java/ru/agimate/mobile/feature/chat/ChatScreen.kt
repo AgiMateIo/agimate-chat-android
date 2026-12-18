@@ -1,6 +1,7 @@
 package ru.agimate.mobile.feature.chat
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
@@ -52,15 +53,17 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.BrokenImage
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Window
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -75,6 +78,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,6 +92,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -187,6 +192,8 @@ fun ChatScreen(
     onNewChat: () -> Unit,
     /** Повтор загрузки списка переписок на неразрешённом входе. */
     onRetrySessions: () -> Unit,
+    /** Следующая страница списка переписок в ящике — по кнопке «Загрузить ещё». */
+    onLoadMoreSessions: () -> Unit,
     /** Повтор загрузки переписки по пушу без агента. */
     onRetrySessionLoad: () -> Unit,
     onCloseSession: () -> Unit,
@@ -274,6 +281,11 @@ fun ChatScreen(
     // и в back stack он рано или поздно окажется протухшим.
     var viewer by remember { mutableStateOf<OpenImage?>(null) }
 
+    // Ящик — состояние экрана, а не навигации: он живёт поверх чата, и «назад» из него закрывает
+    // не экран, а сам ящик. Один обработчик на весь экран: его же расширит отмена отправки.
+    var drawerOpen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = drawerOpen) { drawerOpen = false }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -286,7 +298,9 @@ fun ChatScreen(
         ) {
             ChatHeader(
                 state = state,
+                drawerOpen = drawerOpen,
                 onBack = onBack,
+                onToggleDrawer = { drawerOpen = !drawerOpen },
                 onNewChat = onNewChat,
                 onCloseSession = onCloseSession,
                 onOpenFiles = onOpenFiles,
@@ -436,6 +450,24 @@ fun ChatScreen(
                 )
             }
         }
+
+        SessionsDrawer(
+            open = drawerOpen,
+            sessionsState = state.sessions,
+            agentKnown = state.agentKnown,
+            sessionLoadError = state.sessionLoadError,
+            activeSessionId = state.activeSessionId,
+            drafts = state.drafts,
+            canNavigate = state.canNavigateAway,
+            onClose = { drawerOpen = false },
+            onSelect = { id ->
+                drawerOpen = false
+                state.sessions.sessions.firstOrNull { it.sessionId == id }?.let(onSelectSession)
+            },
+            onLoadMore = onLoadMoreSessions,
+            onRetrySessions = onRetrySessions,
+            onRetrySessionLoad = onRetrySessionLoad,
+        )
 
         viewer?.let { open ->
             ImageViewer(
@@ -735,7 +767,9 @@ private fun SessionsLoading() {
 @Composable
 private fun ChatHeader(
     state: ChatUiState,
+    drawerOpen: Boolean,
     onBack: () -> Unit,
+    onToggleDrawer: () -> Unit,
     onNewChat: () -> Unit,
     onCloseSession: () -> Unit,
     onOpenFiles: () -> Unit,
@@ -745,65 +779,73 @@ private fun ChatHeader(
     val colors = AgiTheme.colors
     var menuOpen by remember { mutableStateOf(false) }
 
+    val closedAt = state.closedAt
+    val baseTitle = state.sessionTitle ?: stringResource(R.string.sessions_untitled)
+    val closedSuffix = if (state.closed && closedAt != null) {
+        " · " + stringResource(R.string.chat_header_closed, TimeFormat.shortDateTime(closedAt))
+    } else {
+        ""
+    }
+    val canRenameSession = !state.isDraft && !state.sending && !state.closing && !state.closed
+    val closeEnabled = !state.sending && !state.closing
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.sm),
+            .height(64.dp)
+            .padding(horizontal = AgiTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clickable(onClick = onBack),
+                .clickable(enabled = !state.sending, onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                 contentDescription = stringResource(R.string.action_back),
-                tint = colors.textPrimary,
+                tint = if (state.sending) colors.textTertiary else colors.textPrimary,
             )
         }
 
-        AgentAvatar(name = state.agentName, size = 36.dp, dimmed = !state.agentEnabled)
+        AgentAvatar(
+            name = state.agentName,
+            size = 32.dp,
+            dimmed = !state.agentEnabled,
+            cornerRadius = 8.dp,
+        )
 
         Spacer(Modifier.width(AgiTheme.spacing.md))
 
         // Нажатие на шапку — переименовать переписку: заголовок живёт здесь же, второй строкой.
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                // Без подписи TalkBack сказал бы только «кнопка» — непонятно, что она делает.
-                .clickable(
-                    onClickLabel = stringResource(R.string.chat_rename_session_action),
-                    onClick = { onRename(RenameTarget.SESSION) },
-                ),
-        ) {
+        // У черновика и закрытой переписки переименовывать нечего, и жест остаётся обычным.
+        val renameModifier = if (canRenameSession) {
+            // Без подписи TalkBack сказал бы только «кнопка» — непонятно, что она делает.
+            Modifier.clickable(
+                onClickLabel = stringResource(R.string.chat_rename_session_action),
+            ) { onRename(RenameTarget.SESSION) }
+        } else {
+            Modifier
+        }
+        Column(modifier = Modifier.weight(1f).then(renameModifier)) {
             Text(
                 text = state.agentName,
-                style = AgiTheme.typography.subtitle,
+                style = AgiTheme.typography.secondary.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // Состояние важнее названия и вытесняет его, пока длится: «печатает…» — на время
-            // ответа, закрытость и выключенный агент — пока не изменятся.
-            val status = when {
-                state.isRunning -> R.string.chat_status_typing
-                state.closed -> R.string.chat_status_closed
-                !state.agentEnabled -> R.string.chat_status_agent_disabled
-                else -> null
-            }
-            val subtitle = status?.let { stringResource(it) } ?: state.sessionTitle
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = AgiTheme.typography.caption,
-                    color = if (state.isRunning) colors.accent else colors.textTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            // Работа, закрытость и выключенный агент больше не отнимают у шапки название
+            // переписки: им хватает индикатора, бейджа и плашки композера.
+            Text(
+                text = baseTitle + closedSuffix,
+                style = AgiTheme.typography.caption,
+                color = colors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         Box {
@@ -814,74 +856,123 @@ private fun ChatHeader(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.MoreVert,
-                    contentDescription = stringResource(R.string.action_more),
+                    imageVector = Icons.Outlined.Menu,
+                    contentDescription = stringResource(R.string.chat_menu),
                     tint = colors.textPrimary,
                 )
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                // Без агента черновик нечем адресовать: «Новый чат» некуда вести.
-                if (state.agentId != null) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.chat_menu_new_session),
-                                style = AgiTheme.typography.body,
-                            )
-                        },
-                        onClick = { menuOpen = false; onNewChat() },
-                    )
-                }
-                // Файлы этого агента: то, что он сделал, — и оттуда же их можно приложить к
-                // сообщению, не загружая заново.
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = stringResource(R.string.chat_menu_files),
+                            text = stringResource(R.string.chat_menu_new_session),
                             style = AgiTheme.typography.body,
                         )
                     },
-                    onClick = { menuOpen = false; onOpenFiles() },
+                    // Без агента черновик нечем адресовать; на открытом черновике пункт
+                    // остаётся видимым, но ничего не делает.
+                    enabled = !state.sending && state.agentKnown,
+                    onClick = {
+                        menuOpen = false
+                        if (!state.isDraft) onNewChat()
+                    },
                 )
-                // Только у известного агента: у переписки, открытой по пушу без id, вью
-                // спросить не у кого.
-                val agentId = state.agentId
-                if (agentId != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.chat_menu_sessions),
+                            style = AgiTheme.typography.body,
+                        )
+                    },
+                    trailingIcon = if (drawerOpen) {
+                        {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                tint = colors.accent,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onToggleDrawer()
+                    },
+                )
+                // У черновика остальных действий нет: файлов и вью у него ещё не существует.
+                if (state.activeSessionId != null) {
+                    MenuDivider()
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = stringResource(R.string.chat_menu_views),
+                                text = stringResource(R.string.sessions_rename),
                                 style = AgiTheme.typography.body,
                             )
                         },
-                        onClick = { menuOpen = false; onOpenViews(agentId) },
+                        enabled = !state.sending && !state.closing,
+                        onClick = { menuOpen = false; onRename(RenameTarget.SESSION) },
                     )
-                }
-                if (state.agentKnown) {
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = stringResource(R.string.chat_menu_rename_agent),
+                                text = stringResource(R.string.chat_menu_files),
                                 style = AgiTheme.typography.body,
                             )
                         },
-                        onClick = { menuOpen = false; onRename(RenameTarget.AGENT) },
+                        onClick = { menuOpen = false; onOpenFiles() },
                     )
-                }
-                if (!state.closed) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.chat_menu_close_session),
-                                style = AgiTheme.typography.body,
-                            )
-                        },
-                        onClick = { menuOpen = false; onCloseSession() },
-                    )
+                    // Только у известного агента: у переписки, открытой по пушу без id, вью
+                    // спросить не у кого.
+                    val agentId = state.agentId
+                    if (agentId != null) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.chat_menu_views),
+                                    style = AgiTheme.typography.body,
+                                )
+                            },
+                            onClick = { menuOpen = false; onOpenViews(agentId) },
+                        )
+                    }
+                    if (state.agentKnown) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.chat_menu_rename_agent),
+                                    style = AgiTheme.typography.body,
+                                )
+                            },
+                            onClick = { menuOpen = false; onRename(RenameTarget.AGENT) },
+                        )
+                    }
+                    if (!state.closed) {
+                        MenuDivider()
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.chat_menu_close_session),
+                                    style = AgiTheme.typography.body,
+                                    color = if (closeEnabled) colors.danger else colors.textTertiary,
+                                )
+                            },
+                            enabled = closeEnabled,
+                            onClick = { menuOpen = false; onCloseSession() },
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun MenuDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(vertical = AgiTheme.spacing.xs),
+        color = AgiTheme.colors.hairline,
+    )
 }
 
 @Composable

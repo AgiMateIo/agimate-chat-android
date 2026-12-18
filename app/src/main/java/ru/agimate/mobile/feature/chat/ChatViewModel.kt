@@ -421,6 +421,11 @@ class ChatViewModel @Inject constructor(
         sessionsController?.load()
     }
 
+    /** Следующая страница списка переписок — по кнопке «Загрузить ещё» в ящике. */
+    fun loadMoreSessions() {
+        sessionsController?.loadMore()
+    }
+
     /** Повтор загрузки переписки по пушу без агента: сначала узнать, чья она. */
     fun retrySessionLoad() {
         if (activeSessionId == null) return

@@ -69,6 +69,7 @@ fun AgentAvatar(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
     dimmed: Boolean = false,
+    cornerRadius: Dp = size / 3,
 ) {
     val palette = if (AgiTheme.colors.isDark) DarkAvatarPalette else LightAvatarPalette
     val (background, foreground) = palette[stableHash(name) % palette.size]
@@ -78,7 +79,7 @@ fun AgentAvatar(
         modifier = modifier
             .size(size)
             // Скруглённый квадрат, а не круг: круги в списке читаются как «люди», а здесь агенты.
-            .background(background.copy(alpha = alpha), RoundedCornerShape(size / 3)),
+            .background(background.copy(alpha = alpha), RoundedCornerShape(cornerRadius)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
