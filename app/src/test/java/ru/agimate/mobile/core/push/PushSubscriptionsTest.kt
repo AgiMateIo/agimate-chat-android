@@ -1,5 +1,6 @@
 package ru.agimate.mobile.core.push
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -24,6 +25,7 @@ private const val PROVIDER = "rustore"
  * Сведение живёт в `backgroundScope`, а его с coroutines 1.10 не трогает `advanceUntilIdle()` —
  * отсюда `runCurrent()`.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class PushSubscriptionsTest {
 
     @Test
