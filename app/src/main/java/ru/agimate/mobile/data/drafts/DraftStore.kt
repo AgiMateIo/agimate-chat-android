@@ -250,10 +250,16 @@ class DraftStore @Inject constructor(
         _drafts.value = DraftCodec.decode(raw)
     }
 
-    private companion object {
-        const val FILE = "agimate.drafts"
-        const val KEY_PAYLOAD = "drafts"
-        const val KEY_ALIAS = "agimate.drafts.key"
-        const val PERSIST_DELAY_MILLIS = 500L
+    companion object {
+        /**
+         * Ключ черновика новой сессии у агента: сессии ещё нет, а набранное уже есть. В общем
+         * на всё приложение хранилище он обязан различаться по агенту, иначе черновики столкнутся.
+         */
+        fun draftKey(agentId: String): String = "draft:$agentId"
+
+        private const val FILE = "agimate.drafts"
+        private const val KEY_PAYLOAD = "drafts"
+        private const val KEY_ALIAS = "agimate.drafts.key"
+        private const val PERSIST_DELAY_MILLIS = 500L
     }
 }
