@@ -83,6 +83,21 @@ class DraftCodecTest {
         assertTrue(restored.containsKey("s-${DraftCodec.MAX_DRAFTS + 10}"))
     }
 
+    /** Переезд черновика под ключ созданной сессии переживает запись и чтение. */
+    @Test
+    fun `a moved draft is stored under the new key`() {
+        val before = mapOf(
+            "draft:a-1" to Draft("draft:a-1", "a-1", text = "привет", updatedAt = 5),
+        )
+
+        val moved = before.withMoved("draft:a-1", "s-1", updatedAt = 6)
+        val restored = DraftCodec.decode(DraftCodec.encode(moved.values))
+
+        assertNull(restored["draft:a-1"])
+        assertEquals("привет", restored["s-1"]?.text)
+        assertEquals("a-1", restored["s-1"]?.agentId)
+    }
+
     /** Нечитаемое содержимое — не повод падать: черновики не то, ради чего стоит ронять приложение. */
     @Test
     fun `garbage decodes into nothing`() {

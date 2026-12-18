@@ -79,7 +79,7 @@ class DraftStore @Inject constructor(
     fun attach(sessionId: String, agentId: String?, items: List<PendingAttachment>) {
         if (items.isEmpty()) return
         update(sessionId, agentId) { it.copy(attachments = it.attachments + items) }
-        items.filter { it.fileId == null }.forEach { upload(sessionId, it) }
+        items.filter { it.fileId == null }.forEach { upload(it) }
     }
 
     fun removeAttachment(sessionId: String, localId: String) {
@@ -107,6 +107,23 @@ class DraftStore @Inject constructor(
         ensureLoaded()
         if (_drafts.value[sessionId] == null) return
         _drafts.update { it - sessionId }
+        schedulePersist()
+    }
+
+    /**
+     * Вернуть снимок черновика после неудачной отправки. Загрузку из него не запускаем: у
+     * загруженных вложений есть `fileId`, а недогруженные просто пережидают следующую попытку.
+     */
+    fun restore(key: String, agentId: String?, text: String, attachments: List<PendingAttachment>) {
+        ensureLoaded()
+        _drafts.update { it.withRestored(key, agentId, text, attachments, System.currentTimeMillis()) }
+        schedulePersist()
+    }
+
+    /** Перенести черновик с ключа агента на ключ созданной сессии. */
+    fun move(from: String, to: String) {
+        ensureLoaded()
+        _drafts.update { it.withMoved(from, to, System.currentTimeMillis()) }
         schedulePersist()
     }
 
@@ -143,32 +160,28 @@ class DraftStore @Inject constructor(
 
     // ---------------------------------------------------------------- внутри
 
-    private fun upload(sessionId: String, item: PendingAttachment) {
+    private fun upload(item: PendingAttachment) {
         scope.launch {
             uploader.upload(item)
                 .onSuccess { fileId ->
-                    patch(sessionId, item.localId) { it.copy(fileId = fileId, uploading = false) }
+                    patchAttachment(item.localId) { it.copy(fileId = fileId, uploading = false) }
                 }
                 .onFailure { error ->
-                    patch(sessionId, item.localId) {
+                    patchAttachment(item.localId) {
                         it.copy(uploading = false, error = error.toApiException().text)
                     }
                 }
         }
     }
 
-    private fun patch(
-        sessionId: String,
-        localId: String,
-        transform: (PendingAttachment) -> PendingAttachment,
-    ) {
-        update(sessionId, agentId = null, touch = false) { draft ->
-            draft.copy(
-                attachments = draft.attachments.map {
-                    if (it.localId == localId) transform(it) else it
-                }
-            )
-        }
+    /**
+     * Догрузка ищет вложение по всей карте, а не по исходному ключу: пока файл загружался,
+     * черновик мог переехать под ключ созданной сессии.
+     */
+    private fun patchAttachment(localId: String, transform: (PendingAttachment) -> PendingAttachment) {
+        ensureLoaded()
+        _drafts.update { it.withAttachmentPatched(localId, transform) }
+        schedulePersist()
     }
 
     /**
