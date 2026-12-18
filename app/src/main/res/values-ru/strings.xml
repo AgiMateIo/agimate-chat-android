@@ -170,6 +170,43 @@
     <string name="cd_send">Отправить</string>
     <string name="cd_remove">Убрать</string>
 
+    <!-- Ошибки чата -->
+    <string name="chat_error_quota_plan_five_hours">Пятичасовой лимит исчерпан</string>
+    <string name="chat_error_quota_plan_week">Недельный лимит исчерпан</string>
+    <string name="chat_error_quota_plan_other">Лимит плана исчерпан</string>
+    <string name="chat_error_quota_cap_models_five_hours">Пятичасовой лимит на модели исчерпан</string>
+    <string name="chat_error_quota_cap_models_week">Недельный лимит на модели исчерпан</string>
+    <string name="chat_error_quota_cap_models_other">Лимит на модели исчерпан</string>
+    <string name="chat_error_quota_cap_purpose_five_hours">Пятичасовой лимит на модели для %1$s исчерпан</string>
+    <string name="chat_error_quota_cap_purpose_week">Недельный лимит на модели для %1$s исчерпан</string>
+    <string name="chat_error_quota_cap_purpose_other">Лимит на модели для %1$s исчерпан</string>
+    <string name="chat_error_quota_cap_tool_five_hours">Пятичасовой лимит на инструмент «%1$s» исчерпан</string>
+    <string name="chat_error_quota_cap_tool_week">Недельный лимит на инструмент «%1$s» исчерпан</string>
+    <string name="chat_error_quota_cap_tool_other">Лимит на инструмент «%1$s» исчерпан</string>
+    <string name="chat_error_quota_cap_tools_five_hours">Пятичасовой лимит на инструменты исчерпан</string>
+    <string name="chat_error_quota_cap_tools_week">Недельный лимит на инструменты исчерпан</string>
+    <string name="chat_error_quota_cap_tools_other">Лимит на инструменты исчерпан</string>
+    <string name="chat_error_quota_purpose_chat">чат</string>
+    <string name="chat_error_quota_purpose_routine">служебные задачи</string>
+    <string name="chat_error_quota_purpose_image">изображения</string>
+    <string name="chat_error_quota_purpose_vision">распознавание изображений</string>
+    <string name="chat_error_quota_purpose_audio_in">распознавание речи</string>
+    <string name="chat_error_quota_purpose_audio_out">синтез речи</string>
+    <string name="chat_error_quota_reset">Сбросится %1$s</string>
+    <string name="chat_error_quota_cap_note">Остальная часть плана доступна</string>
+    <string name="chat_error_quota_action">Перейти к тарифам</string>
+    <string name="chat_error_step_limit">Агент превысил лимит шагов и не завершил ответ.</string>
+    <string name="chat_error_model_not_configured">Агенту не настроена модель. Подключите LLM-провайдера и выберите модель в настройках агента.</string>
+    <string name="chat_error_model_unavailable">Провайдер модели выключен. Включите его или выберите другую модель в настройках агента.</string>
+    <string name="chat_error_model_unavailable_generic">Модель недоступна. Проверьте настройки агента и LLM-провайдера.</string>
+    <string name="chat_error_auth_failed">Провайдер отклонил API-ключ. Проверьте ключ в настройках LLM-провайдера.</string>
+    <string name="chat_error_call_failed">Не удалось обратиться к модели. Попробуйте ещё раз.</string>
+    <string name="chat_error_call_failed_status">Не удалось обратиться к модели (HTTP %1$s). Попробуйте ещё раз.</string>
+    <string name="chat_error_empty_response">Модель вернула пустой ответ. Попробуйте ещё раз или переформулируйте запрос.</string>
+    <string name="chat_error_response_truncated">Ответ не поместился в лимит длины. Переформулируйте запрос короче или разбейте на части.</string>
+    <string name="chat_error_response_filtered">Провайдер отклонил ответ фильтром содержимого.</string>
+    <string name="chat_error_internal">Внутренняя ошибка при обработке сообщения. Попробуйте ещё раз чуть позже.</string>
+
     <!-- Просмотр изображения -->
     <string name="viewer_load_failed">Не удалось загрузить изображение</string>
     <string name="viewer_link_expired_hint">Ссылка живёт 15 минут. Откройте чат заново — придёт свежая.</string>

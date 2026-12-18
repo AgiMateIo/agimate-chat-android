@@ -177,6 +177,43 @@
     <string name="cd_send">Send</string>
     <string name="cd_remove">Remove</string>
 
+    <!-- Ошибки чата -->
+    <string name="chat_error_quota_plan_five_hours">You\'ve reached the 5-hour limit</string>
+    <string name="chat_error_quota_plan_week">You\'ve reached the weekly limit</string>
+    <string name="chat_error_quota_plan_other">You\'ve reached the plan limit</string>
+    <string name="chat_error_quota_cap_models_five_hours">You\'ve reached the 5-hour limit on models</string>
+    <string name="chat_error_quota_cap_models_week">You\'ve reached the weekly limit on models</string>
+    <string name="chat_error_quota_cap_models_other">You\'ve reached the limit on models</string>
+    <string name="chat_error_quota_cap_purpose_five_hours">You\'ve reached the 5-hour limit on models for %1$s</string>
+    <string name="chat_error_quota_cap_purpose_week">You\'ve reached the weekly limit on models for %1$s</string>
+    <string name="chat_error_quota_cap_purpose_other">You\'ve reached the limit on models for %1$s</string>
+    <string name="chat_error_quota_cap_tool_five_hours">You\'ve reached the 5-hour limit on the “%1$s” tool</string>
+    <string name="chat_error_quota_cap_tool_week">You\'ve reached the weekly limit on the “%1$s” tool</string>
+    <string name="chat_error_quota_cap_tool_other">You\'ve reached the limit on the “%1$s” tool</string>
+    <string name="chat_error_quota_cap_tools_five_hours">You\'ve reached the 5-hour limit on tools</string>
+    <string name="chat_error_quota_cap_tools_week">You\'ve reached the weekly limit on tools</string>
+    <string name="chat_error_quota_cap_tools_other">You\'ve reached the limit on tools</string>
+    <string name="chat_error_quota_purpose_chat">chat</string>
+    <string name="chat_error_quota_purpose_routine">routine tasks</string>
+    <string name="chat_error_quota_purpose_image">image generation</string>
+    <string name="chat_error_quota_purpose_vision">vision</string>
+    <string name="chat_error_quota_purpose_audio_in">speech recognition</string>
+    <string name="chat_error_quota_purpose_audio_out">speech synthesis</string>
+    <string name="chat_error_quota_reset">Resets at %1$s</string>
+    <string name="chat_error_quota_cap_note">The rest of your plan is still available</string>
+    <string name="chat_error_quota_action">View plans</string>
+    <string name="chat_error_step_limit">The agent exceeded its step limit and couldn\'t finish the response.</string>
+    <string name="chat_error_model_not_configured">No model is set up for this agent. Connect an LLM provider and pick a model in the agent settings.</string>
+    <string name="chat_error_model_unavailable">The model\'s provider is turned off. Turn it on or pick another model in the agent settings.</string>
+    <string name="chat_error_model_unavailable_generic">The model is unavailable. Check the agent and LLM provider settings.</string>
+    <string name="chat_error_auth_failed">The provider rejected the API key. Check it in the LLM provider settings.</string>
+    <string name="chat_error_call_failed">Couldn\'t reach the model. Please try again.</string>
+    <string name="chat_error_call_failed_status">Couldn\'t reach the model (HTTP %1$s). Please try again.</string>
+    <string name="chat_error_empty_response">The model returned an empty response. Try again or rephrase your request.</string>
+    <string name="chat_error_response_truncated">The response didn\'t fit the length limit. Try a shorter request or split it into parts.</string>
+    <string name="chat_error_response_filtered">The provider filtered the response.</string>
+    <string name="chat_error_internal">An internal error occurred while processing the message. Please try again a bit later.</string>
+
     <!-- Просмотр изображения -->
     <string name="viewer_load_failed">Could not load the image</string>
     <string name="viewer_link_expired_hint">The link lives 15 minutes. Reopen the chat — a fresh one will come.</string>

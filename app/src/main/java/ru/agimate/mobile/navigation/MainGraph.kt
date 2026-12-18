@@ -1,5 +1,8 @@
 package ru.agimate.mobile.navigation
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,15 +29,20 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import ru.agimate.mobile.BuildConfig
+import ru.agimate.mobile.core.auth.CustomTabs
 import ru.agimate.mobile.core.push.PushChatTarget
 import ru.agimate.mobile.core.push.RequestNotificationPermission
 import ru.agimate.mobile.core.share.rememberPhotoCapture
 import ru.agimate.mobile.core.share.rememberSaveGate
+import ru.agimate.mobile.core.ui.locale.AppLanguages
+import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.feature.authmethods.AuthMethodsScreen
 import ru.agimate.mobile.feature.chat.ChatEffect
 import ru.agimate.mobile.feature.chat.ChatScreen
 import ru.agimate.mobile.feature.chat.ChatViewModel
 import ru.agimate.mobile.feature.chat.MessageActions
+import ru.agimate.mobile.feature.chat.plansUrl
 import ru.agimate.mobile.data.files.StoredFile
 import ru.agimate.mobile.feature.contacts.ContactsScreen
 import ru.agimate.mobile.feature.contacts.ContactsViewModel
@@ -53,6 +62,7 @@ import ru.agimate.mobile.feature.views.AgentViewScreen
 import ru.agimate.mobile.feature.views.AgentViewViewModel
 import ru.agimate.mobile.feature.views.ViewsScreen
 import ru.agimate.mobile.feature.views.ViewsViewModel
+import java.util.Locale
 
 /** Маршруты внутри продукта. Собраны в одном месте, чтобы строки не разъезжались по экранам. */
 object Routes {
@@ -98,6 +108,32 @@ private fun optionalArg(name: String) = navArgument(name) {
     type = NavType.StringType
     nullable = true
     defaultValue = null
+}
+
+/** Язык приложения: выбранный в настройках, а без него — системный. */
+private fun appLanguageTag(context: Context): String =
+    AppLanguages.current(context).tag ?: Locale.getDefault().language
+
+/**
+ * Страница тарифов открывается в Custom Tabs; если браузера нет, остаётся системный `VIEW`.
+ * Не смог ни тот, ни другой — нажатие остаётся без последствий, а не роняет чат.
+ */
+private fun openPlans(context: Context, url: String, toolbarColor: Int) {
+    val uri = Uri.parse(url)
+    // Обе цветовые схемы Custom Tabs красятся поверхностью текущей темы приложения.
+    val opened = CustomTabs.open(
+        context = context,
+        uri = uri,
+        toolbarColor = toolbarColor,
+        darkToolbarColor = toolbarColor,
+    )
+    if (!opened) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: ActivityNotFoundException) {
+            // Браузера на устройстве нет вовсе — обработать переход нечем.
+        }
+    }
 }
 
 @Composable
@@ -273,6 +309,8 @@ fun MainGraph(
                 onPauseOrDispose { viewModel.onScreenHidden() }
             }
 
+            val plansToolbar = AgiTheme.colors.surface.toArgb()
+
             ChatScreen(
                 state = state,
                 fileUrl = viewModel::fileUrl,
@@ -288,6 +326,13 @@ fun MainGraph(
                 onReachedBottom = viewModel::onReachedBottom,
                 onRetryMessage = viewModel::retry,
                 actions = actions,
+                onOpenPlans = {
+                    openPlans(
+                        context = context,
+                        url = plansUrl(BuildConfig.SITE_ORIGIN, appLanguageTag(context)),
+                        toolbarColor = plansToolbar,
+                    )
+                },
                 onOpenSessions = {
                     if (agentId != null) {
                         navController.navigate(

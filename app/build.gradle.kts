@@ -99,6 +99,7 @@ android {
             // Хост машины со стороны эмулятора. Обратный прокси стенда отвечает на любой Host,
             // так что /user, /control и /connection/websocket доезжают.
             buildConfigField("String", "API_ORIGIN", "\"http://10.0.2.2:8000\"")
+            buildConfigField("String", "SITE_ORIGIN", "\"http://10.0.2.2:3000\"")
             buildConfigField("boolean", "ALLOW_ORIGIN_OVERRIDE", "true")
             buildConfigField("boolean", "USE_APP_LINK", "false")
             buildConfigField("String", "RUSTORE_PROJECT_ID", "\"${rustoreProjectId("dev")}\"")
@@ -110,6 +111,8 @@ android {
             // профиле и показывало «не найдено». OAuth на бэкенде тоже настроен на этот хост:
             // redirect_uri в ответе /user/oauth2/authorization/* указывает на api.agimate.io.
             buildConfigField("String", "API_ORIGIN", "\"https://api.agimate.io\"")
+            // Сайт, а не api.*: отсюда открывается страница тарифов и другие страницы веба.
+            buildConfigField("String", "SITE_ORIGIN", "\"https://www.agimate.io\"")
             buildConfigField("boolean", "ALLOW_ORIGIN_OVERRIDE", "false")
             buildConfigField("String", "RUSTORE_PROJECT_ID", "\"${rustoreProjectId("prod")}\"")
             // Держится на файле /.well-known/assetlinks.json с отпечатком подписи и на странице

@@ -91,6 +91,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
@@ -178,6 +179,8 @@ fun ChatScreen(
     onReachedBottom: () -> Unit,
     onRetryMessage: (ChatMessage) -> Unit,
     actions: MessageActions,
+    /** Открыть страницу тарифов — действие кнопки в блоке ошибки квоты. */
+    onOpenPlans: () -> Unit,
     onOpenSessions: () -> Unit,
     onNewSession: () -> Unit,
     onCloseSession: () -> Unit,
@@ -365,6 +368,7 @@ fun ChatScreen(
                             fileUrl = fileUrl,
                             actions = actions,
                             onRetryMessage = onRetryMessage,
+                            onOpenPlans = onOpenPlans,
                             onOpenImage = { viewer = it },
                             hostContext = hostContext,
                             openLink = openLink,
@@ -459,6 +463,7 @@ private fun LazyListScope.chatItems(
     fileUrl: (String) -> String,
     actions: MessageActions,
     onRetryMessage: (ChatMessage) -> Unit,
+    onOpenPlans: () -> Unit,
     onOpenImage: (OpenImage) -> Unit,
     hostContext: ViewHostContext,
     openLink: (Uri) -> String?,
@@ -485,6 +490,7 @@ private fun LazyListScope.chatItems(
                     fileUrl = fileUrl,
                     actions = actions,
                     onRetry = { onRetryMessage(item.message) },
+                    onOpenPlans = onOpenPlans,
                     onOpenImage = onOpenImage,
                     modifier = appear,
                 )
@@ -867,6 +873,7 @@ private fun MessageBubble(
     fileUrl: (String) -> String,
     actions: MessageActions,
     onRetry: () -> Unit,
+    onOpenPlans: () -> Unit,
     onOpenImage: (OpenImage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -875,10 +882,12 @@ private fun MessageBubble(
     val isError = message.stream == MessageStream.ERROR
     val text = message.text
     val hasText = !text.isNullOrBlank()
+    // Известную ошибку показываем сами; неизвестный код или старый бэкенд — серверным текстом.
+    val errorContent = if (isError) message.error?.content() else null
     var menuOpen by remember { mutableStateOf(false) }
 
     val background = when {
-        isError -> colors.dangerQuiet
+        isError -> colors.danger.copy(alpha = 0.10f)
         own -> colors.bubbleOwn
         else -> colors.bubbleAgent
     }
@@ -887,20 +896,28 @@ private fun MessageBubble(
         own -> colors.bubbleOwnText
         else -> colors.bubbleAgentText
     }
+    val shape = bubbleShape(own && !isError)
 
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = if (own) Arrangement.End else Arrangement.Start,
+        horizontalArrangement = if (own && !isError) Arrangement.End else Arrangement.Start,
     ) {
         // Box — якорь меню: оно должно выйти у пузыря, а не у края экрана.
         Box {
             Column(
                 modifier = Modifier
                     .widthIn(max = 320.dp)
-                    .background(background, bubbleShape(own))
+                    .background(background, shape)
                     .then(
-                        if (own || isError) Modifier
-                        else Modifier.border(1.dp, colors.hairline, bubbleShape(false))
+                        when {
+                            isError -> Modifier.border(
+                                1.dp,
+                                colors.danger.copy(alpha = 0.30f),
+                                shape,
+                            )
+                            own -> Modifier
+                            else -> Modifier.border(1.dp, colors.hairline, shape)
+                        }
                     )
                     // Долгое нажатие — только у сообщения с текстом: пузырь из одного вложения весь
                     // и есть вложение, и меню там своё, файловое.
@@ -923,7 +940,9 @@ private fun MessageBubble(
                     Spacer(Modifier.height(AgiTheme.spacing.xs))
                 }
 
-                if (!text.isNullOrBlank()) {
+                if (errorContent != null) {
+                    MessageErrorBlock(content = errorContent, onOpenPlans = onOpenPlans)
+                } else if (!text.isNullOrBlank()) {
                     if (own || isError) {
                         Text(text = text, style = AgiTheme.typography.body, color = textColor)
                     } else {
@@ -951,8 +970,16 @@ private fun MessageBubble(
                             } else {
                                 TimeFormat.messageStamp(message.createdAt)
                             },
-                            style = AgiTheme.typography.caption,
-                            color = colors.textTertiary,
+                            style = if (isError) {
+                                AgiTheme.typography.caption.copy(fontSize = 10.sp)
+                            } else {
+                                AgiTheme.typography.caption
+                            },
+                            color = if (isError) {
+                                colors.danger.copy(alpha = 0.70f)
+                            } else {
+                                colors.textTertiary
+                            },
                         )
                     }
                 }
