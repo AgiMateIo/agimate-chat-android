@@ -7,10 +7,12 @@ import ru.agimate.mobile.core.ui.text.uiText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Время в списках и в ленте. Показываем в зоне устройства: сервер оперирует моментами, а человек —
@@ -70,6 +72,41 @@ object TimeFormat {
         return "${formats.dayAndMonth.format(local)}, ${formats.timeOfDay.format(local)}"
     }
 
+    /**
+     * Момент сброса квоты: локальное время и смещение зоны, а если он не сегодня — то ещё и дата
+     * перед временем через запятую. Формат даты как в вебе: `10.12, 13:40 GMT+3` для русского,
+     * `12/10, 13:40 GMT+3` для остальных.
+     */
+    fun resetMoment(
+        moment: Instant,
+        zone: ZoneId = ZoneId.systemDefault(),
+        today: LocalDate = LocalDate.now(zone),
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        val local = moment.atZone(zone)
+        val formats = momentFormats(locale, zone)
+        val momentText = "${formats.timeOfDay.format(local)} ${gmtOffset(local.offset)}"
+        return if (local.toLocalDate() == today) momentText
+        else "${formats.resetDate.format(local)}, $momentText"
+    }
+
+    /**
+     * Короткая метка для строк сессий, «Недавних» и шапки: сегодня — часы, в другой день —
+     * `dd.MM HH:mm` для обеих локалей, как веб `formatDateTimeShort`.
+     */
+    fun shortDateTime(
+        moment: Instant?,
+        zone: ZoneId = ZoneId.systemDefault(),
+        today: LocalDate = LocalDate.now(zone),
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        val local = moment?.atZone(zone) ?: return ""
+        val formats = momentFormats(locale, zone)
+        val time = formats.timeOfDay.format(local)
+        return if (local.toLocalDate() == today) time
+        else "${formats.shortDate.format(local)} $time"
+    }
+
     /** Тройка форматтеров одной локали. Собирается заново, только когда локаль сменилась. */
     private class Formats(val locale: Locale) {
         val timeOfDay: DateTimeFormatter =
@@ -104,4 +141,45 @@ object TimeFormat {
      */
     private fun dayAndMonthPattern(locale: Locale): String =
         DateFormat.getBestDateTimePattern(locale, "dMMM")?.takeIf { it.isNotBlank() } ?: "d MMM"
+
+    /**
+     * Форматтеры для явных локали и зоны — отдельно от [current], потому что эти вызовы получают
+     * локаль параметром, а не из [Locale.getDefault]. Кэш однопозиционный: строки сброса и сессий
+     * на одном экране рисуются одной локалью.
+     */
+    private class MomentFormats(val locale: Locale, val zone: ZoneId) {
+        val timeOfDay: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("HH:mm", locale)
+        val resetDate: DateTimeFormatter =
+            DateTimeFormatter.ofPattern(
+                if (locale.language == "ru") "dd.MM" else "MM/dd",
+                locale,
+            )
+        val shortDate: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("dd.MM", locale)
+    }
+
+    @Volatile
+    private var momentFormatsCache: MomentFormats? = null
+
+    private fun momentFormats(locale: Locale, zone: ZoneId): MomentFormats {
+        val known = momentFormatsCache
+        if (known != null && known.locale == locale && known.zone == zone) return known
+        return MomentFormats(locale, zone).also { momentFormatsCache = it }
+    }
+
+    /** Смещение в виде `GMT+3`, `GMT-5`, `GMT+5:30`, а для нуля — просто `GMT`. */
+    private fun gmtOffset(offset: ZoneOffset): String {
+        val totalSeconds = offset.totalSeconds
+        if (totalSeconds == 0) return "GMT"
+        val sign = if (totalSeconds < 0) "-" else "+"
+        val absolute = abs(totalSeconds)
+        val hours = absolute / SECONDS_PER_HOUR
+        val minutes = (absolute % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE
+        return if (minutes == 0) "GMT$sign$hours"
+        else "GMT$sign$hours:${minutes.toString().padStart(2, '0')}"
+    }
+
+    private const val SECONDS_PER_HOUR = 3600
+    private const val SECONDS_PER_MINUTE = 60
 }
