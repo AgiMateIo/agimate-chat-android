@@ -48,9 +48,11 @@ fun SessionRow(
     session: ChatSession,
     draft: Draft?,
     isActive: Boolean,
-    enabled: Boolean = true,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    /** Вторая строка с последним сообщением; на экране нового чата строка живёт без неё. */
+    showPreview: Boolean = true,
 ) {
     val colors = AgiTheme.colors
     val shape = AgiTheme.shapes.control
@@ -85,6 +87,16 @@ fun SessionRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (!showPreview) {
+                if (session.isClosed) {
+                    Spacer(Modifier.width(AgiTheme.spacing.sm))
+                    ClosedBadge()
+                }
+                if (unreadVisible) {
+                    Spacer(Modifier.width(AgiTheme.spacing.sm))
+                    UnreadBadge(count = session.unreadCount)
+                }
+            }
             Spacer(Modifier.width(AgiTheme.spacing.sm))
             Text(
                 text = TimeFormat.shortDateTime(session.lastActivityAt ?: session.createdAt),
@@ -92,6 +104,8 @@ fun SessionRow(
                 color = colors.textTertiary,
             )
         }
+
+        if (!showPreview) return@Column
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (session.isRunning) {

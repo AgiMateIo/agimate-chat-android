@@ -354,6 +354,7 @@ private fun RecentsPanel(
                             // Пока сообщение в полёте, переход в другую переписку запрещён —
                             // строка должна выглядеть выключенной, а не молча игнорировать тап.
                             enabled = interactive && canNavigate,
+                            showPreview = false,
                             onClick = { onSelectSession(session.sessionId) },
                             modifier = Modifier.fillMaxWidth(),
                         )
