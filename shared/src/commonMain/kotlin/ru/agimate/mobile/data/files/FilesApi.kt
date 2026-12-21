@@ -69,7 +69,10 @@ class FilesApi @Inject constructor(
                     value = bytes,
                     headers = Headers.build {
                         append(HttpHeaders.ContentType, contentType.toString())
-                        append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                        append(
+                            HttpHeaders.ContentDisposition,
+                            "filename=\"${quotedFilename(fileName)}\"",
+                        )
                     },
                 )
                 append(key = "origin", value = origin)
@@ -128,4 +131,25 @@ class FilesApi @Inject constructor(
                 )
             },
         )
+}
+
+/**
+ * Имя для `filename="..."` в заголовке части multipart.
+ *
+ * Управляющие символы, и прежде всего CR/LF, вырезаются: иначе имя вклеит в часть собственные
+ * заголовки или оборвёт `Content-Disposition`. Обратная косая и кавычка экранируются по правилам
+ * quoted-string, чтобы значение осталось одним и разобралось обратно в исходное имя (без
+ * управляющих символов).
+ */
+private fun quotedFilename(fileName: String): String = buildString(fileName.length) {
+    for (c in fileName) {
+        when {
+            c.code < 0x20 || c.code == 0x7F -> Unit
+            c == '\\' || c == '"' -> {
+                append('\\')
+                append(c)
+            }
+            else -> append(c)
+        }
+    }
 }

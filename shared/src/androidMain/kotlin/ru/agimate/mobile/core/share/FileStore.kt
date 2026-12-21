@@ -12,6 +12,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import coil3.SingletonImageLoader
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,7 @@ import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.files.FileDownloader
 import ru.agimate.mobile.core.network.ApiException
+import ru.agimate.mobile.core.platform.FileCache
 import ru.agimate.mobile.core.ui.text.uiText
 import java.io.File
 
@@ -53,10 +55,11 @@ enum class SavedTo { GALLERY, DOWNLOADS }
  * том, чтобы файл пережил удаление приложения и нашёлся галереей и файловым менеджером.
  */
 @SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class FileStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val downloader: FileDownloader,
-) {
+) : FileCache {
 
     /**
      * Копия файла в кэше и адрес к ней для чужого приложения.
@@ -232,7 +235,7 @@ class FileStore @Inject constructor(
      * Сохранённое в галерею и «Загрузки» не трогаем: человек сохранял это себе, и удаление своих
      * файлов при выходе было бы не защитой, а потерей.
      */
-    fun clear() {
+    override fun clear() {
         File(context.cacheDir, SHARED_DIR).deleteRecursively()
         File(context.cacheDir, CAMERA_DIR).deleteRecursively()
 

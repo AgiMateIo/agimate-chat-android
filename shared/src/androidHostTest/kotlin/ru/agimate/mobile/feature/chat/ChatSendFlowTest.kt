@@ -369,7 +369,7 @@ class ChatSendFlowTest {
         name = "$localId.png",
         mime = "image/png",
         sizeBytes = 10,
-        uri = null,
+        source = null,
         fileId = fileId,
         uploading = uploading,
     )

@@ -43,6 +43,7 @@ import ru.agimate.mobile.core.realtime.RealtimeClient
 import ru.agimate.mobile.core.realtime.RealtimeEvent
 import ru.agimate.mobile.core.realtime.RealtimeStatus
 import ru.agimate.mobile.core.realtime.WebchatMessagePayload
+import ru.agimate.mobile.core.share.AndroidUploadSources
 import ru.agimate.mobile.core.share.FileNotice
 import ru.agimate.mobile.core.share.FileStore
 import ru.agimate.mobile.core.share.RemoteFile
@@ -69,9 +70,9 @@ import ru.agimate.mobile.data.webchat.ChatSession
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
 import ru.agimate.mobile.data.webchat.WebchatRepository
-import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 /**
  * Разовое действие, которое экрану нужно совершить за ViewModel.
@@ -219,6 +220,7 @@ class ChatViewModel(
     private val repository: WebchatRepository,
     private val realtime: RealtimeClient,
     private val uploader: AttachmentUploader,
+    private val uploadSources: AndroidUploadSources,
     private val drafts: DraftStore,
     private val storedFiles: FilesRepository,
     private val files: FileStore,
@@ -1251,7 +1253,7 @@ class ChatViewModel(
         val selected = uris.take(room)
         viewModelScope.launch {
             val accepted = selected.map { uri ->
-                uploader.describe(uri, UUID.randomUUID().toString())
+                uploader.describe(uploadSources.source(uri), Uuid.random().toString())
             }
             // Загрузку ведёт хранилище черновиков: в его области она переживает уход с экрана.
             drafts.attach(key, knownAgentId, accepted)
@@ -1278,11 +1280,11 @@ class ChatViewModel(
             agentId = knownAgentId,
             items = listOf(
                 PendingAttachment(
-                    localId = UUID.randomUUID().toString(),
+                    localId = Uuid.random().toString(),
                     name = file.name.orEmpty(),
                     mime = file.mime,
                     sizeBytes = file.size,
-                    uri = null,
+                    source = null,
                     fileId = file.id,
                     uploading = false,
                 )
