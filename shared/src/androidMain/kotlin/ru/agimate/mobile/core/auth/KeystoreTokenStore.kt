@@ -1,7 +1,5 @@
 package ru.agimate.mobile.core.auth
 
-import android.content.Context
-import androidx.core.content.edit
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -9,7 +7,8 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import ru.agimate.mobile.core.di.ApplicationContext
+import ru.agimate.mobile.core.platform.SecretCipher
+import ru.agimate.mobile.core.platform.SettingsStore
 
 /**
  * Токены на диске: шифротекст в обычных `SharedPreferences`, ключ — в Android Keystore и оттуда не
@@ -19,11 +18,9 @@ import ru.agimate.mobile.core.di.ApplicationContext
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class KeystoreTokenStore @Inject constructor(
-    @ApplicationContext context: Context,
+    private val settings: SettingsStore,
+    private val cipher: SecretCipher,
 ) : TokenStore {
-
-    private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-    private val cipher = KeystoreCipher(KEY_ALIAS)
 
     private val state = MutableStateFlow<AuthTokens?>(null)
     private var loaded = false
@@ -38,9 +35,9 @@ class KeystoreTokenStore @Inject constructor(
     override fun load(): AuthTokens? {
         if (loaded) return state.value
 
-        val encoded = prefs.getString(KEY_PAYLOAD, null)
+        val encoded = settings.getString(FILE, KEY_PAYLOAD)
         state.value = encoded
-            ?.let(cipher::decrypt)
+            ?.let { cipher.decrypt(KEY_ALIAS, it) }
             ?.split(SEPARATOR)
             // Три поля — пара, сохранённая до того, как рядом лёг срок обновления. Читается как
             // «срок неизвестен»: обновление по 401 работало и без него, и выбрасывать живой вход
@@ -73,7 +70,7 @@ class KeystoreTokenStore @Inject constructor(
         ).joinToString(SEPARATOR)
         // commit(), а не apply(): новая пара обязана лежать на диске до следующего запроса —
         // потерять её при ротации значит остаться с токеном, которого на сервере уже нет.
-        prefs.edit(commit = true) { putString(KEY_PAYLOAD, cipher.encrypt(packed)) }
+        settings.putString(FILE, KEY_PAYLOAD, cipher.encrypt(KEY_ALIAS, packed), sync = true)
         loaded = true
         state.value = tokens
     }
@@ -87,8 +84,8 @@ class KeystoreTokenStore @Inject constructor(
     }
 
     private fun wipe() {
-        prefs.edit(commit = true) { clear() }
-        cipher.dropKey()
+        settings.clear(FILE, sync = true)
+        cipher.dropKey(KEY_ALIAS)
     }
 
     private companion object {

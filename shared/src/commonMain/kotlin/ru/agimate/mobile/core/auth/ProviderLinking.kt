@@ -1,26 +1,24 @@
 package ru.agimate.mobile.core.auth
 
-import android.content.Context
-import android.net.Uri
-import androidx.core.content.edit
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ru.agimate.mobile.shared.generated.resources.*
-import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.network.unwrap
+import ru.agimate.mobile.core.platform.SettingsStore
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
-import java.util.concurrent.atomic.AtomicReference
 
 /** Чем кончилась привязка. Четыре исхода приходят с кодом 200, включая два отказа по существу. */
 enum class LinkOutcome {
@@ -68,31 +66,28 @@ sealed interface LinkState {
  * что-нибудь нажмёт: пять минут жизни доказательства отведены на дорогу от колбэка до запроса, а не
  * на раздумья.
  */
+@OptIn(ExperimentalAtomicApi::class)
 @SingleIn(AppScope::class)
 class ProviderLinking @Inject constructor(
-    @ApplicationContext context: Context,
+    private val settings: SettingsStore,
     private val repository: AuthRepository,
     private val api: AuthMethodsApi,
     @param:ApplicationScope private val scope: CoroutineScope,
+    private val clock: TokenRefresher.Clock,
 ) {
     private val _state = MutableStateFlow<LinkState>(LinkState.Idle)
     val state: StateFlow<LinkState> = _state.asStateFlow()
-
-    /**
-     * Метка «круг привязки начали мы». Переживает смерть процесса намеренно: браузер поднимается
-     * рядом, и убить нас в этот момент система может запросто — а вернувшееся доказательство
-     * тогда окажется честным, но непринятым.
-     *
-     * Секрета здесь нет: имя провайдера и время. Обычное хранилище, без Keystore.
-     */
-    private val marks = context.getSharedPreferences(MARKS, Context.MODE_PRIVATE)
 
     /**
      * Провайдер, за которым ушли в браузер. Он же признак «идёт привязка, а не вход»: возврат с
      * `?error=` в обоих путях выглядит одинаково, и различить их больше нечем.
      *
      * Живёт в памяти и гаснет на первом же возврате в приложение ([abandon]) — это состояние
-     * экрана, а не разрешение принять доказательство. Разрешение — в [marks].
+     * экрана, а не разрешение принять доказательство. Разрешение — в метках: их «круг привязки
+     * начали мы» лежит в [SettingsStore] под файлом [MARKS]. Метка переживает смерть процесса
+     * намеренно: браузер поднимается рядом, и убить нас в этот момент система может запросто — а
+     * вернувшееся доказательство тогда окажется честным, но непринятым. Секрета в метке нет: имя
+     * провайдера и время. Обычное хранилище, без Keystore.
      */
     private val pending = AtomicReference<AuthProvider?>(null)
 
@@ -103,15 +98,13 @@ class ProviderLinking @Inject constructor(
      */
     private val spent = AtomicReference<String?>(null)
 
-    val awaiting: Boolean get() = pending.get() != null
+    val awaiting: Boolean get() = pending.load() != null
 
     /** Адрес круга привязки. Открывать — в системном браузере, как и вход. */
-    fun begin(provider: AuthProvider): Uri {
-        pending.set(provider)
-        marks.edit {
-            putString(KEY_PROVIDER, provider.code)
-            putLong(KEY_STARTED_AT, System.currentTimeMillis())
-        }
+    fun begin(provider: AuthProvider): String {
+        pending.store(provider)
+        settings.putString(MARKS, KEY_PROVIDER, provider.code)
+        settings.putLong(MARKS, KEY_STARTED_AT, clock.nowMillis())
         _state.value = LinkState.Idle
         return repository.linkingUri(provider)
     }
@@ -124,11 +117,11 @@ class ProviderLinking @Inject constructor(
      * бы доказательство, которого сами же и просили минуту назад.
      */
     fun abandon() {
-        pending.set(null)
+        pending.store(null)
     }
 
     fun failed(text: UiText = uiText(Res.string.link_failed_retry)) {
-        pending.set(null)
+        pending.store(null)
         _state.value = LinkState.Failed(text)
     }
 
@@ -153,13 +146,15 @@ class ProviderLinking @Inject constructor(
      * за наше, сужается до пяти минут после того, как человек сам нажал «привязать».
      */
     fun redeem(proof: String, provider: AuthProvider?) {
-        val started = marks.getLong(KEY_STARTED_AT, 0L)
-        if (started == 0L || System.currentTimeMillis() - started > PROOF_LIFETIME_MS) return
-        if (spent.getAndSet(proof) == proof) return
+        val started = settings.getLong(MARKS, KEY_STARTED_AT, 0L)
+        if (started == 0L || clock.nowMillis() - started > PROOF_LIFETIME_MS) return
+        if (spent.exchange(proof) == proof) return
 
-        val known = provider ?: AuthProvider.of(marks.getString(KEY_PROVIDER, null)) ?: pending.get()
-        marks.edit { clear() }
-        pending.set(null)
+        val known = provider
+            ?: AuthProvider.of(settings.getString(MARKS, KEY_PROVIDER))
+            ?: pending.load()
+        settings.clear(MARKS)
+        pending.store(null)
         _state.value = LinkState.Working(known)
 
         scope.launch {

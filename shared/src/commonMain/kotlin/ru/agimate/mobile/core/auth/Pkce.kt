@@ -1,8 +1,7 @@
 package ru.agimate.mobile.core.auth
 
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.util.Base64
+import dev.zacsweers.metro.Inject
+import ru.agimate.mobile.core.platform.Crypto
 
 /**
  * PKCE S256. Требования сервера жёсткие и проверяются молча: challenge неверной длины или с
@@ -14,19 +13,14 @@ import java.util.Base64
  * - challenge — base64url-без-паддинга от SHA-256(ASCII(verifier)), ровно 43 символа;
  * - метод только S256; параметр `code_challenge_method` сервер не читает вовсе.
  */
-object Pkce {
+class Pkce @Inject constructor(private val crypto: Crypto) {
 
-    private val encoder: Base64.Encoder = Base64.getUrlEncoder().withoutPadding()
+    fun createVerifier(): String = crypto.base64UrlNoPad(crypto.randomBytes(VERIFIER_BYTES))
 
-    fun createVerifier(random: SecureRandom = SecureRandom()): String {
-        val bytes = ByteArray(32)
-        random.nextBytes(bytes)
-        return encoder.encodeToString(bytes)
-    }
+    fun challengeOf(verifier: String): String =
+        crypto.base64UrlNoPad(crypto.sha256(verifier.toByteArray(Charsets.US_ASCII)))
 
-    fun challengeOf(verifier: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(verifier.toByteArray(Charsets.US_ASCII))
-        return encoder.encodeToString(digest)
+    private companion object {
+        const val VERIFIER_BYTES = 32
     }
 }

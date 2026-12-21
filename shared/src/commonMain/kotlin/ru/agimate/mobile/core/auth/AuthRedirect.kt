@@ -1,6 +1,6 @@
 package ru.agimate.mobile.core.auth
 
-import android.net.Uri
+import io.ktor.http.Url
 import org.jetbrains.compose.resources.StringResource
 import ru.agimate.mobile.shared.generated.resources.*
 
@@ -31,24 +31,25 @@ sealed interface AuthRedirect {
          * параметру: `code` — это вход, `link_proof` — это привязка. Отдельного адреса под
          * привязку нет намеренно: их пришлось бы держать в белом списке сервера обоими.
          */
-        fun parse(uri: Uri?): AuthRedirect? {
-            if (uri == null) return null
+        fun parse(url: String?): AuthRedirect? {
+            if (url == null) return null
+            val uri = runCatching { Url(url) }.getOrNull() ?: return null
             if (!matchesRedirect(uri)) return null
-            uri.getQueryParameter("code")?.takeIf { it.isNotBlank() }?.let { return Code(it) }
-            uri.getQueryParameter("link_proof")?.takeIf { it.isNotBlank() }?.let {
-                return LinkProof(it, AuthProvider.of(uri.getQueryParameter("provider")))
+            uri.parameters["code"]?.takeIf { it.isNotBlank() }?.let { return Code(it) }
+            uri.parameters["link_proof"]?.takeIf { it.isNotBlank() }?.let {
+                return LinkProof(it, AuthProvider.of(uri.parameters["provider"]))
             }
-            uri.getQueryParameter("error")?.takeIf { it.isNotBlank() }?.let { return Failed(it) }
+            uri.parameters["error"]?.takeIf { it.isNotBlank() }?.let { return Failed(it) }
             return Failed("invalid_request")
         }
 
-        private fun matchesRedirect(uri: Uri): Boolean {
-            val scheme = uri.scheme ?: return false
+        private fun matchesRedirect(uri: Url): Boolean {
+            val scheme = uri.protocol.name
             if (scheme == AuthConfig.SCHEME_REDIRECT_SCHEME) {
                 return uri.host == AuthConfig.SCHEME_REDIRECT_HOST
             }
             return scheme == "https" &&
-                "$scheme://${uri.host}${uri.path}" == AuthConfig.appLinkRedirect
+                "$scheme://${uri.host}${uri.encodedPath}" == AuthConfig.appLinkRedirect
         }
     }
 }

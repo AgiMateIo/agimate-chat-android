@@ -1,15 +1,17 @@
 package ru.agimate.mobile.core.auth
 
-import android.net.Uri
-import android.os.Build
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.ktor.http.URLBuilder
+import io.ktor.http.appendPathSegments
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.unwrap
 import ru.agimate.mobile.core.platform.AppConfig
-import java.util.concurrent.atomic.AtomicReference
+import ru.agimate.mobile.core.platform.DeviceInfo
 
 /**
  * Три пути внутрь: провайдер через браузер, пароль и письмо, заводящее пароль.
@@ -22,12 +24,16 @@ import java.util.concurrent.atomic.AtomicReference
  * Путь по паролю проще ровно потому, что браузера в нём нет: одна форма, один запрос, та же пара
  * токенов в ответе.
  */
+@OptIn(ExperimentalAtomicApi::class)
 @SingleIn(AppScope::class)
 class AuthRepository @Inject constructor(
     private val api: AuthApi,
     private val store: TokenStore,
     private val origins: OriginProvider,
     private val config: AppConfig,
+    private val pkce: Pkce,
+    private val device: DeviceInfo,
+    private val clock: TokenRefresher.Clock,
 ) {
     /**
      * Verifier живёт в памяти процесса на время входа: он существует минуты и переживать вход не
@@ -37,14 +43,14 @@ class AuthRepository @Inject constructor(
     private val pendingVerifier = AtomicReference<String?>(null)
 
     /** Адрес, который открываем в Custom Tabs. */
-    fun authorizationUri(provider: AuthProvider, referralCode: String? = null): Uri {
-        val verifier = Pkce.createVerifier()
-        pendingVerifier.set(verifier)
+    fun authorizationUri(provider: AuthProvider, referralCode: String? = null): String {
+        val verifier = pkce.createVerifier()
+        pendingVerifier.store(verifier)
 
         return authorizationUri(provider) {
-            appendQueryParameter("code_challenge", Pkce.challengeOf(verifier))
+            parameters.append("code_challenge", pkce.challengeOf(verifier))
             referralCode?.takeIf { it.isNotBlank() }
-                ?.let { appendQueryParameter("ref", it) }
+                ?.let { parameters.append("ref", it) }
         }
     }
 
@@ -55,24 +61,21 @@ class AuthRepository @Inject constructor(
      * PKCE здесь не нужен и не бывает: круг не выдаёт ни кода, ни токенов — только доказательство,
      * которое без `Authorization` владельца не обменивается ни на что.
      */
-    fun linkingUri(provider: AuthProvider): Uri = authorizationUri(provider) {
-        appendQueryParameter("link", "1")
+    fun linkingUri(provider: AuthProvider): String = authorizationUri(provider) {
+        parameters.append("link", "1")
     }
 
     private fun authorizationUri(
         provider: AuthProvider,
-        extras: Uri.Builder.() -> Unit,
-    ): Uri = Uri.parse(origins.userBase)
-        .buildUpon()
-        .appendPath("oauth2")
-        .appendPath("authorization")
-        .appendPath(provider.code)
-        .appendQueryParameter("redirect_to", AuthConfig.redirectUri(config.useAppLink))
-        .apply(extras)
-        .build()
+        extras: URLBuilder.() -> Unit,
+    ): String = URLBuilder(origins.userBase).apply {
+        appendPathSegments("oauth2", "authorization", provider.code)
+        parameters.append("redirect_to", AuthConfig.redirectUri(config.useAppLink))
+        extras()
+    }.buildString()
 
     fun abandonPendingLogin() {
-        pendingVerifier.set(null)
+        pendingVerifier.store(null)
     }
 
     /**
@@ -81,7 +84,7 @@ class AuthRepository @Inject constructor(
      * повторяется вслепую при сетевой ошибке: если ответ не дошёл, безопаснее начать вход заново.
      */
     suspend fun exchangeCode(code: String): Result<Unit> {
-        val verifier = pendingVerifier.getAndSet(null)
+        val verifier = pendingVerifier.exchange(null)
             ?: return Result.failure(PendingLoginLost())
 
         return runCatching {
@@ -92,7 +95,7 @@ class AuthRepository @Inject constructor(
                         codeVerifier = verifier,
                         // Тот же адрес, что был в redirect_to при старте: несовпадение даёт 403.
                         redirectUri = AuthConfig.redirectUri(config.useAppLink),
-                        deviceName = deviceName(),
+                        deviceName = device.name,
                     )
                 )
             }.unwrap("обмен кода на токены")
@@ -112,7 +115,7 @@ class AuthRepository @Inject constructor(
                 PasswordLoginRequest(
                     email = email.trim(),
                     password = password,
-                    deviceName = deviceName(),
+                    deviceName = device.name,
                 )
             )
         }.unwrap("вход по паролю")
@@ -165,23 +168,7 @@ class AuthRepository @Inject constructor(
 
     /** Момент обновления считается от `expiresIn` ответа, а не от константы в коде. */
     private fun keep(response: AuthResponseDto) {
-        store.save(response.toTokens(System.currentTimeMillis()))
-    }
-
-    /**
-     * Как устройство будет называться в списке «мои устройства». Без него в списке окажется строка
-     * User-Agent, что человеку ни о чём не говорит.
-     */
-    private fun deviceName(): String {
-        val manufacturer = Build.MANUFACTURER.orEmpty().trim()
-        val model = Build.MODEL.orEmpty().trim()
-        val name = when {
-            model.startsWith(manufacturer, ignoreCase = true) -> model
-            manufacturer.isBlank() -> model
-            else -> "$manufacturer $model"
-        }.trim()
-        return name.ifBlank { "Android" }
-            .replaceFirstChar { it.uppercase() }
+        store.save(response.toTokens(clock.nowMillis()))
     }
 }
 

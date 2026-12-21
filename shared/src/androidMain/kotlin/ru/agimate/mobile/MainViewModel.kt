@@ -63,7 +63,7 @@ class MainViewModel @Inject constructor(
      */
     fun beginLogin(provider: AuthProvider): Uri {
         _login.value = LoginUiState(phase = LoginPhase.WaitingForBrowser)
-        return authRepository.authorizationUri(provider)
+        return Uri.parse(authRepository.authorizationUri(provider))
     }
 
     fun onBrowserUnavailable() {
@@ -82,7 +82,7 @@ class MainViewModel @Inject constructor(
      * привязка знает, что круг за ней, а вход — что за ним.
      */
     fun onRedirect(uri: Uri?) {
-        when (val redirect = AuthRedirect.parse(uri)) {
+        when (val redirect = AuthRedirect.parse(uri?.toString())) {
             null -> Unit
             is AuthRedirect.Failed -> {
                 if (linking.awaiting) {

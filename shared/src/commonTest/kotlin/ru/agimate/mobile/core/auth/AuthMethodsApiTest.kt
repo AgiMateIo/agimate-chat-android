@@ -2,16 +2,16 @@ package ru.agimate.mobile.core.auth
 
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.test.runTest
-import org.junit.Before
-import org.junit.Test
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import ru.agimate.mobile.core.network.MockHandler
 import ru.agimate.mobile.core.network.capturedRequests
 import ru.agimate.mobile.core.network.jsonResponse
 import ru.agimate.mobile.core.network.mockClient
 import ru.agimate.mobile.core.network.status
 import ru.agimate.mobile.core.network.unwrap
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 /**
  * Две ловушки этого экрана — обе в путях. Список способов входа отвечает 404 без слэша на конце, а
@@ -24,7 +24,7 @@ class AuthMethodsApiTest {
     private lateinit var api: AuthMethodsApi
     private var response: MockHandler = { status(404) }
 
-    @Before
+    @BeforeTest
     fun setUp() {
         client = mockClient({ request -> response(this, request) })
         api = AuthMethodsApi(client)

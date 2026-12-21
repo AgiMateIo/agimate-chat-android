@@ -1,7 +1,7 @@
 package ru.agimate.mobile.core.auth
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** Фиксирует решение dev/prod-флага: адрес возврата выбирается из AppConfig.useAppLink. */
 class AuthConfigTest {

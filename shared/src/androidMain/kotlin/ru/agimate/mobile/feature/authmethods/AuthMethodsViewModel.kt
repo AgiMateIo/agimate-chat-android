@@ -1,5 +1,6 @@
 package ru.agimate.mobile.feature.authmethods
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -164,7 +165,7 @@ class AuthMethodsViewModel @Inject constructor(
     }
 
     /** Круг к провайдеру. Адрес возвращаем наружу: браузер запускает экран, а не ViewModel. */
-    fun beginLink(provider: AuthProvider) = linking.begin(provider)
+    fun beginLink(provider: AuthProvider): Uri = Uri.parse(linking.begin(provider))
 
     fun onBrowserUnavailable() {
         linking.abandon()
