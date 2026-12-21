@@ -1,6 +1,5 @@
 package ru.agimate.mobile.core.ui.components
 
-import androidx.activity.compose.BackHandler
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -40,6 +39,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import kotlin.math.max
 import kotlin.math.min
+import ru.agimate.mobile.core.ui.AgiBackHandler
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.theme.AgiTheme
@@ -78,7 +78,7 @@ fun ImageViewer(
     var failed by remember(image.url) { mutableStateOf(false) }
     var ready by remember(image.url) { mutableStateOf(false) }
 
-    BackHandler(onBack = onClose)
+    AgiBackHandler(onBack = onClose)
 
     Box(
         modifier = Modifier

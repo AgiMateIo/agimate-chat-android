@@ -19,6 +19,9 @@ import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import ru.agimate.mobile.app.AppHost
 import ru.agimate.mobile.core.auth.CustomTabs
 import ru.agimate.mobile.core.platform.LocalAppConfig
+import ru.agimate.mobile.core.platform.LocalBrowserLauncher
+import ru.agimate.mobile.core.platform.LocalExternalActions
+import ru.agimate.mobile.core.platform.LocalPlatformCapabilities
 import ru.agimate.mobile.core.push.PushExtras
 import ru.agimate.mobile.core.ui.LocalAppRecreate
 import ru.agimate.mobile.core.ui.format.LocalTimeFormat
@@ -63,6 +66,9 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalMetroViewModelFactory provides host.graph.metroViewModelFactory,
                 LocalAppConfig provides host.config,
+                LocalPlatformCapabilities provides host.deps.capabilities,
+                LocalBrowserLauncher provides host.graph.browserLauncher,
+                LocalExternalActions provides host.graph.externalActions,
                 LocalMotionScale provides host.graph.motionScale,
                 LocalTimeFormat provides host.graph.timeFormat,
                 LocalAppRecreate provides { recreate() },

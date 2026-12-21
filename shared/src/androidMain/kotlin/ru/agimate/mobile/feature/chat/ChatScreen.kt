@@ -1,7 +1,5 @@
 package ru.agimate.mobile.feature.chat
 
-import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -92,6 +90,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import kotlinx.serialization.json.JsonObject
+import ru.agimate.mobile.core.ui.AgiBackHandler
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.realtime.RealtimeStatus
@@ -104,6 +103,7 @@ import ru.agimate.mobile.core.ui.components.SecondaryButton
 import ru.agimate.mobile.core.ui.components.Skeleton
 import ru.agimate.mobile.core.ui.components.ViewerImage
 import ru.agimate.mobile.core.ui.format.LocalTimeFormat
+import ru.agimate.mobile.core.ui.locale.LocalAppLocale
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.share.FileNotice
 import ru.agimate.mobile.core.ui.text.resolve
@@ -111,7 +111,7 @@ import ru.agimate.mobile.core.ui.theme.AgiMotion
 import ru.agimate.mobile.core.ui.theme.AgiShapes
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.chatCanvas
-import ru.agimate.mobile.core.views.AgentViewHost
+import ru.agimate.mobile.core.views.PlatformViewHost
 import ru.agimate.mobile.core.views.ViewCallData
 import ru.agimate.mobile.core.views.ViewCsp
 import ru.agimate.mobile.core.views.ViewHostContext
@@ -272,7 +272,7 @@ fun ChatScreen(
         buildChatRows(state.items, state.inlineViews, state.agentId)
     }
     val openLink = rememberViewLinkOpener()
-    val locale = LocalConfiguration.current.locales[0].toLanguageTag()
+    val locale = LocalAppLocale.current
     val hostContext = viewHostContext(colors, locale)
 
     val itemCount = rows.size
@@ -363,7 +363,7 @@ fun ChatScreen(
     // не экран, а сам ящик. Один обработчик на весь экран: пока идёт отправка, уход уничтожил бы
     // `viewModelScope` вместе с отменой запроса и снимком черновика. Открытый ящик важнее.
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = drawerOpen || state.sending) { if (drawerOpen) drawerOpen = false }
+    AgiBackHandler(enabled = drawerOpen || state.sending) { if (drawerOpen) drawerOpen = false }
 
     Box(
         modifier = Modifier
@@ -678,7 +678,7 @@ private fun LazyListScope.chatItems(
     onOpenPlans: () -> Unit,
     onOpenImage: (OpenImage) -> Unit,
     hostContext: ViewHostContext,
-    openLink: (Uri) -> String?,
+    openLink: suspend (String) -> String?,
     onExpandView: (ToolCallDescriptor) -> Unit,
     onCollapseView: (String) -> Unit,
     onRetryView: (ToolCallDescriptor) -> Unit,
@@ -768,7 +768,7 @@ private fun InlineViewCard(
     onFullScreen: () -> Unit,
     onRetry: () -> Unit,
     onCallTool: suspend (String, JsonObject) -> JsonObject,
-    onOpenLink: (Uri) -> String?,
+    onOpenLink: suspend (String) -> String?,
     onRendererGone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -840,7 +840,7 @@ private fun InlineViewCard(
                 is InlineViewPhase.AwaitingResult ->
                     ViewCardPlaceholder(stringResource(Res.string.chat_view_waiting))
                 is InlineViewPhase.Ready -> key(state?.revision ?: 0) {
-                    AgentViewHost(
+                    PlatformViewHost(
                         content = phase.content.html,
                         policy = ViewCsp.policy(phase.content.externalDomains),
                         hostContext = hostContext,

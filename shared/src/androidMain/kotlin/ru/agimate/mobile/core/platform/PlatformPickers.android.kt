@@ -1,4 +1,4 @@
-package ru.agimate.mobile.core.share
+package ru.agimate.mobile.core.platform
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -6,12 +6,73 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import ru.agimate.mobile.core.share.UriUploadSource
+import ru.agimate.mobile.core.share.rememberPhotoCapture
+
+@Composable
+actual fun rememberFilePicker(onPicked: (List<UploadSource>) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val picked by rememberUpdatedState(onPicked)
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) picked(uris.map { UriUploadSource(context, it) })
+    }
+    return remember(context, launcher) {
+        { launcher.launch(arrayOf("*/*")) }
+    }
+}
+
+@Composable
+actual fun rememberPhotoPicker(
+    onFailed: () -> Unit,
+    onPhoto: (UploadSource) -> Unit,
+): (() -> Unit)? {
+    val context = LocalContext.current
+    val photo by rememberUpdatedState(onPhoto)
+    return rememberPhotoCapture(
+        onFailed = onFailed,
+        onPhoto = { uri -> photo(UriUploadSource(context, uri)) },
+    )
+}
+
+/**
+ * Разрешение на уведомления спрашивается при входе в продукт, а не на старте приложения: на экране
+ * входа человеку ещё нечего уведомлять, и вопрос без контекста собирает отказы.
+ *
+ * Повторно за запуск не спрашиваем; дальше ограничивает система — после двух отказов она диалог
+ * больше не показывает, и настойчивость всё равно ничего не даст.
+ */
+@Composable
+actual fun rememberNotificationPermission() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Отказ — это ответ: уведомления просто не показываются. */ }
+
+    var asked by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (asked) return@LaunchedEffect
+        asked = true
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
 
 /**
  * Пропуск к общей памяти телефона.
@@ -25,7 +86,7 @@ import androidx.core.content.ContextCompat
  * сразу.
  */
 @Composable
-fun rememberSaveGate(onDenied: () -> Unit): (() -> Unit) -> Unit {
+actual fun rememberSaveGate(onDenied: () -> Unit): (() -> Unit) -> Unit {
     val context = LocalContext.current
     val denied by rememberUpdatedState(onDenied)
 

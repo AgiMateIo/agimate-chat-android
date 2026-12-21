@@ -1,6 +1,5 @@
 package ru.agimate.mobile.navigation
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -17,6 +16,7 @@ import ru.agimate.mobile.LoginUiState
 import ru.agimate.mobile.core.auth.AppSession
 import ru.agimate.mobile.core.auth.AuthProvider
 import ru.agimate.mobile.core.push.PushChatTarget
+import ru.agimate.mobile.core.ui.AgiBackHandler
 import ru.agimate.mobile.core.ui.components.ErrorState
 import ru.agimate.mobile.core.ui.components.FullScreenLoading
 import ru.agimate.mobile.core.ui.text.resolve
@@ -114,12 +114,12 @@ private fun SignedOut(
 
     when (open) {
         SignedOutScreen.Settings -> {
-            BackHandler { open = SignedOutScreen.Login }
+            AgiBackHandler { open = SignedOutScreen.Login }
             SettingsScreen(onBack = { open = SignedOutScreen.Login })
         }
 
         SignedOutScreen.Register -> {
-            BackHandler { open = SignedOutScreen.Login }
+            AgiBackHandler { open = SignedOutScreen.Login }
             LetterScreen(
                 mode = LetterMode.Register,
                 onBack = { open = SignedOutScreen.Login },
@@ -127,7 +127,7 @@ private fun SignedOut(
         }
 
         SignedOutScreen.Forgot -> {
-            BackHandler { open = SignedOutScreen.Login }
+            AgiBackHandler { open = SignedOutScreen.Login }
             LetterScreen(
                 mode = LetterMode.Password,
                 onBack = { open = SignedOutScreen.Login },
@@ -184,12 +184,12 @@ private fun AwaitingApproval(
         )
 
         Pending.Settings -> {
-            BackHandler { open = Pending.Devices }
+            AgiBackHandler { open = Pending.Devices }
             SettingsScreen(onBack = { open = Pending.Devices })
         }
 
         Pending.Methods -> {
-            BackHandler { open = Pending.Devices }
+            AgiBackHandler { open = Pending.Devices }
             AuthMethodsScreen(onBack = { open = Pending.Devices })
         }
 
@@ -197,7 +197,7 @@ private fun AwaitingApproval(
             val viewModel: ProfileViewModel = metroViewModel()
             val state by viewModel.state.collectAsStateWithLifecycle()
 
-            BackHandler { open = Pending.Root }
+            AgiBackHandler { open = Pending.Root }
             ProfileScreen(
                 state = state,
                 onBack = { open = Pending.Root },

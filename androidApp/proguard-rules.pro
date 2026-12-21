@@ -20,6 +20,10 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 
+# kotlinx-datetime: JvmTimeZone.toString() зовёт java.time.zone.ZoneRulesProvider, которого нет
+# в публичном android.jar (в остальных операциях дат/времени он не участвует).
+-dontwarn java.time.zone.ZoneRulesProvider
+
 # OkHttp/Centrifugo тянут опциональные классы, которых в рантайме нет.
 -dontwarn okhttp3.internal.**
 -dontwarn org.conscrypt.**

@@ -224,15 +224,23 @@ class ViewHostSecurityTest {
 
     @Test
     fun navigationIsNeverPerformedInside() {
-        val opened = CopyOnWriteArrayList<Uri>()
-        val client = newClient(onExternalLink = opened::add)
+        val opened = CopyOnWriteArrayList<String>()
+        val linkLatch = CountDownLatch(1)
+        val client = newClient(
+            onExternalLink = { url ->
+                opened += url
+                linkLatch.countDown()
+                null
+            },
+        )
         val view = newWebView()
 
         assertTrue(
             "https-переход не перехвачен",
             client.shouldOverrideUrlLoading(view, FakeRequest("https://example.com/page")),
         )
-        assertEquals(listOf(Uri.parse("https://example.com/page")), opened.toList())
+        assertTrue("ссылка не дошла до обработчика", linkLatch.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf("https://example.com/page"), opened.toList())
 
         assertTrue(
             "http-переход не заблокирован",
@@ -301,7 +309,7 @@ class ViewHostSecurityTest {
 
     private fun newClient(
         policy: () -> ViewPolicy = { ViewCsp.policy(null) },
-        onExternalLink: (Uri) -> Unit = {},
+        onExternalLink: suspend (String) -> String? = { null },
         onRendererGone: () -> Unit = {},
     ): ViewWebViewClient = ViewWebViewClient(
         wrapper = { WRAPPER_HTML },
@@ -309,6 +317,7 @@ class ViewHostSecurityTest {
         policy = policy,
         onExternalLink = onExternalLink,
         onRendererGone = onRendererGone,
+        scope = scope,
     )
 
     private fun newWebView(): WebView {

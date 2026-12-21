@@ -1,6 +1,5 @@
 package ru.agimate.mobile.feature.onboarding
 
-import androidx.activity.compose.BackHandler
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ru.agimate.mobile.shared.generated.resources.*
+import ru.agimate.mobile.core.ui.AgiBackHandler
 import ru.agimate.mobile.core.ui.components.BrandMark
 import ru.agimate.mobile.core.ui.components.PrimaryButton
 import ru.agimate.mobile.core.ui.theme.AgiTheme
@@ -75,7 +75,7 @@ fun OnboardingScreen(
     // Назад — на предыдущий слайд: интро читается как одна страница, у которой есть верх. С первого
     // слайда «назад» означает то же, что «Пропустить», а не выход из приложения: интро открывают и
     // повторно, ссылкой с экрана входа, и захлопнуть там приложение было бы неожиданным ответом.
-    BackHandler {
+    AgiBackHandler {
         if (pager.currentPage > 0) {
             scope.launch { pager.go(pager.currentPage - 1, reducedMotion) }
         } else {

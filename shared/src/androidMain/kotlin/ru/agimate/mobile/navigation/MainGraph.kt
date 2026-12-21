@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -50,10 +49,11 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ru.agimate.mobile.core.auth.CustomTabs
 import ru.agimate.mobile.core.platform.LocalAppConfig
+import ru.agimate.mobile.core.platform.rememberNotificationPermission
+import ru.agimate.mobile.core.platform.rememberSaveGate
 import ru.agimate.mobile.core.push.PushChatTarget
-import ru.agimate.mobile.core.push.RequestNotificationPermission
 import ru.agimate.mobile.core.share.rememberPhotoCapture
-import ru.agimate.mobile.core.share.rememberSaveGate
+import ru.agimate.mobile.core.ui.AgiBackHandler
 import ru.agimate.mobile.core.ui.locale.LocalAppLocale
 import ru.agimate.mobile.core.ui.theme.AgiMotion
 import ru.agimate.mobile.core.ui.theme.AgiTheme
@@ -164,7 +164,7 @@ fun MainGraph(
     onPendingChatHandled: () -> Unit = {},
     navController: NavHostController = rememberNavController(),
 ) {
-    RequestNotificationPermission()
+    rememberNotificationPermission()
 
     // Тап по уведомлению открывает переписку. `popUpTo` вместо `launchSingleTop`: последний
     // переиспользует запись маршрута вместе с её `ViewModelStore`, и пуш другой переписки при
@@ -349,7 +349,7 @@ fun MainGraph(
                 // а приложить можно любой свой файл, и фильтра там нет.
                 var files by rememberSaveable { mutableStateOf<FilesMode?>(null) }
                 if (files != null) {
-                    BackHandler { files = null }
+                    AgiBackHandler { files = null }
                     Files(
                         scope = if (files == FilesMode.Pick) {
                             FilesScope.All

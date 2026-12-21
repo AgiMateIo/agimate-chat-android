@@ -1,6 +1,5 @@
 package ru.agimate.mobile.core.views
 
-import android.net.Uri
 import android.webkit.WebView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,7 +12,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -23,16 +25,6 @@ import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.ui.text.resolveText
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
-
-/**
- * Данные вызова для inline-вью: аргументы модели и `CallToolResult`, когда вызов осел.
- *
- * [input] всегда объект — пустые аргументы тоже аргументы. [result] `null`, пока вызов идёт.
- */
-data class ViewCallData(
-    val input: JsonObject,
-    val result: JsonObject?,
-)
 
 /**
  * Связывает WebView, мост и протокол в один хост вью.
@@ -51,7 +43,7 @@ class ViewHostController(
     private val toolErrorText: suspend (Throwable) -> String,
     private val onCallTool: suspend (String, JsonObject) -> JsonObject,
     /** `null` — ссылка открыта; иначе — текст ошибки для страницы. */
-    private val onOpenLink: (Uri) -> String?,
+    private val onOpenLink: suspend (String) -> String?,
     private val onRendererGone: () -> Unit,
     private val scope: CoroutineScope,
     /** Политика страницы: заголовок CSP и разрешённые origin. */
@@ -80,6 +72,14 @@ class ViewHostController(
     private var lastResult: JsonObject? = null
     private var initialSendDone = false
     private var sendJob: Job? = null
+
+    /** Открытия ссылок по протоколу: ответы странице идут в порядке вызовов. */
+    private val linkJobs = mutableListOf<Job>()
+
+    /** Открытия ссылок по навигации из страницы; отменяются вместе с хостом в [release]. */
+    private val linkScope = CoroutineScope(
+        scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job])
+    )
 
     /**
      * Готовит WebView и загружает обёртку. Повторный вызов — ошибка: второй `install` моста
@@ -110,8 +110,9 @@ class ViewHostController(
             wrapper = { wrapperHtml },
             view = { content },
             policy = { policy },
-            onExternalLink = { uri -> onOpenLink(uri) },
+            onExternalLink = { url -> onOpenLink(url) },
             onRendererGone = onRendererGone,
+            scope = linkScope,
         )
         webView.loadUrl(ViewWrapper.URL)
     }
@@ -123,6 +124,9 @@ class ViewHostController(
     fun release() {
         sendJob?.cancel()
         sendJob = null
+        linkJobs.forEach { it.cancel() }
+        linkJobs.clear()
+        linkScope.cancel()
         bridge?.release()
         bridge = null
         wrapperHtml = null
@@ -216,14 +220,25 @@ class ViewHostController(
         }
     }
 
+    /**
+     * Ссылка из сообщения страницы. Открытие может приостановиться, поэтому ответ уходит из
+     * корутины; следующий вызов ждёт предыдущий, чтобы ответы странице шли в порядке запросов.
+     */
     private fun openLink(action: ViewAction.OpenLink) {
-        val failure = onOpenLink(Uri.parse(action.url.value))
-        val reply = if (failure == null) {
-            ViewProtocol.resultReply(action.id, JsonObject(emptyMap()))
-        } else {
-            ViewProtocol.errorReply(action.id, ViewProtocol.INTERNAL_ERROR, failure)
+        linkJobs.removeAll { it.isCompleted }
+        val previous = linkJobs.lastOrNull()
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            previous?.join()
+            val failure = onOpenLink(action.url.value)
+            val reply = if (failure == null) {
+                ViewProtocol.resultReply(action.id, JsonObject(emptyMap()))
+            } else {
+                ViewProtocol.errorReply(action.id, ViewProtocol.INTERNAL_ERROR, failure)
+            }
+            bridge?.send(reply)
         }
-        bridge?.send(reply)
+        linkJobs += job
+        job.start()
     }
 
     private companion object {
@@ -249,7 +264,7 @@ fun AgentViewHost(
     hostContext: ViewHostContext,
     background: Color,
     onCallTool: suspend (String, JsonObject) -> JsonObject,
-    onOpenLink: (Uri) -> String?,
+    onOpenLink: suspend (String) -> String?,
     onRendererGone: () -> Unit,
     modifier: Modifier = Modifier,
     /** Данные вызова для inline; лаунчер и полный экран их не передают. */

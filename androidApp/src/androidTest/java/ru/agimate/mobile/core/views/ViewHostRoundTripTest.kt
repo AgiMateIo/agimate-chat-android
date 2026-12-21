@@ -1,6 +1,5 @@
 package ru.agimate.mobile.core.views
 
-import android.net.Uri
 import android.webkit.WebView
 import androidx.compose.ui.graphics.Color
 import androidx.test.core.app.ActivityScenario
@@ -105,7 +104,7 @@ class ViewHostRoundTripTest {
 
     @Test
     fun openLinkGoesToTheHost() {
-        val opened = AtomicReference<Uri?>(null)
+        val opened = AtomicReference<String?>(null)
         val linkLatch = CountDownLatch(1)
         val replyLatch = CountDownLatch(1)
 
@@ -115,15 +114,15 @@ class ViewHostRoundTripTest {
                 if (name == "report") replyLatch.countDown()
                 buildJsonObject {}
             },
-            onOpenLink = { uri ->
-                opened.set(uri)
+            onOpenLink = { url ->
+                opened.set(url)
                 linkLatch.countDown()
                 null
             },
         )
 
         assertTrue("ссылка не дошла до хоста", linkLatch.await(15, TimeUnit.SECONDS))
-        assertEquals(Uri.parse("https://example.com/page"), opened.get())
+        assertEquals("https://example.com/page", opened.get())
         assertTrue("ответ на ui/open-link не вернулся странице", replyLatch.await(15, TimeUnit.SECONDS))
     }
 
@@ -152,7 +151,7 @@ class ViewHostRoundTripTest {
     private fun startHost(
         content: String,
         onCallTool: suspend (String, JsonObject) -> JsonObject,
-        onOpenLink: (Uri) -> String? = { null },
+        onOpenLink: suspend (String) -> String? = { null },
         toolErrorText: (Throwable) -> String = { TOOL_ERROR },
         toolCall: ViewCallData? = null,
     ) {

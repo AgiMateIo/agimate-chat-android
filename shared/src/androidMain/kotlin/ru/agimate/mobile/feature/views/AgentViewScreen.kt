@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -28,16 +27,17 @@ import kotlinx.serialization.json.JsonObject
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.ErrorState
+import ru.agimate.mobile.core.ui.locale.LocalAppLocale
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.backdrop
-import ru.agimate.mobile.core.views.AgentViewHost
+import ru.agimate.mobile.core.views.PlatformViewHost
 import ru.agimate.mobile.core.views.ViewCallData
 import ru.agimate.mobile.core.views.ViewCsp
 import ru.agimate.mobile.core.views.viewHostContext
 
 /**
- * Одна вью на весь экран — тот же [AgentViewHost], что в карточке.
+ * Одна вью на весь экран — тот же [PlatformViewHost], что в карточке.
  *
  * `size-changed` здесь не применяется: страница и так занимает весь экран. Системный «назад»
  * возвращает в чат; карточка под ним остаётся раскрытой, потому что живёт в своей ViewModel.
@@ -51,7 +51,7 @@ fun AgentViewScreen(
     onRendererGone: () -> Unit,
 ) {
     val colors = AgiTheme.colors
-    val locale = LocalConfiguration.current.locales[0].toLanguageTag()
+    val locale = LocalAppLocale.current
     val hostContext = viewHostContext(colors, locale)
     val openLink = rememberViewLinkOpener()
 
@@ -115,7 +115,7 @@ fun AgentViewScreen(
                 }
 
                 else -> key(state.revision) {
-                    AgentViewHost(
+                    PlatformViewHost(
                         content = content.html,
                         policy = ViewCsp.policy(content.externalDomains),
                         hostContext = hostContext,

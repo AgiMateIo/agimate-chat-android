@@ -1,6 +1,5 @@
 package ru.agimate.mobile.feature.authmethods
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +32,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import ru.agimate.mobile.core.ui.AgiBackHandler
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.auth.PasswordRules
@@ -71,7 +71,7 @@ fun ChangePasswordScreen(
         }
     }
 
-    BackHandler(onBack = onBack)
+    AgiBackHandler(onBack = onBack)
 
     Column(
         modifier = Modifier

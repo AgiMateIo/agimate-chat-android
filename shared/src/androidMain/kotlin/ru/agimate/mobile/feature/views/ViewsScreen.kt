@@ -1,7 +1,5 @@
 package ru.agimate.mobile.feature.views
 
-import android.webkit.WebView
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,11 +24,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,11 +35,14 @@ import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.EmptyState
 import ru.agimate.mobile.core.ui.components.ErrorState
 import ru.agimate.mobile.core.ui.components.Skeleton
+import ru.agimate.mobile.core.ui.locale.LocalAppLocale
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.backdrop
+import ru.agimate.mobile.core.ui.AgiBackHandler
+import ru.agimate.mobile.core.views.PlatformViewHost
 import ru.agimate.mobile.core.views.ViewCsp
-import ru.agimate.mobile.core.views.AgentViewHost
+import ru.agimate.mobile.core.views.rememberPlatformViewAvailable
 import ru.agimate.mobile.core.views.viewHostContext
 import ru.agimate.mobile.data.views.AgentView
 
@@ -71,7 +69,7 @@ fun ViewsScreen(
 
     // Пока страница открыта, «назад» значит «к списку»; из списка системный «назад» просто
     // уводит с маршрута — перехватывать там нечего.
-    BackHandler(enabled = opened != null) { onCloseOpened() }
+    AgiBackHandler(enabled = opened != null) { onCloseOpened() }
 
     Column(
         modifier = Modifier
@@ -325,19 +323,15 @@ private fun OpenedBody(
     onRendererGone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    // Локаль страницы берётся из конфигурации, которую Compose сам перечитывает при смене:
-    // неявное чтение из контекста вернуло бы устаревшее значение.
-    val locale = LocalConfiguration.current.locales[0].toLanguageTag()
+    // Локаль страницы — выбранный язык интерфейса: композиция перечитывает его при смене.
+    val locale = LocalAppLocale.current
     val openLink = rememberViewLinkOpener()
     val colors = AgiTheme.colors
     val hostContext = viewHostContext(
         colors = colors,
         locale = locale,
     )
-    // Нет системного WebView — показывать нечего и пересоздавать нечего. Проверка дешёвая и
-    // делается один раз на экран.
-    val webViewSupported = remember(context) { WebView.getCurrentWebViewPackage() != null }
+    val webViewSupported = rememberPlatformViewAvailable()
 
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -364,7 +358,7 @@ private fun OpenedBody(
                     )
 
                     else -> key(opened.revision) {
-                        AgentViewHost(
+                        PlatformViewHost(
                             content = content,
                             policy = ViewCsp.policy(opened.csp),
                             hostContext = hostContext,

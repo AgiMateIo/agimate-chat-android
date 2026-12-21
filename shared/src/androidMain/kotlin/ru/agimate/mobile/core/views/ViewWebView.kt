@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -148,8 +150,11 @@ class ViewWebViewClient(
     private val view: () -> String?,
     /** Политика страницы; по умолчанию строгая — внешней сети нет. */
     private val policy: () -> ViewPolicy = { ViewCsp.policy(null) },
-    private val onExternalLink: (Uri) -> Unit,
+    /** `null` — ссылка открыта; иначе — текст ошибки для страницы. */
+    private val onExternalLink: suspend (String) -> String?,
     private val onRendererGone: () -> Unit,
+    /** Область контроллера, в которой запускается открытие внешней ссылки. */
+    private val scope: CoroutineScope,
 ) : WebViewClient() {
 
     private val wrapperServed = AtomicBoolean(false)
@@ -205,7 +210,10 @@ class ViewWebViewClient(
 
     private fun handleNavigation(uri: Uri): Boolean {
         if (uri.toString() == ViewWrapper.URL) return false
-        if (uri.scheme.equals("https", ignoreCase = true)) onExternalLink(uri)
+        if (uri.scheme.equals("https", ignoreCase = true)) {
+            val url = uri.toString()
+            scope.launch { onExternalLink(url) }
+        }
         return true
     }
 

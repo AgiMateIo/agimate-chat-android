@@ -154,7 +154,7 @@ class FileStore @Inject constructor(
 
     /**
      * До Android 10 общая память — это обычные каталоги, и писать в них можно только с разрешением;
-     * его спрашивает [rememberSaveGate] до вызова. Одинаковые имена здесь тоже наша забота:
+     * его спрашивает [ru.agimate.mobile.core.platform.rememberSaveGate] до вызова. Одинаковые имена здесь тоже наша забота:
      * `File` молча перезапишет прежний файл.
      */
     private suspend fun saveIntoPublicDir(file: RemoteFile, name: String, where: SavedTo) {
