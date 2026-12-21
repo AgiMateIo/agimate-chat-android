@@ -17,7 +17,7 @@
 set -euo pipefail
 
 package="ru.agimate.mobile.design"
-vendored="shared/src/androidMain/kotlin/ru/agimate/mobile/design/AgimateTokens.kt"
+vendored="shared/src/commonMain/kotlin/ru/agimate/mobile/design/AgimateTokens.kt"
 identica="${AGIMATE_IDENTICA:-../identica}"
 source_file="$identica/v1/design/dist/AgimateTokens.kt"
 

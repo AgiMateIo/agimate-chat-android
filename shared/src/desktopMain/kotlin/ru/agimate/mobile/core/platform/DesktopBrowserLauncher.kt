@@ -6,13 +6,16 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.awt.Desktop
 import java.net.URI
+import java.net.URLDecoder
 
 /**
  * Временная desktop-реализация фазы 4: [BrowserLauncher] через `java.awt.Desktop`.
  *
  * Адрес проверяется [isSafeWebUrl]: dev-сборка с подменой origin (`allowOriginOverride`) открывает
- * локальные `http://`, остальные пропускают только `https`. OAuth loopback на desktop появится
- * в фазе 5; до тех пор `false` — браузер не открылся или адрес отклонён.
+ * локальные `http://`, остальные пропускают только `https`. Дополнительно отклоняются адреса,
+ * у которых в query есть redirect на `agimate://`: desktop ещё не умеет принимать кастомную схему,
+ * и открывать такой редирект в браузере незачем. OAuth loopback на desktop появится в фазе 5; до
+ * тех пор `false` — браузер не открылся или адрес отклонён.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -21,8 +24,38 @@ class DesktopBrowserLauncher @Inject constructor(
 ) : BrowserLauncher {
     override suspend fun open(url: String, toolbarColor: Int, darkToolbarColor: Int): Boolean {
         if (!isSafeWebUrl(url, allowInsecure = config.allowOriginOverride)) return false
+        if (hasCustomSchemeRedirect(url)) return false
         return runCatching {
             Desktop.getDesktop().browse(URI(url))
         }.isSuccess
     }
 }
+
+/**
+ * Есть ли в query хоть какое-то вхождение схемы `agimate:` в сыром или percent-encoded виде.
+ *
+ * Проверка намеренно грубая и fail-closed: вся query целиком раскодируется повторно (до
+ * [MAX_DECODE_PASSES] проходов, пока результат не перестанет меняться), и вхождение `agimate:`
+ * ищется в каждой форме без привязки к началу значения или имени параметра — так ловятся и
+ * `agimate://`, и одиночное кодирование, и многократное, и вложенная query. Если URI не
+ * разбирается, декодирование падает или строки не стабилизировались за отведённые проходы,
+ * адрес отклоняется: непонятный адрес не должен уйти в систему.
+ */
+internal fun hasCustomSchemeRedirect(url: String): Boolean {
+    val uri = runCatching { URI(url) }.getOrNull() ?: return true
+    val rawQuery = uri.rawQuery ?: return false
+    if (rawQuery.contains(CUSTOM_SCHEME, ignoreCase = true)) return true
+
+    var current = rawQuery
+    repeat(MAX_DECODE_PASSES) {
+        val decoded = runCatching { URLDecoder.decode(current, Charsets.UTF_8) }.getOrNull()
+            ?: return true
+        if (decoded == current) return false
+        if (decoded.contains(CUSTOM_SCHEME, ignoreCase = true)) return true
+        current = decoded
+    }
+    return true
+}
+
+private const val CUSTOM_SCHEME = "agimate:"
+private const val MAX_DECODE_PASSES = 5

@@ -10,15 +10,27 @@ on). The build needs the Android SDK with platform 37 and targets `minSdk 26`.
 ```bash
 ./gradlew assembleDevDebug     # points at a local backend
 ./gradlew assembleProdDebug    # points at https://api.agimate.io
+./gradlew :desktopApp:run      # desktop window with the shared Compose UI (prod config)
+AGIMATE_DEV=1 ./gradlew :desktopApp:run  # desktop against local backend and site
+./gradlew :desktopApp:compileKotlin
 ./gradlew :shared:verifyCommonPurity  # commonMain must not import platform packages
 ./gradlew :shared:desktopTest  # common tests on a JVM without Android
 ./gradlew :shared:testAndroidHostTest # common tests + Android-host tests, including translation parity
 ./gradlew lintDevDebug         # lint on the androidApp shell
 ```
 
-The `:shared` module keeps platform-independent logic in `commonMain` and Android implementations
-and UI in `androidMain`. Read [docs/kmp-architecture.md](docs/kmp-architecture.md) before adding a
-platform contract, a string, or logic to an already migrated layer.
+The `:shared` module keeps the Compose UI, view models, navigation and platform-independent logic
+in `commonMain`; Android and desktop implementations of the platform contracts and the `actual` UI
+capabilities live in `androidMain` and `desktopMain`. `androidApp` and `desktopApp` are thin
+shells. Read [docs/kmp-architecture.md](docs/kmp-architecture.md) before adding a platform
+contract, a string, a screen, or logic to an already migrated layer.
+
+The desktop application is a phase 4 work in progress: the window opens the onboarding, sign-in
+and settings screens with shared UI, while provider sign-in (loopback OAuth), file dialogs, chat,
+files, realtime and packaging arrive in phase 5. Browser login is disabled on desktop until the
+loopback listener exists, so the provider buttons are hidden there. The desktop app uses the prod
+config by default; pass `AGIMATE_DEV=1` for the local backend and site. The `desktopMain`
+implementations are temporary and live next to their Android counterparts.
 
 The app is a client: it needs a running AgiMate backend
 ([agimate-backend](https://github.com/AgiMateIo/agimate-backend)) to talk to. The `dev`

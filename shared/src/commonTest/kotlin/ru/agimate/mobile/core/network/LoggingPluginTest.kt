@@ -23,6 +23,7 @@ class LoggingPluginTest {
                 headersOf(
                     HttpHeaders.ContentType to listOf("application/json"),
                     HttpHeaders.Cookie to listOf("session=response-secret"),
+                    HttpHeaders.SetCookie to listOf("sid=response-cookie-secret"),
                 ),
             )
         } else {
@@ -48,6 +49,7 @@ class LoggingPluginTest {
         client.get("http://origin.invalid/secret") {
             header(HttpHeaders.Authorization, "Bearer request-secret")
             header(HttpHeaders.Cookie, "session=request-cookie-secret")
+            header(HttpHeaders.ProxyAuthorization, "Basic proxy-secret")
         }
 
         val text = logger.entries.joinToString("\n") { it.message }
@@ -56,8 +58,51 @@ class LoggingPluginTest {
         assertTrue(text.contains("<redacted>"), text)
         assertFalse(text.contains("request-secret"), text)
         assertFalse(text.contains("request-cookie-secret"), text)
+        assertFalse(text.contains("proxy-secret"), text)
         assertFalse(text.contains("response-secret"), text)
+        assertFalse(text.contains("response-cookie-secret"), text)
         assertFalse(text.contains("top-secret-body"), text)
         assertTrue(logger.entries.all { it.tag == "HTTP" && it.level == RecordingLogger.Level.DEBUG })
+    }
+
+    @Test
+    fun `query values are redacted while path is kept`() = runTest {
+        val logger = RecordingLogger()
+        val client = mockClient(handler(), loggingPlugin(logger, debug = true))
+
+        client.get("http://origin.invalid/files/report.pdf?token=signed-secret&exp=1700000000&sig=another-secret")
+
+        val text = logger.entries.joinToString("\n") { it.message }
+        assertTrue(text.contains("http://origin.invalid/files/report.pdf?<redacted>"), text)
+        assertFalse(text.contains("signed-secret"), text)
+        assertFalse(text.contains("another-secret"), text)
+        assertFalse(text.contains("1700000000"), text)
+        assertFalse(text.contains("token="), text)
+    }
+
+    @Test
+    fun `fragment only url is redacted while path is kept`() = runTest {
+        val logger = RecordingLogger()
+        val client = mockClient(handler(), loggingPlugin(logger, debug = true))
+
+        client.get("http://origin.invalid/files/report.pdf#access_token=fragment-secret")
+
+        val text = logger.entries.joinToString("\n") { it.message }
+        assertTrue(text.contains("http://origin.invalid/files/report.pdf#<redacted>"), text)
+        assertFalse(text.contains("fragment-secret"), text)
+        assertFalse(text.contains("access_token"), text)
+    }
+
+    @Test
+    fun `userinfo in url is dropped while host and path are kept`() = runTest {
+        val logger = RecordingLogger()
+        val client = mockClient(handler(), loggingPlugin(logger, debug = true))
+
+        client.get("http://alice:userinfo-secret@origin.invalid/secret")
+
+        val text = logger.entries.joinToString("\n") { it.message }
+        assertTrue(text.contains("http://origin.invalid/secret"), text)
+        assertFalse(text.contains("alice"), text)
+        assertFalse(text.contains("userinfo-secret"), text)
     }
 }

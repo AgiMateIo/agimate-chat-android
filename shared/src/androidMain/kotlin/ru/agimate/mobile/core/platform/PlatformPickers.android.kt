@@ -21,11 +21,12 @@ import ru.agimate.mobile.core.share.rememberPhotoCapture
 @Composable
 actual fun rememberFilePicker(onPicked: (List<UploadSource>) -> Unit): () -> Unit {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val picked by rememberUpdatedState(onPicked)
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
-        if (uris.isNotEmpty()) picked(uris.map { UriUploadSource(context, it) })
+        if (uris.isNotEmpty()) picked(uris.map { UriUploadSource(appContext, it) })
     }
     return remember(context, launcher) {
         { launcher.launch(arrayOf("*/*")) }
@@ -38,10 +39,11 @@ actual fun rememberPhotoPicker(
     onPhoto: (UploadSource) -> Unit,
 ): (() -> Unit)? {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val photo by rememberUpdatedState(onPhoto)
     return rememberPhotoCapture(
         onFailed = onFailed,
-        onPhoto = { uri -> photo(UriUploadSource(context, uri)) },
+        onPhoto = { uri -> photo(UriUploadSource(appContext, uri)) },
     )
 }
 

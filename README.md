@@ -13,6 +13,9 @@ history of changes in [CHANGELOG.md](CHANGELOG.md). Comments in the code and eve
 ```
 ./gradlew assembleDevDebug     # points at a local backend
 ./gradlew assembleProdDebug    # points at https://api.agimate.io
+./gradlew :desktopApp:run      # desktop window with the shared Compose UI (prod config)
+AGIMATE_DEV=1 ./gradlew :desktopApp:run  # desktop against local backend and site
+./gradlew :desktopApp:compileKotlin
 ./gradlew :shared:verifyCommonPurity  # commonMain must not import platform packages
 ./gradlew :shared:desktopTest  # common tests on a JVM without Android
 ./gradlew :shared:testAndroidHostTest # common tests + Android-host tests, including translation parity
@@ -20,6 +23,22 @@ history of changes in [CHANGELOG.md](CHANGELOG.md). Comments in the code and eve
 
 You need JDK 17 or newer (21 is what it is developed on) and the Android SDK with platform 37.
 Gradle brings the rest.
+
+### Desktop
+
+The Compose UI, view models and navigation live in `shared/src/commonMain/kotlin` and build for
+Android and desktop from the same code. `desktopApp` is a thin JVM entry point that opens a window
+with `:shared` — phase 4 of the KMP migration. In this phase the window shows onboarding, the
+sign-in screen and settings, switches theme and language (including back to the system language),
+and hides the views space and push settings through `PlatformCapabilities.Desktop` flags
+(`agentViews = false`, `inlineViews = false`, `push = false`, `browserAuth = false`). The desktop
+platform actuals in `shared/src/desktopMain/kotlin` are temporary: OAuth through a loopback
+listener, file dialogs, chat, files and realtime on desktop arrive in phase 5, and provider
+sign-in is disabled there until then — provider buttons are hidden on the sign-in and auth
+methods screens. The desktop entry point defaults to the prod config
+(`https://api.agimate.io` / `https://www.agimate.io`, debug off, insecure origins rejected); the
+dev config pointing at `http://localhost:8000` and `http://localhost:3000` is opt-in via
+`AGIMATE_DEV=1 ./gradlew :desktopApp:run`.
 
 ### What the repository does not contain: `androidApp/google-services.json`
 
@@ -147,7 +166,7 @@ text for a person.
 
 Colours, radii and durations do not live in the app. The source is the identity repository, from
 which `design/dist/AgimateTokens.kt` is copied here into
-[`design/`](shared/src/androidMain/kotlin/ru/agimate/mobile/design/AgimateTokens.kt). The file is generated and
+[`design/`](shared/src/commonMain/kotlin/ru/agimate/mobile/design/AgimateTokens.kt). The file is generated and
 never edited by hand: the next generation would overwrite it. A copy rather than a dependency is a
 deliberate trade: copying is visible in the diff and cannot break the mobile build at an
 unfortunate moment, but it means changing a token is an edit in three repositories. The third one,
@@ -166,7 +185,7 @@ directly. Where a role has to hand out a raw number rather than a `Shape` — th
 needs a radius, one of its corners is cut — the role hands out the number.
 
 The app's ground is assembled in
-[`Modifier.backdrop()`](shared/src/androidMain/kotlin/ru/agimate/mobile/core/ui/theme/Backdrop.kt): the gradient
+[`Modifier.backdrop()`](shared/src/commonMain/kotlin/ru/agimate/mobile/core/ui/theme/Backdrop.kt): the gradient
 underlay and two spots of light from the `accent-glow` and `aurora-tint` tokens. One gradient is not
 enough — between its ends there are eleven brightness steps over the full height of the screen, and
 the eye does not catch a fall like that without an edge to compare against; on the web it does not
@@ -180,14 +199,14 @@ none of that, on purpose: a crawling spot would keep changing the contrast of th
 animations turned off in the system, the endless animation never starts.
 
 Product code is entitled only to the roles in
-[`AgiColors`](shared/src/androidMain/kotlin/ru/agimate/mobile/core/ui/theme/Color.kt), not to particular paints.
+[`AgiColors`](shared/src/commonMain/kotlin/ru/agimate/mobile/core/ui/theme/Color.kt), not to particular paints.
 Four of the roles are not in the tokens: bubbles, muted fills and third-plane text — because a brand
 book does not cover a messenger, and they are mixed out of the existing roles; `accentText` —
 because the turquoise on the dark theme has a contrast of 4.32 against the background, below the
 threshold for small type.
 
 The mark is drawn in code —
-[`BrandMark`](shared/src/androidMain/kotlin/ru/agimate/mobile/core/ui/components/BrandMark.kt) — with the same
+[`BrandMark`](shared/src/commonMain/kotlin/ru/agimate/mobile/core/ui/components/BrandMark.kt) — with the same
 outlines as the reference file in the identity repository. The component takes one paint and derives
 the facet from it with alpha: on an accent plate the caller passes white, and there is nothing
 lighter than white. The facet is a gradient of its own for each of the four shapes, with the light
@@ -243,27 +262,32 @@ without it both requests answer 503, and the app hides both doors until a restar
 
 ## Where things live
 
-Everything that does not need Android lives in `shared/src/commonMain/kotlin`; the Android
-implementations of platform contracts and the Compose UI live in `shared/src/androidMain/kotlin`;
-`androidApp` is the thin shell. The split and the rules for adding code are in
+The Compose UI, view models, navigation and platform-independent logic live in
+`shared/src/commonMain/kotlin`. Platform implementations of the contracts and the `actual` UI
+capabilities live in `shared/src/androidMain/kotlin` and `shared/src/desktopMain/kotlin`;
+`androidApp` and `desktopApp` are thin shells. The split and the rules for adding code are in
 [docs/kmp-architecture.md](docs/kmp-architecture.md).
 
 ```
 core/network/    Ktor client and plugins, the {response}/{error} envelope, a tolerant date parser,
                  origin substitution, Authorization, token refresh on 401
 core/auth/       three ways in — a provider with PKCE, a password, a letter; linking
-                 a provider to an open account; the token store (Keystore),
-                 single-flight refresh, session state and the "awaiting approval" gate
-core/realtime/   Centrifugo: the personal channel and the conversation channel
-core/ui/         theme, colour and typography roles, shared components
+                 a provider to an open account; the token store, single-flight refresh,
+                 session state and the "awaiting approval" gate
+core/platform/   platform contracts: config, storage, crypto, files, browser, locale,
+                 notifications, capabilities
+core/files/      download, attachment upload and the file store contract
+core/realtime/   Centrifugo orchestration: the personal channel and the conversation channel
+core/ui/         theme, colour and typography roles, AgiIcons, shared components
 core/onboarding/ the mark that the tour of the app has already been read
 core/share/      files out and in: clipboard, "share", saving to shared storage,
                  a camera shot as an attachment
 design/         identity tokens: a copy of a generated file, never edited by hand
 data/            DTOs, models and repositories: contacts, conversations, messages,
                  files, presets, agents, profile, devices
-feature/         screens: onboarding, login, authmethods, settings, pending,
-                 contacts, sessions, chat, files, createagent, profile
+feature/         screens and view models: onboarding, login, authmethods, settings, pending,
+                 contacts, sessions, chat, files, createagent, views, profile
+app/             AppHost, AppController, PlatformDeps — one host shared by both shells
 navigation/      the root fork and the graph inside the product
 ```
 
@@ -330,4 +354,6 @@ through an issue.
 
 ## License
 
-[Apache 2.0](LICENSE), copyright holder in [NOTICE](NOTICE).
+[Apache 2.0](LICENSE), copyright holder in [NOTICE](NOTICE). Interface icons are Material Symbols
+Outlined from [google/material-design-icons](https://github.com/google/material-design-icons),
+also licensed under Apache 2.0; see [NOTICE](NOTICE).

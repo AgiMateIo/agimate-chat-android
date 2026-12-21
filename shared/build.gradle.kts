@@ -95,30 +95,198 @@ compose.resources {
 }
 
 /**
- * Запрещает платформенные импорты в commonMain.
+ * Запрещает платформенные импорты и скрытые JVM/Android-вызовы в commonMain.
  *
  * `coil3.*` разрешён: Coil 3 — мультиплатформенная библиотека (`coil-compose`,
- * `coil-network-ktor3`).
+ * `coil-network-ktor3`). `synchronized(lock)` не запрещается строкой: в commonMain это
+ * `kotlinx.atomicfu`, а не JVM-примитив.
  */
 val verifyCommonPurity by tasks.registering {
     group = "verification"
-    description = "Запрещает платформенные импорты в commonMain"
+    description = "Запрещает платформенные импорты и вызовы в commonMain"
     val commonDir = layout.projectDirectory.dir("src/commonMain/kotlin").asFile
     doLast {
-        val forbidden = Regex(
-            """^import\s+(android\.|java\.|javax\.|okhttp3\.|retrofit2\.|io\.github\.centrifugal\.|ru\.rustore\.|com\.google\.|org\.json\.|ru\.agimate\.mobile(\.shared)?\.(R|BuildConfig))""",
+        // Заменяет комментарии и содержимое строковых/символьных литералов пробелами,
+        // сохраняя переводы строк: скан не ловит упоминания в KDoc и строках («вместо
+        // LocalConfiguration», val msg = "LocalContext"). Выражения ${...} в шаблонах строк
+        // остаются кодом. Замена идёт пробелами, а не удалением, чтобы `Local/*x*/Context`
+        // не склеился в `LocalContext`; вложенные блочные комментарии (`/* /* */ */`)
+        // учитываются счётчиком глубины.
+        fun scanCode(source: String): String {
+            val out = StringBuilder(source.length)
+            fun blank(c: Char) {
+                out.append(if (c == '\n') '\n' else ' ')
+            }
+            // Режимы: 0 — код, 1 — обычная строка, 2 — raw-строка, 3 — символьный литерал.
+            var mode = 0
+            var inLineComment = false
+            var blockDepth = 0
+            // Шаблон `${...}`: стек вида внешней строки и глубина фигурных скобок в выражении.
+            val templateKinds = mutableListOf<Int>()
+            val templateBraces = mutableListOf<Int>()
+            var i = 0
+            while (i < source.length) {
+                val c = source[i]
+                val next = source.getOrNull(i + 1)
+                if (inLineComment) {
+                    if (c == '\n') {
+                        inLineComment = false
+                        out.append(c)
+                    } else {
+                        blank(c)
+                    }
+                    i++
+                    continue
+                }
+                if (blockDepth > 0) {
+                    when {
+                        c == '/' && next == '*' -> {
+                            blank(c); blank('*'); blockDepth++; i += 2
+                        }
+                        c == '*' && next == '/' -> {
+                            blank(c); blank('/'); blockDepth--; i += 2
+                        }
+                        else -> {
+                            blank(c); i++
+                        }
+                    }
+                    continue
+                }
+                when (mode) {
+                    1 -> when {
+                        c == '\\' -> {
+                            blank(c); i++
+                            if (i < source.length) { blank(source[i]); i++ }
+                        }
+                        c == '"' -> {
+                            blank(c); mode = 0; i++
+                        }
+                        c == '$' && next == '{' -> {
+                            blank(c); blank('{'); i += 2
+                            templateKinds.add(1); templateBraces.add(0); mode = 0
+                        }
+                        else -> {
+                            blank(c); i++
+                        }
+                    }
+                    2 -> when {
+                        c == '"' && next == '"' && source.getOrNull(i + 2) == '"' -> {
+                            blank(c); blank('"'); blank('"'); mode = 0; i += 3
+                        }
+                        c == '$' && next == '{' -> {
+                            blank(c); blank('{'); i += 2
+                            templateKinds.add(2); templateBraces.add(0); mode = 0
+                        }
+                        else -> {
+                            blank(c); i++
+                        }
+                    }
+                    3 -> when {
+                        c == '\\' -> {
+                            blank(c); i++
+                            if (i < source.length) { blank(source[i]); i++ }
+                        }
+                        c == '\'' -> {
+                            blank(c); mode = 0; i++
+                        }
+                        else -> {
+                            blank(c); i++
+                        }
+                    }
+                    else -> when {
+                        c == '/' && next == '/' -> {
+                            blank(c); blank('/'); inLineComment = true; i += 2
+                        }
+                        c == '/' && next == '*' -> {
+                            blank(c); blank('*'); blockDepth = 1; i += 2
+                        }
+                        c == '"' && next == '"' && source.getOrNull(i + 2) == '"' -> {
+                            blank(c); blank('"'); blank('"'); mode = 2; i += 3
+                        }
+                        c == '"' -> {
+                            blank(c); mode = 1; i++
+                        }
+                        c == '\'' -> {
+                            blank(c); mode = 3; i++
+                        }
+                        c == '{' -> {
+                            if (templateBraces.isNotEmpty()) {
+                                templateBraces[templateBraces.lastIndex]++
+                            }
+                            out.append(c); i++
+                        }
+                        c == '}' -> {
+                            if (templateBraces.isNotEmpty()) {
+                                val depth = templateBraces.last()
+                                if (depth == 0) {
+                                    blank(c)
+                                    templateBraces.removeAt(templateBraces.lastIndex)
+                                    mode = templateKinds.removeAt(templateKinds.lastIndex)
+                                } else {
+                                    templateBraces[templateBraces.lastIndex] = depth - 1
+                                    out.append(c)
+                                }
+                            } else {
+                                out.append(c)
+                            }
+                            i++
+                        }
+                        else -> {
+                            out.append(c); i++
+                        }
+                    }
+                }
+            }
+            return out.toString()
+        }
+        val forbiddenImports = Regex(
+            """^import\s+(android\.|androidx\.activity\.|androidx\.browser\.|androidx\.webkit\.|androidx\.compose\.material\.icons\.|java\.|javax\.|okhttp3\.|retrofit2\.|io\.github\.centrifugal\.|ru\.rustore\.|com\.google\.|org\.json\.|ru\.agimate\.mobile(\.shared)?\.(R|BuildConfig))""",
             RegexOption.MULTILINE,
+        )
+        val forbiddenCalls = listOf(
+            "LocalContext",
+            "LocalConfiguration",
+            "LocalActivity",
+            "androidx.activity.compose.BackHandler",
+            "String.format(",
+        )
+        // Регулярки ловят вызовы без импорта: полностью квалифицированные `android.*`, `java.*`,
+        // `javax.*` (но не `androidx.*`: после `android` обязан идти точка) и любые пробелы перед
+        // скобкой у `System.currentTimeMillis`.
+        val forbiddenCallPatterns = listOf(
+            Regex("""System\.currentTimeMillis\s*\("""),
+            Regex("""\b(?:android|java|javax)\.[a-z]"""),
         )
         val violations = commonDir.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .flatMap { file ->
-                forbidden.findAll(file.readText()).map { match ->
-                    "${file.relativeTo(commonDir)}: ${match.value.lineSequence().first()}"
+                val relative = file.relativeTo(commonDir)
+                val source = scanCode(file.readText())
+                val imports = forbiddenImports.findAll(source).map { match ->
+                    val line = source.take(match.range.first).count { it == '\n' } + 1
+                    "$relative:$line: ${match.value.lineSequence().first()}"
                 }
+                val calls = source.lines().withIndex().flatMap { (index, line) ->
+                    val plain = forbiddenCalls.filter { line.contains(it) }.map { token ->
+                        "$relative:${index + 1}: $token"
+                    }
+                    val patterns = if (line.trimStart().startsWith("import ")) {
+                        emptyList()
+                    } else {
+                        forbiddenCallPatterns.filter { it.containsMatchIn(line) }.map { regex ->
+                            "$relative:${index + 1}: ${regex.pattern}"
+                        }
+                    }
+                    plain + patterns
+                }
+                imports + calls
             }
             .toList()
         if (violations.isNotEmpty()) {
-            throw GradleException("commonMain содержит запрещённые импорты:\n" + violations.joinToString("\n"))
+            throw GradleException(
+                "commonMain содержит запрещённые платформенные импорты или вызовы:\n" +
+                    violations.joinToString("\n"),
+            )
         }
     }
 }

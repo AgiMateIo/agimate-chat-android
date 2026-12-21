@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
+import ru.agimate.mobile.core.platform.LocalPlatformCapabilities
 import ru.agimate.mobile.core.ui.components.SecondaryButton
 import ru.agimate.mobile.core.ui.components.Skeleton
 import ru.agimate.mobile.core.ui.format.LocalTimeFormat
@@ -185,15 +186,19 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.md)) {
-                state.linkable.forEach { provider ->
-                    SecondaryButton(
-                        text = stringResource(
-                            Res.string.methods_link_provider,
-                            stringResource(provider.title),
-                        ),
-                        enabled = !state.linking,
-                        onClick = { viewModel.link(provider) },
-                    )
+                // Без браузерного входа (desktop фазы 4) привязку через провайдера не предлагаем:
+                // она открыла бы браузер, которого нет. Отвязка и действия с паролем остаются.
+                if (LocalPlatformCapabilities.current.browserAuth) {
+                    state.linkable.forEach { provider ->
+                        SecondaryButton(
+                            text = stringResource(
+                                Res.string.methods_link_provider,
+                                stringResource(provider.title),
+                            ),
+                            enabled = !state.linking,
+                            onClick = { viewModel.link(provider) },
+                        )
+                    }
                 }
 
                 // Пароль заводится письмом, а не формой: аккаунт без пароля тем и отличается, что

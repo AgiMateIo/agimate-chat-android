@@ -33,7 +33,13 @@ data class PlatformCapabilities(
             blurEffects = true,
         )
 
-        /** Временный набор фаз 4 для desktop: push, вью и файлы появятся в фазе 5. */
+        /**
+         * Временный набор фаз 4 для desktop: push, вью и файлы появятся в фазе 5.
+         *
+         * `browserAuth = false`: OAuth через loopback-слушатель на desktop ещё не реализован,
+         * поэтому кнопки входа и привязки через провайдеров скрыты. Фаза 5 включит флаг вместе
+         * с loopback.
+         */
         val Desktop = PlatformCapabilities(
             push = false,
             agentViews = false,
@@ -42,7 +48,7 @@ data class PlatformCapabilities(
             filePicker = false,
             shareSheet = false,
             clipboard = true,
-            browserAuth = true,
+            browserAuth = false,
             appLink = false,
             blurEffects = true,
         )

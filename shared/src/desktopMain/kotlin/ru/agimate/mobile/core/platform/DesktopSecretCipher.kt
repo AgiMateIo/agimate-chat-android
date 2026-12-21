@@ -8,19 +8,17 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import java.nio.ByteBuffer
 import java.nio.channels.SeekableByteChannel
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermissions
+import java.nio.file.attribute.UserPrincipal
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
-import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -31,8 +29,11 @@ import javax.crypto.spec.SecretKeySpec
  * Формат шифротекста повторяет Android, чтобы хранилища были устроены одинаково:
  * `base64(1 байт длины IV + IV + ciphertext)`, стандартный Base64 с padding. Ключ на alias
  * лежит в `~/.agimate/keys/<hash alias>` с правами только владельца (`rw-------`): каталог
- * создаётся с `rwx------`, ключ — во временном файле с `CREATE_NEW` + `NOFOLLOW_LINKS` и
- * `rw-------` и переносится на место атомарно, без окна с доступным другим ключом. На ФС без
+ * создаётся с `rwx------`, ключ создаётся сразу по целевому имени через `CREATE_NEW` +
+ * `NOFOLLOW_LINKS` и атрибут `rw-------` — без временного файла и без гонки замены чужого ключа;
+ * если файл уже существует, читается существующий ключ. Перед чтением ключ обязан быть обычным
+ * файлом (не симлинком), принадлежать владельцу домашнего каталога и на POSIX иметь ровно
+ * `rw-------`; при любом несоответствии он считается недоступным (fail-closed). На ФС без
  * POSIX-прав (например, Windows) права выставляются по возможности средствами `java.io.File`,
  * а файл остаётся в профиле пользователя; полноценную защиту каталог данных ОС и права `0600`
  * даст фаза 5.
@@ -47,6 +48,17 @@ class DesktopSecretCipher @Inject constructor() : SecretCipher {
 
     private val isPosix: Boolean by lazy {
         runCatching { FileSystems.getDefault().supportedFileAttributeViews().contains("posix") }.getOrDefault(false)
+    }
+
+    /**
+     * Владелец, которому должен принадлежать ключ: владелец домашнего каталога. `null` означает,
+     * что владельца определить не удалось, и это закрывает чтение ключей (fail-closed).
+     */
+    private val expectedOwner: UserPrincipal? by lazy {
+        runCatching {
+            val home = Path.of(System.getProperty("user.home"))
+            Files.getOwner(home, LinkOption.NOFOLLOW_LINKS)
+        }.getOrNull()
     }
 
     override fun encrypt(alias: String, plain: String): String = synchronized(lock) {
@@ -91,49 +103,60 @@ class DesktopSecretCipher @Inject constructor() : SecretCipher {
         ensureKeysDir()
         val key = ByteArray(KEY_BYTES).also { random.nextBytes(it) }
         val target = keyFile(alias)
-        val tmp = keysDir.resolve(".${target.fileName}.${UUID.randomUUID()}.tmp")
-        try {
-            // Временный файл создаётся сразу с правами владельца (на POSIX — атрибутом при
-            // создании), а на место ключ встаёт атомарным переносом: окна, в котором ключ
-            // доступен другим, нет.
-            val options = setOf(
-                StandardOpenOption.CREATE_NEW,
-                StandardOpenOption.WRITE,
-                LinkOption.NOFOLLOW_LINKS,
-            )
-            val channel: SeekableByteChannel = if (isPosix) {
+        // Создаём сразу по целевому пути через CREATE_NEW: атомарно либо наш новый файл с
+        // правами владельца, либо FileAlreadyExistsException от параллельно созданного ключа.
+        // Временного файла и переноса, который мог бы затереть чужой ключ, нет.
+        val options = setOf(
+            StandardOpenOption.CREATE_NEW,
+            StandardOpenOption.WRITE,
+            LinkOption.NOFOLLOW_LINKS,
+        )
+        val channel: SeekableByteChannel = try {
+            if (isPosix) {
                 Files.newByteChannel(
-                    tmp,
+                    target,
                     options,
                     PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")),
                 )
             } else {
-                Files.newByteChannel(tmp, options).also { restrictToOwner(tmp) }
+                Files.newByteChannel(target, options).also { restrictToOwner(target) }
             }
-            channel.use { it.write(ByteBuffer.wrap(key)) }
-
-            return try {
-                try {
-                    Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE)
-                } catch (_: AtomicMoveNotSupportedException) {
-                    Files.move(tmp, target)
-                }
-                key
-            } catch (_: FileAlreadyExistsException) {
-                // Другой процесс успел создать ключ — пользуемся им, свой не навязываем.
-                readKey(alias) ?: throw IllegalStateException("Ключ не создан и не прочитан: $alias")
-            }
-        } finally {
-            runCatching { Files.deleteIfExists(tmp) }
+        } catch (_: FileAlreadyExistsException) {
+            // Другой процесс успел создать ключ — пользуемся им, свой не навязываем.
+            return readKey(alias) ?: throw IllegalStateException("Ключ не создан и не прочитан: $alias")
         }
+        try {
+            channel.use { it.write(ByteBuffer.wrap(key)) }
+        } catch (e: Throwable) {
+            runCatching { Files.deleteIfExists(target) }
+            throw e
+        }
+        return key
     }
 
     private fun readKey(alias: String): ByteArray? {
         val target = keyFile(alias)
         if (Files.isSymbolicLink(target)) return null
         if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) return null
+        if (!isOwnerOnly(target)) return null
         val bytes = runCatching { Files.readAllBytes(target) }.getOrNull() ?: return null
         return bytes.takeIf { it.size == KEY_BYTES }
+    }
+
+    /**
+     * Владелец и права только у владельца. Ошибка чтения владельца или прав, чужой владелец,
+     * любые биты у группы/остальных на POSIX — отказ (fail-closed).
+     */
+    private fun isOwnerOnly(path: Path): Boolean {
+        val expected = expectedOwner ?: return false
+        val actual = runCatching { Files.getOwner(path, LinkOption.NOFOLLOW_LINKS) }.getOrNull()
+            ?: return false
+        if (actual != expected) return false
+        if (!isPosix) return true
+        val permissions = runCatching {
+            Files.getPosixFilePermissions(path, LinkOption.NOFOLLOW_LINKS)
+        }.getOrNull() ?: return false
+        return permissions == OWNER_ONLY_FILE_PERMISSIONS
     }
 
     private fun keyFile(alias: String): Path {
@@ -220,5 +243,6 @@ class DesktopSecretCipher @Inject constructor() : SecretCipher {
         const val TAG_BITS = 128
         const val KEY_BYTES = 32
         const val HEX = "0123456789abcdef"
+        val OWNER_ONLY_FILE_PERMISSIONS = PosixFilePermissions.fromString("rw-------")
     }
 }

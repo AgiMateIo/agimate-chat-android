@@ -184,23 +184,26 @@ Content-Type: application/json
 
 ## 10. Где это в приложении
 
-Раздел добавлен на стороне приложения — чтобы по контракту было видно, куда смотреть.
+Раздел добавлен на стороне приложения — чтобы по контракту было видно, куда смотреть. Общая
+оркестрация подписок и показов живёт в `commonMain`; транспорт и системный показ — платформенные.
+На desktop фазы 4 пушей нет: `PlatformCapabilities.Desktop.push = false`, поэтому настройки и
+разрешения скрыты, а `DesktopPushTransport` — заглушка. Системные уведомления на desktop — фаза 5.
 
 | Что | Где |
 |---|---|
-| подъём транспорта, токены, слушатели | `core/push/PushClient.kt` (интерфейс — `PushTransport.kt`) |
-| регистрация и снятие подписки — единственный отправитель | `core/push/PushSubscriptions.kt` |
-| что подтверждено серверу и правило сверки | `core/push/PushRegistrationLog.kt` (`pushDue`) |
-| какой сейчас вход — один источник на приложение | `core/auth/CurrentSession.kt` |
-| подъём транспорта и показ пришедшего | `core/push/PushSync.kt` |
-| разбор payload и правило «показывать или нет» | `core/push/PushMessage.kt` |
-| дедупликация по `messageId` | `core/push/PushDedup.kt` |
-| канал, построение уведомления, адрес тапа | `core/push/PushNotifier.kt` |
-| приложение на экране или свёрнуто | `core/platform/AppVisibility.kt` |
-| запрос разрешения (Android 13+) | `core/push/PushPermission.kt` |
-| проверка «уведомления работают» и её лечение | `core/push/PushHealth.kt`, `PushSubscriptions.health()` / `.repair()` |
-| экран «мои устройства» | `feature/profile/ProfileScreen.kt` |
-| эндпойнты | `data/push/PushApi.kt`, блок `push` — в `data/user/UserApi.kt` |
+| подъём транспорта, токены, слушатели | `androidMain/.../core/push/PushClient.kt` (интерфейс — `commonMain/.../core/push/PushTransport.kt`; desktop-заглушка — `desktopMain/.../core/push/DesktopPushTransport.kt`) |
+| регистрация и снятие подписки — единственный отправитель | `commonMain/.../core/push/PushSubscriptions.kt` |
+| что подтверждено серверу и правило сверки | `commonMain/.../core/push/PushRegistrationLog.kt` (`pushDue`) |
+| какой сейчас вход — один источник на приложение | `commonMain/.../core/auth/CurrentSession.kt` |
+| подъём транспорта и показ пришедшего | `commonMain/.../core/push/PushSync.kt` |
+| разбор payload и правило «показывать или нет» | `commonMain/.../core/push/PushMessage.kt` |
+| дедупликация по `messageId` | `commonMain/.../core/push/PushDedup.kt` |
+| канал, построение уведомления, адрес тапа | `androidMain/.../core/push/PushNotifier.kt` (интерфейс — `commonMain/.../core/push/NotificationPresenter.kt`, desktop-заглушка — `DesktopNotificationPresenter.kt`) |
+| приложение на экране или свёрнуто | контракт — `commonMain/.../core/platform/AppVisibility.kt`; реализации — `androidMain/.../core/push/AndroidAppVisibility.kt`, `desktopMain/.../core/platform/DesktopAppVisibility.kt` |
+| запрос разрешения (Android 13+) | `rememberNotificationPermission` в `commonMain/.../core/platform/PlatformPickers.kt` (actual — `PlatformPickers.android.kt`, на desktop no-op) |
+| проверка «уведомления работают» и её лечение | `commonMain/.../core/push/PushHealth.kt`, `PushSubscriptions.health()` / `.repair()` |
+| экран «мои устройства» | `commonMain/.../feature/profile/ProfileScreen.kt` |
+| эндпойнты | `commonMain/.../data/push/PushApi.kt`, блок `push` — в `data/user/UserApi.kt` |
 
 `RUSTORE_PROJECT_ID` задаётся `buildConfigField` отдельно для `dev` и `prod`: в консоли RuStore у
 проекта push один отпечаток подписи, а отладочная и релизная подписи разные. Пустой идентификатор —

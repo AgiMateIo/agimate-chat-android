@@ -47,12 +47,19 @@ class DesktopCachedFile(val file: File) : CachedFile
 /**
  * Временная desktop-реализация фазы 4: [FileStore] на `java.io.File` с приватным кэшем.
  *
- * Кэш для передачи наружу лежит в `~/.agimate/cache` (если домашний каталог недоступен — в
- * принадлежащем пользователю каталоге внутри `java.io.tmpdir`), создаётся с правами `0700` и
- * принадлежностью текущему пользователю; символьные ссылки в пути кэша отвергаются. Файлы
+ * Кэш для передачи наружу лежит в `~/.agimate/cache` (если домашний каталог недоступен —
+ * уникальный приватный каталог процесса внутри `java.io.tmpdir`: `agimate-cache-` плюс
+ * случайный суффикс, созданный через `createTempDirectory` с правами `0700`), создаётся с правами
+ * `0700` и проверкой принадлежности текущему пользователю. Проверка владельца закрытая
+ * (fail-closed): если владельца каталога не удалось определить или сверить, работа с кэшем
+ * отвергается; ошибки смены прав каталога не проглатываются. Символьные ссылки в пути кэша
+ * отвергаются. Файлы
  * качаются в уникальный `.part` через `CREATE_NEW` + `NOFOLLOW_LINKS` с правами `0600` и
  * атомарно переносятся на место, готовый файл обязан быть обычным файлом. Сохранённые файлы —
- * в `~/Downloads/AgiMate`.
+ * в `~/Downloads/AgiMate` (а без домашнего каталога — в подкаталог того же запасного приватного
+ * каталога): каталог создаётся и проверяется так же строго (`0700`, владелец, без симлинков),
+ * файл пишется в уникальный `.part` с `0600` и атомарно переносится на ещё не существующее
+ * уникальное имя, готовый файл — обычный, без симлинков и прав на исполнение.
  *
  * `clear()` стирает кэш и чистит кэш Coil через `SingletonImageLoader`, как Android:
  * `ImageLoader` живёт всё время работы процесса и держит открытый `DiskLruCache`. Полноценные
@@ -70,8 +77,14 @@ class DesktopFileStore @Inject constructor(
             ?.let { runCatching { Path.of(it) }.getOrNull() }
     }
 
+    /**
+     * Владелец, которому должен принадлежать кэш: владелец домашнего каталога, а без него —
+     * владелец созданного нами уникального каталога во временной папке. `null` означает, что
+     * владельца определить не удалось, и это закрывает доступ к кэшу.
+     */
     private val expectedOwner: UserPrincipal? by lazy {
-        homeDir?.let { home -> runCatching { Files.getOwner(home) }.getOrNull() }
+        val reference = homeDir ?: fallbackCacheRoot
+        runCatching { Files.getOwner(reference, LinkOption.NOFOLLOW_LINKS) }.getOrNull()
     }
 
     private val isPosix: Boolean by lazy {
@@ -80,7 +93,7 @@ class DesktopFileStore @Inject constructor(
 
     override suspend fun cache(file: RemoteFile): CachedFile = withContext(Dispatchers.IO) {
         val slot = cacheRoot().resolve(cacheKey(file))
-        ensurePrivateDir(slot, checkOwner = homeDir != null)
+        ensurePrivateDir(slot)
 
         val name = diskName(file)
         val target = slot.resolve(name)
@@ -114,20 +127,59 @@ class DesktopFileStore @Inject constructor(
     }
 
     override suspend fun save(file: RemoteFile): SavedTo = withContext(Dispatchers.IO) {
-        val dir = File(System.getProperty("user.home"), DOWNLOADS_DIR)
-        if (!dir.isDirectory && !dir.mkdirs()) {
-            throw ApiException.Malformed(uiText(Res.string.error_storage_unavailable), "mkdirs failed")
-        }
-
+        val dir = downloadDir()
+        ensurePrivateDir(dir)
         val name = diskName(file)
-        val target = File(dir, uniqueFileName(name) { File(dir, it).exists() })
+        val part = dir.resolve(".${UUID.randomUUID()}.part")
         try {
-            target.outputStream().sink().buffer().use { sink -> downloader.download(file.url, sink) }
-        } catch (e: Throwable) {
-            target.delete()
-            throw e
+            createPrivateFile(part).sink().buffer().use { sink ->
+                downloader.download(file.url, sink)
+            }
+            moveToUniqueTarget(part, dir, name)
+        } finally {
+            runCatching { Files.deleteIfExists(part) }
         }
         if (file.isImage) SavedTo.GALLERY else SavedTo.DOWNLOADS
+    }
+
+    private fun downloadDir(): Path {
+        val base = homeDir ?: fallbackCacheRoot
+        return base.resolve(DOWNLOADS_DIR)
+    }
+
+    private fun moveToUniqueTarget(part: Path, dir: Path, name: String): Path {
+        repeat(MAX_UNIQUE_ATTEMPTS) {
+            val candidate = dir.resolve(
+                uniqueFileName(name) { Files.exists(dir.resolve(it), LinkOption.NOFOLLOW_LINKS) },
+            )
+            if (candidate.parent != dir) {
+                throw ApiException.Malformed(uiText(Res.string.error_file_save), "save target escapes dir")
+            }
+            if (Files.exists(candidate, LinkOption.NOFOLLOW_LINKS)) {
+                // uniqueFileName исчерпал суффиксы (2..99), а существующий файл затирать нельзя.
+                throw ApiException.Malformed(uiText(Res.string.error_file_save), "cannot allocate unique file name")
+            }
+            rejectSymlink(candidate)
+            val moved = try {
+                try {
+                    Files.move(part, candidate, StandardCopyOption.ATOMIC_MOVE)
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(part, candidate)
+                }
+                true
+            } catch (_: FileAlreadyExistsException) {
+                false
+            }
+            if (moved) {
+                if (!Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)) {
+                    runCatching { Files.deleteIfExists(candidate) }
+                    throw ApiException.Malformed(uiText(Res.string.error_file_save), "save target is not a file")
+                }
+                restrictFileToOwner(candidate)
+                return candidate
+            }
+        }
+        throw ApiException.Malformed(uiText(Res.string.error_file_save), "cannot allocate unique file name")
     }
 
     /**
@@ -154,26 +206,43 @@ class DesktopFileStore @Inject constructor(
     // ---------------------------------------------------------------- приватный каталог
 
     private fun cacheRootLocation(): Path {
-        val home = homeDir ?: return fallbackCacheRoot()
+        val home = homeDir ?: return fallbackCacheRoot
         return home.resolve(".agimate").resolve(CACHE_DIR)
     }
 
-    private fun fallbackCacheRoot(): Path {
-        val user = System.getProperty("user.name").orEmpty().ifBlank { "user" }
-        val suffix = Integer.toHexString(user.hashCode())
-        return Path.of(System.getProperty("java.io.tmpdir"), "agimate-cache-$suffix")
+    /**
+     * Запасной каталог, когда домашний недоступен: уникальный каталог процесса внутри
+     * `java.io.tmpdir`. Создаётся эксклюзивно через `createTempDirectory` (атомарно, с правами
+     * `0700` на POSIX), поэтому предсказуемого имени с хэшем пользователя больше нет. Запоминается
+     * лениво на время процесса.
+     */
+    private val fallbackCacheRoot: Path by lazy {
+        val tmp = runCatching { Path.of(System.getProperty("java.io.tmpdir")) }.getOrNull()
+            ?: throw ApiException.Malformed(uiText(Res.string.error_storage_unavailable), "temporary directory unavailable")
+        try {
+            if (isPosix) {
+                Files.createTempDirectory(
+                    tmp,
+                    FALLBACK_CACHE_PREFIX,
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")),
+                )
+            } else {
+                Files.createTempDirectory(tmp, FALLBACK_CACHE_PREFIX)
+            }
+        } catch (_: Exception) {
+            throw ApiException.Malformed(uiText(Res.string.error_storage_unavailable), "fallback cache creation failed")
+        }
     }
 
     private fun cacheRoot(): Path {
         val root = cacheRootLocation()
         val parent = root.parent
-        val fromHome = homeDir != null
-        if (fromHome && parent != null) ensurePrivateDir(parent, checkOwner = true)
-        ensurePrivateDir(root, checkOwner = fromHome)
+        if (homeDir != null && parent != null) ensurePrivateDir(parent)
+        ensurePrivateDir(root)
         return root
     }
 
-    private fun ensurePrivateDir(dir: Path, checkOwner: Boolean) {
+    private fun ensurePrivateDir(dir: Path) {
         rejectSymlink(dir)
         if (!Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) {
             try {
@@ -193,8 +262,8 @@ class DesktopFileStore @Inject constructor(
         if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
             throw ApiException.Malformed(uiText(Res.string.error_file_prepare), "cache path is not a directory")
         }
+        verifyOwner(dir)
         restrictDirToOwner(dir)
-        if (checkOwner) verifyOwner(dir)
     }
 
     private fun rejectSymlink(path: Path) {
@@ -204,8 +273,10 @@ class DesktopFileStore @Inject constructor(
     }
 
     private fun verifyOwner(dir: Path) {
-        val expected = expectedOwner ?: return
-        val actual = runCatching { Files.getOwner(dir, LinkOption.NOFOLLOW_LINKS) }.getOrNull() ?: return
+        val expected = expectedOwner
+            ?: throw ApiException.Malformed(uiText(Res.string.error_file_prepare), "cache owner cannot be verified")
+        val actual = runCatching { Files.getOwner(dir, LinkOption.NOFOLLOW_LINKS) }.getOrNull()
+            ?: throw ApiException.Malformed(uiText(Res.string.error_file_prepare), "cache owner cannot be read")
         if (actual != expected) {
             throw ApiException.Malformed(uiText(Res.string.error_file_prepare), "cache dir owned by another user")
         }
@@ -274,16 +345,23 @@ class DesktopFileStore @Inject constructor(
 
     private fun restrictDirToOwner(path: Path) {
         if (isPosix) {
-            runCatching { Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------")) }
+            try {
+                Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"))
+            } catch (_: Exception) {
+                throw ApiException.Malformed(uiText(Res.string.error_file_prepare), "cannot restrict cache dir permissions")
+            }
         } else {
             val file = path.toFile()
-            runCatching {
-                file.setReadable(false, false)
-                file.setReadable(true, true)
-                file.setExecutable(false, false)
-                file.setExecutable(true, true)
-                file.setWritable(false, false)
-                file.setWritable(true, true)
+            val restricted = runCatching {
+                file.setReadable(false, false) &&
+                    file.setReadable(true, true) &&
+                    file.setExecutable(false, false) &&
+                    file.setExecutable(true, true) &&
+                    file.setWritable(false, false) &&
+                    file.setWritable(true, true)
+            }.getOrDefault(false)
+            if (!restricted) {
+                throw ApiException.Malformed(uiText(Res.string.error_file_prepare), "cannot restrict cache dir permissions")
             }
         }
     }
@@ -319,7 +397,9 @@ class DesktopFileStore @Inject constructor(
 
     private companion object {
         const val CACHE_DIR = "cache"
+        const val FALLBACK_CACHE_PREFIX = "agimate-cache-"
         const val PART_TTL_MILLIS = 60L * 60 * 1000
+        const val MAX_UNIQUE_ATTEMPTS = 16
 
         /** Папка сохранённых файлов: `~/Downloads/AgiMate`, как одноимённая папка на Android. */
         const val DOWNLOADS_DIR = "Downloads/AgiMate"

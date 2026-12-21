@@ -21,10 +21,13 @@ import java.nio.file.attribute.PosixFilePermission
  * обмена.
  *
  * «Поделиться» пока копирует текст в буфер: системного диалога выбора приложения на desktop в
- * фазе 4 нет. Сохранённые и закэшированные файлы открываются в системном приложении, но перед
- * `Desktop.open` файл проверяется: это обычный файл, не симлинк, без executable-бита, с
- * безопасным расширением и без явного расхождения mime с расширением. Загрузки пишутся с правами
- * `0600` и без права запуска; sandbox-просмотрщик и системные диалоги придут в фазе 5.
+ * фазе 4 нет. Сохранённые и закэшированные файлы открываются в системном приложении, но проверка
+ * перед `Desktop.open` закрытая (fail-closed): файл обязан быть обычным, не симлинком, без
+ * executable-бита; расширение должно быть в белом списке безопасных типов и давать ту же
+ * категорию, что и известный mime. Пустое или неизвестное расширение, пустой или неизвестный
+ * mime, их расхождение и макросодержащие форматы отвергаются; опасные и исполняемые расширения
+ * перечислены отдельно. Загрузки пишутся с правами `0600` и без права запуска;
+ * sandbox-просмотрщик и системные диалоги придут в фазе 5.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -66,20 +69,24 @@ class DesktopExternalActions @Inject constructor() : ExternalActions {
 
     // ---------------------------------------------------------------- проверка файла
 
-    private fun isSafeToOpen(file: File, mime: String?): Boolean {
+    private fun isSafeToOpen(file: File, mime: String?): Boolean =
+        runCatching { isSafeToOpenUnchecked(file, mime) }.getOrDefault(false)
+
+    private fun isSafeToOpenUnchecked(file: File, mime: String?): Boolean {
         val path = file.toPath()
         if (Files.isSymbolicLink(path)) return false
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return false
         if (hasExecutePermission(path, file)) return false
 
-        val extension = file.name.substringAfterLast('.', "").lowercase()
-        if (extension.isNotEmpty() && extension != file.name.lowercase() && extension in DANGEROUS_EXTENSIONS) {
-            return false
-        }
+        val name = file.name.lowercase()
+        val dot = name.lastIndexOf('.')
+        if (dot <= 0 || dot == name.lastIndex) return false
+        val extension = name.substring(dot + 1)
+        if (extension in DANGEROUS_EXTENSIONS) return false
 
-        val expected = mimeFamily(mime) ?: return true
-        val actual = extensionFamilies[extension] ?: return true
-        return actual == expected
+        val extensionKind = extensionFamilies[extension] ?: return false
+        val mimeKind = mimeFamily(mime) ?: return false
+        return extensionKind == mimeKind
     }
 
     private fun hasExecutePermission(path: Path, file: File): Boolean {
@@ -96,14 +103,17 @@ class DesktopExternalActions @Inject constructor() : ExternalActions {
         return runCatching { file.canExecute() }.getOrDefault(false)
     }
 
-    private enum class FileKind { IMAGE, PDF, TEXT, DOCUMENT, AUDIO, VIDEO, ARCHIVE, WEB }
+    private enum class FileKind { IMAGE, PDF, TEXT, DOCUMENT, AUDIO, VIDEO, ARCHIVE }
 
     private fun mimeFamily(mime: String?): FileKind? {
-        val type = mime?.substringBefore(';')?.trim()?.lowercase() ?: return null
+        val type = mime?.substringBefore(';')?.trim()?.lowercase()
+        if (type.isNullOrEmpty()) return null
+        // Активное содержимое и макросодержащие документы не открываем даже при совпадении
+        // расширения: mime всё равно может быть подделан, вторая линия защиты — белый список.
+        if (type == "text/html" || type == "application/xhtml+xml" || type == "image/svg+xml") return null
+        if (type.contains("macroenabled") || type.contains("macro-enabled") || type.contains("vbaproject")) return null
         return when {
-            type.isEmpty() -> null
             type == "application/pdf" -> FileKind.PDF
-            type == "text/html" || type == "application/xhtml+xml" -> FileKind.WEB
             type.startsWith("image/") -> FileKind.IMAGE
             type.startsWith("audio/") -> FileKind.AUDIO
             type.startsWith("video/") -> FileKind.VIDEO
@@ -113,8 +123,8 @@ class DesktopExternalActions @Inject constructor() : ExternalActions {
             type.startsWith("text/") || type == "application/json" || type == "application/xml" -> FileKind.TEXT
             type == "application/zip" || type == "application/x-tar" || type == "application/gzip" ||
                 type == "application/x-gzip" || type == "application/x-bzip2" ||
-                type == "application/x-7z-compressed" || type == "application/x-rar-compressed" ||
-                type == "application/vnd.rar" -> FileKind.ARCHIVE
+                type == "application/x-xz" || type == "application/x-7z-compressed" ||
+                type == "application/x-rar-compressed" || type == "application/vnd.rar" -> FileKind.ARCHIVE
             else -> null
         }
     }
@@ -124,33 +134,36 @@ class DesktopExternalActions @Inject constructor() : ExternalActions {
     }
 
     private companion object {
-        /** Расширения, которые ОС запускает как код или открывает как исполняемый сценарий. */
+        /** Расширения, которые ОС запускает как код, устанавливает или открывает как сценарий. */
         val DANGEROUS_EXTENSIONS: Set<String> = setOf(
             // macOS / Unix
             "app", "command", "sh", "bash", "zsh", "ksh", "csh", "tcsh", "fish",
             "scpt", "scptd", "applescript", "workflow", "action", "terminal", "tool",
-            "appimage", "run", "desktop", "dmg", "pkg", "mpkg",
+            "appimage", "run", "desktop", "dmg", "pkg", "mpkg", "deb", "rpm", "apk",
+            "msix", "appx", "bin", "out", "so", "dylib",
             // Windows
             "exe", "bat", "cmd", "com", "scr", "pif", "lnk", "url", "reg", "msi", "msp", "mst", "msc",
             "vbs", "vbe", "vb", "js", "jse", "mjs", "cjs", "ws", "wsf", "wsc", "wsh", "hta", "cpl",
             "ps1", "ps2", "psm1", "psd1", "ps1xml", "psc1", "pssc", "chm",
             "gadget", "application", "library-ms", "settingcontent-ms", "search-ms", "scf",
-            "diagcab", "diagcfg", "diagpkg", "theme", "themepack",
+            "diagcab", "diagcfg", "diagpkg", "theme", "themepack", "dll",
             // Переносимые сценарии и архивы исполняемого кода
             "jar", "jnlp", "py", "pyw", "pl", "pm", "rb", "php", "lua", "tcl", "kts",
+            // Office с макросами
+            "docm", "xlsm", "pptm", "dotm", "xltm", "potm", "ppsm", "xlam", "ppam", "xlsb",
         )
 
         /**
-         * Категория файла по расширению: ловит очевидное расхождение с заявленным mime
-         * (например, `image/png` и `.pdf`). Неизвестное расширение не отвергаем — его может
-         * открыть системное приложение; опасные и исполняемые отсеяны отдельно.
+         * Белый список безопасных расширений с категорией файла. Открытие закрытое: неизвестное
+         * расширение не пропускаем, а сверяем категорию с mime. HTML/SVG и макросодержащие
+         * Office-форматы в список не входят.
          */
         val extensionFamilies: Map<String, FileKind> = mapOf(
             "jpg" to FileKind.IMAGE, "jpeg" to FileKind.IMAGE, "jpe" to FileKind.IMAGE,
             "png" to FileKind.IMAGE, "gif" to FileKind.IMAGE, "webp" to FileKind.IMAGE,
             "bmp" to FileKind.IMAGE, "tif" to FileKind.IMAGE, "tiff" to FileKind.IMAGE,
             "heic" to FileKind.IMAGE, "heif" to FileKind.IMAGE, "avif" to FileKind.IMAGE,
-            "ico" to FileKind.IMAGE, "svg" to FileKind.IMAGE, "jfif" to FileKind.IMAGE,
+            "ico" to FileKind.IMAGE, "jfif" to FileKind.IMAGE,
             "pdf" to FileKind.PDF,
             "txt" to FileKind.TEXT, "text" to FileKind.TEXT, "log" to FileKind.TEXT,
             "md" to FileKind.TEXT, "markdown" to FileKind.TEXT, "csv" to FileKind.TEXT,
@@ -162,7 +175,6 @@ class DesktopExternalActions @Inject constructor() : ExternalActions {
             "ppt" to FileKind.DOCUMENT, "pptx" to FileKind.DOCUMENT,
             "rtf" to FileKind.DOCUMENT, "odt" to FileKind.DOCUMENT,
             "ods" to FileKind.DOCUMENT, "odp" to FileKind.DOCUMENT,
-            "pages" to FileKind.DOCUMENT, "numbers" to FileKind.DOCUMENT, "key" to FileKind.DOCUMENT,
             "mp3" to FileKind.AUDIO, "wav" to FileKind.AUDIO, "ogg" to FileKind.AUDIO,
             "oga" to FileKind.AUDIO, "flac" to FileKind.AUDIO, "m4a" to FileKind.AUDIO,
             "aac" to FileKind.AUDIO, "opus" to FileKind.AUDIO, "wma" to FileKind.AUDIO,
@@ -175,7 +187,6 @@ class DesktopExternalActions @Inject constructor() : ExternalActions {
             "zip" to FileKind.ARCHIVE, "tar" to FileKind.ARCHIVE, "gz" to FileKind.ARCHIVE,
             "tgz" to FileKind.ARCHIVE, "bz2" to FileKind.ARCHIVE, "xz" to FileKind.ARCHIVE,
             "7z" to FileKind.ARCHIVE, "rar" to FileKind.ARCHIVE,
-            "html" to FileKind.WEB, "htm" to FileKind.WEB, "xhtml" to FileKind.WEB,
         )
     }
 }

@@ -37,6 +37,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.auth.AuthProvider
+import ru.agimate.mobile.core.platform.LocalPlatformCapabilities
 import ru.agimate.mobile.core.ui.components.AuthField
 import ru.agimate.mobile.core.ui.components.BrandMark
 import ru.agimate.mobile.core.ui.components.PasswordField
@@ -69,6 +70,7 @@ fun LoginScreen(
     val viewModel: LoginViewModel = metroViewModel()
     val form by viewModel.signIn.collectAsStateWithLifecycle()
     val mailAvailable by viewModel.mailAvailable.collectAsStateWithLifecycle()
+    val browserAuth = LocalPlatformCapabilities.current.browserAuth
     val keyboard = LocalSoftwareKeyboardController.current
 
     val submit = {
@@ -181,25 +183,29 @@ fun LoginScreen(
                     )
                 }
 
-                Spacer(Modifier.height(AgiTheme.spacing.xl))
+                // Платформа без браузерного входа (desktop фазы 4, без loopback) не показывает
+                // ни разделитель, ни кнопки провайдеров: они вели бы в отказ.
+                if (browserAuth) {
+                    Spacer(Modifier.height(AgiTheme.spacing.xl))
 
-                Divider(text = stringResource(Res.string.login_or))
+                    Divider(text = stringResource(Res.string.login_or))
 
-                Spacer(Modifier.height(AgiTheme.spacing.lg))
+                    Spacer(Modifier.height(AgiTheme.spacing.lg))
 
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.md),
-                ) {
-                    AuthProvider.offered.forEach { provider ->
-                        SecondaryButton(
-                            text = stringResource(
-                                Res.string.login_with_provider,
-                                stringResource(provider.title),
-                            ),
-                            enabled = state.phase == LoginPhase.Idle && !form.busy,
-                            onClick = { onProvider(provider) },
-                        )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.md),
+                    ) {
+                        AuthProvider.offered.forEach { provider ->
+                            SecondaryButton(
+                                text = stringResource(
+                                    Res.string.login_with_provider,
+                                    stringResource(provider.title),
+                                ),
+                                enabled = state.phase == LoginPhase.Idle && !form.busy,
+                                onClick = { onProvider(provider) },
+                            )
+                        }
                     }
                 }
 
