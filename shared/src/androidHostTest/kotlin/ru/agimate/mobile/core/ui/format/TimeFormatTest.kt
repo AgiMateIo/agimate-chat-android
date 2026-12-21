@@ -2,7 +2,7 @@ package ru.agimate.mobile.core.ui.format
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.Instant
+import kotlin.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale

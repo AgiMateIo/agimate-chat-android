@@ -30,7 +30,7 @@ data class DeviceRow(
     val id: String,
     val label: UiText,
     val web: Boolean,
-    val lastSeen: java.time.Instant?,
+    val lastSeen: kotlin.time.Instant?,
     val isThisDevice: Boolean,
     /**
      * Идут ли на это устройство уведомления. У своей строки — с проверкой токена ([PushHealth]),

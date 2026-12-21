@@ -69,8 +69,9 @@ import ru.agimate.mobile.data.webchat.ChatSession
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
 import ru.agimate.mobile.data.webchat.WebchatRepository
-import java.time.Instant
 import java.util.UUID
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Разовое действие, которое экрану нужно совершить за ViewModel.
@@ -412,7 +413,7 @@ class ChatViewModel(
                     state = sessions,
                     drafts = drafts.drafts.value,
                     agentId = agent,
-                    now = Instant.now(),
+                    now = Clock.System.now(),
                 )
                 if (target != null) applyStartTarget(target)
             } else if (current.resolvingSessions && !sessions.loaded && sessions.error != null) {
@@ -1513,7 +1514,7 @@ class ChatViewModel(
                     _state.update { it.copy(closing = false) }
                     return@launch
                 }
-                val closedRow = session.copy(closedAt = session.closedAt ?: Instant.now())
+                val closedRow = session.copy(closedAt = session.closedAt ?: Clock.System.now())
                 // В закрытую переписку писать нельзя — черновику там висеть незачем.
                 drafts.clear(draftKey)
                 endRunGrace()

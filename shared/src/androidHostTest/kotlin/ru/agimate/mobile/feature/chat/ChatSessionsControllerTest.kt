@@ -26,7 +26,7 @@ import ru.agimate.mobile.data.webchat.ChatSession
 import ru.agimate.mobile.data.webchat.WebchatApi
 import ru.agimate.mobile.data.webchat.WebchatRepository
 import ru.agimate.mobile.data.webchat.WebchatSessionDto
-import java.time.Instant
+import kotlin.time.Instant
 import java.util.concurrent.TimeUnit
 
 /**

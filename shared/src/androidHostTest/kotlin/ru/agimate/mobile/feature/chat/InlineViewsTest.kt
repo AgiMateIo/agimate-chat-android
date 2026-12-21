@@ -7,7 +7,7 @@ import ru.agimate.mobile.data.views.ToolCallDescriptor
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
-import java.time.Instant
+import kotlin.time.Instant
 
 /**
  * Карточки собираются из строки прогресса и карты сигналов. Здесь проверяется только чистая часть:
@@ -26,7 +26,7 @@ class InlineViewsTest {
         stream = MessageStream.PROGRESS,
         text = id,
         attachments = emptyList(),
-        createdAt = Instant.EPOCH,
+        createdAt = Instant.fromEpochSeconds(0),
         toolCallIds = ids,
         toolCalls = calls,
     )

@@ -1,7 +1,7 @@
 package ru.agimate.mobile.feature.chat
 
 import ru.agimate.mobile.data.drafts.Draft
-import java.time.Instant
+import kotlin.time.Instant
 
 /**
  * Одноразовое решение правила входа (см. [chooseChatStart]).

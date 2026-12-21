@@ -13,7 +13,7 @@ import org.junit.Before
 import org.junit.Test
 import retrofit2.Retrofit
 import ru.agimate.mobile.core.network.ApiJson
-import java.time.Instant
+import kotlin.time.Instant
 
 /**
  * Слэш в конце пути значим, как и во всём этом API: `/manage/files/` отдаёт список, а без слэша

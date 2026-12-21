@@ -3,8 +3,8 @@ package ru.agimate.mobile.feature.chat
 import ru.agimate.mobile.data.drafts.Draft
 import ru.agimate.mobile.data.drafts.DraftStore
 import ru.agimate.mobile.data.webchat.ChatSession
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 
 /** Сколько простоя переписка считается устаревшей: час без активности. */
 const val STALE_SESSION_MILLIS = 60 * 60 * 1000L
@@ -20,7 +20,7 @@ fun ChatSession.isStale(now: Instant): Boolean = isStale(now, STALE_SESSION_MILL
 
 private fun ChatSession.isStale(now: Instant, staleMillis: Long): Boolean {
     val last = lastActivityAt ?: return true
-    return Duration.between(last, now) > Duration.ofMillis(staleMillis)
+    return (now - last) > staleMillis.milliseconds
 }
 
 /**

@@ -1,6 +1,6 @@
 package ru.agimate.mobile.core.realtime
 
-import java.time.Instant
+import kotlin.time.Instant
 
 /**
  * Положить живую строку в список, отсортированный по свежести.

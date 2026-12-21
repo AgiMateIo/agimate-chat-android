@@ -7,7 +7,7 @@ import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.drafts.Draft
 import ru.agimate.mobile.data.drafts.DraftStore
 import ru.agimate.mobile.data.webchat.ChatSession
-import java.time.Instant
+import kotlin.time.Instant
 
 class ChatEntryResolverTest {
 

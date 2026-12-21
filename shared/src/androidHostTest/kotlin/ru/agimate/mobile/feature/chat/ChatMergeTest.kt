@@ -9,7 +9,7 @@ import ru.agimate.mobile.data.webchat.Attachment
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
-import java.time.Instant
+import kotlin.time.Instant
 
 class ChatMergeTest {
 

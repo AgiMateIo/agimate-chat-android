@@ -4,7 +4,6 @@ import android.text.format.DateFormat
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -13,6 +12,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
 
 /**
  * Время в списках и в ленте. Показываем в зоне устройства: сервер оперирует моментами, а человек —
@@ -33,7 +34,7 @@ object TimeFormat {
         zone: ZoneId = ZoneId.systemDefault(),
         today: LocalDate = LocalDate.now(zone),
     ): UiText {
-        val local = moment?.atZone(zone) ?: return uiText("")
+        val local = moment?.toJavaInstant()?.atZone(zone) ?: return uiText("")
         val date = local.toLocalDate()
         val formats = current()
         return when {
@@ -46,7 +47,7 @@ object TimeFormat {
 
     /** Время под сообщением в ленте. Здесь только часы — переводить нечего. */
     fun messageStamp(moment: Instant?, zone: ZoneId = ZoneId.systemDefault()): String =
-        moment?.atZone(zone)?.let { current().timeOfDay.format(it) }.orEmpty()
+        moment?.toJavaInstant()?.atZone(zone)?.let { current().timeOfDay.format(it) }.orEmpty()
 
     /** Разделитель дня в ленте сообщений. */
     fun daySeparator(
@@ -54,7 +55,7 @@ object TimeFormat {
         zone: ZoneId = ZoneId.systemDefault(),
         today: LocalDate = LocalDate.now(zone),
     ): UiText {
-        val local = moment.atZone(zone)
+        val local = moment.toJavaInstant().atZone(zone)
         val date = local.toLocalDate()
         val formats = current()
         return when {
@@ -67,7 +68,7 @@ object TimeFormat {
 
     /** «Последний вход» в списке устройств. Прочерк — не текст, а знак, и он одинаков везде. */
     fun dateTime(moment: Instant?, zone: ZoneId = ZoneId.systemDefault()): String {
-        val local: ZonedDateTime = moment?.atZone(zone) ?: return "—"
+        val local: ZonedDateTime = moment?.toJavaInstant()?.atZone(zone) ?: return "—"
         val formats = current()
         return "${formats.dayAndMonth.format(local)}, ${formats.timeOfDay.format(local)}"
     }
@@ -83,7 +84,7 @@ object TimeFormat {
         today: LocalDate = LocalDate.now(zone),
         locale: Locale = Locale.getDefault(),
     ): String {
-        val local = moment.atZone(zone)
+        val local = moment.toJavaInstant().atZone(zone)
         val formats = momentFormats(locale, zone)
         val momentText = "${formats.timeOfDay.format(local)} ${gmtOffset(local.offset)}"
         return if (local.toLocalDate() == today) momentText
@@ -100,7 +101,7 @@ object TimeFormat {
         today: LocalDate = LocalDate.now(zone),
         locale: Locale = Locale.getDefault(),
     ): String {
-        val local = moment?.atZone(zone) ?: return ""
+        val local = moment?.toJavaInstant()?.atZone(zone) ?: return ""
         val formats = momentFormats(locale, zone)
         val time = formats.timeOfDay.format(local)
         return if (local.toLocalDate() == today) time

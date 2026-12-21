@@ -11,7 +11,7 @@ import ru.agimate.mobile.core.realtime.RealtimeEventParser
 import ru.agimate.mobile.core.realtime.RealtimeEventType
 import ru.agimate.mobile.core.realtime.WebchatMessagePayload
 import ru.agimate.mobile.feature.chat.liveMessage
-import java.time.Instant
+import kotlin.time.Instant
 
 /**
  * Структурный дескриптор ошибки `error: { code, params }` и правило границы модели: он переносится
@@ -197,7 +197,7 @@ class MessageErrorMappingTest {
         )
         assertEquals(
             MessageError("k", mapOf("p" to "v")),
-            liveMessage(errorPayload, now = Instant.EPOCH).error,
+            liveMessage(errorPayload, now = Instant.fromEpochSeconds(0)).error,
         )
 
         for (stream in listOf("answer", "progress", null)) {
@@ -206,13 +206,13 @@ class MessageErrorMappingTest {
                 stream = stream,
                 error = MessageErrorDto(code = "k"),
             )
-            assertNull(stream, liveMessage(payload, now = Instant.EPOCH).error)
+            assertNull(stream, liveMessage(payload, now = Instant.fromEpochSeconds(0)).error)
         }
 
         assertNull(
             liveMessage(
                 WebchatMessagePayload(messageId = "m1", stream = "error", error = MessageErrorDto()),
-                now = Instant.EPOCH,
+                now = Instant.fromEpochSeconds(0),
             ).error,
         )
     }

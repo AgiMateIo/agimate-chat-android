@@ -5,6 +5,7 @@ import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageStream
 import java.time.ZoneId
+import kotlin.time.toJavaInstant
 
 /** Элемент ленты. Лента хранится «от новых к старым» — так же, как её отдаёт сервер. */
 sealed interface ChatItem {
@@ -64,7 +65,7 @@ fun buildChatItems(
         if (newest != null) {
             val older = messages.getOrNull(index + 1)?.createdAt
             val startsNewDay = older == null ||
-                older.atZone(zone).toLocalDate() != newest.atZone(zone).toLocalDate()
+                older.toJavaInstant().atZone(zone).toLocalDate() != newest.toJavaInstant().atZone(zone).toLocalDate()
             if (startsNewDay) {
                 items += ChatItem.DaySeparator(
                     // Ключ — по сообщению, над которым разделитель встал, а не по дате. Сообщение

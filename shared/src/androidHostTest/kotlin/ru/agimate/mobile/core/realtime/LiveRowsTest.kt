@@ -3,7 +3,7 @@ package ru.agimate.mobile.core.realtime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
-import java.time.Instant
+import kotlin.time.Instant
 
 class LiveRowsTest {
 

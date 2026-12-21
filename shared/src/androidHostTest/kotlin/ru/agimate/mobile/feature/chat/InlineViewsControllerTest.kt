@@ -23,7 +23,7 @@ import ru.agimate.mobile.data.views.ToolCallViewSource
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
-import java.time.Instant
+import kotlin.time.Instant
 
 /**
  * Состояние карточек: один источник истины для раскрытия, гонок и `404`-политики.
@@ -66,7 +66,7 @@ class InlineViewsControllerTest {
         stream = MessageStream.PROGRESS,
         text = "🔧",
         attachments = emptyList(),
-        createdAt = Instant.EPOCH,
+        createdAt = Instant.fromEpochSeconds(0),
         toolCallIds = ids,
         toolCalls = calls,
     )

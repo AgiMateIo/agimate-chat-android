@@ -6,7 +6,8 @@ import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
 import ru.agimate.mobile.data.webchat.messageErrorFrom
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Живое сообщение из личного канала в строку ленты.
@@ -17,7 +18,7 @@ import java.time.Instant
  */
 internal fun liveMessage(
     payload: WebchatMessagePayload,
-    now: Instant = Instant.now(),
+    now: Instant = Clock.System.now(),
 ): ChatMessage {
     val stream = MessageStream.parse(payload.stream)
     return ChatMessage(

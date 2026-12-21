@@ -7,8 +7,9 @@ import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.ChatSession
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
-import java.time.Instant
 import java.util.UUID
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Одна транзакция отправки: снимок композера, оптимистичный пузырь, ленивое создание сессии и
@@ -20,7 +21,7 @@ import java.util.UUID
 class ChatSendFlow(
     private val sender: ChatMessageSender,
     private val drafts: DraftGate,
-    private val now: () -> Instant = Instant::now,
+    private val now: () -> Instant = { Clock.System.now() },
     private val newLocalId: () -> String = { UUID.randomUUID().toString() },
 ) {
     /**

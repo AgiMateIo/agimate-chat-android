@@ -60,8 +60,9 @@ import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.backdrop
 import ru.agimate.mobile.data.files.StoredFile
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 /** Что можно сделать со строкой файла. Собраны в одном месте: их четыре, и едут они насквозь. */
 data class FileActions(
@@ -370,5 +371,5 @@ private fun MenuAction(textRes: StringResource, onClick: () -> Unit) {
  */
 private fun StoredFile.expiresSoon(): Boolean {
     val deadline = expiresAt ?: return false
-    return Duration.between(Instant.now(), deadline) < Duration.ofDays(1)
+    return (deadline - Clock.System.now()) < 1.days
 }

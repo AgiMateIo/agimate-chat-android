@@ -4,8 +4,8 @@ import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.views.ToolCallDescriptor
-import java.time.Instant
-import java.util.UUID
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 /** Превью последнего сообщения для строки списка. */
 data class MessagePreview(
@@ -183,7 +183,7 @@ data class ChatMessage(
      * снялся `pending`) не должны выглядеть для списка как другой элемент. Единственное место, где
      * ключ передают явно, — схлопывание эха в [ru.agimate.mobile.feature.chat.mergeLiveMessage].
      */
-    val key: String = rowId ?: localId ?: messageId ?: UUID.randomUUID().toString(),
+    val key: String = rowId ?: localId ?: messageId ?: Uuid.random().toString(),
 ) {
     val isOwn: Boolean get() = direction == MessageDirection.USER
 

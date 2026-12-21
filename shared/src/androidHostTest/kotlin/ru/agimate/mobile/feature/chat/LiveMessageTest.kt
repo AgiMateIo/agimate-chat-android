@@ -11,7 +11,7 @@ import ru.agimate.mobile.data.webchat.MessageError
 import ru.agimate.mobile.data.webchat.MessageErrorDto
 import ru.agimate.mobile.data.webchat.MessageStream
 import ru.agimate.mobile.data.webchat.WebchatAttachmentDto
-import java.time.Instant
+import kotlin.time.Instant
 
 /**
  * Живое сообщение в строку ленты. Потеря `toolCallIds` здесь не видна в пузыре, но оставляет
@@ -30,14 +30,14 @@ class LiveMessageTest {
                 text = "🔧 show_memory",
                 toolCallIds = listOf("c2"),
             ),
-            now = Instant.EPOCH,
+            now = Instant.fromEpochSeconds(0),
         )
 
         assertEquals(listOf("c2"), message.toolCallIds)
         assertEquals(MessageStream.PROGRESS, message.stream)
         assertEquals(MessageDirection.AGENT, message.direction)
         assertEquals("m1", message.messageId)
-        assertEquals(Instant.EPOCH, message.createdAt)
+        assertEquals(Instant.fromEpochSeconds(0), message.createdAt)
     }
 
     @Test
@@ -67,7 +67,7 @@ class LiveMessageTest {
                 stream = "error",
                 error = MessageErrorDto(code = "plan.quota_exceeded", params = mapOf("window" to "WEEK")),
             ),
-            now = Instant.EPOCH,
+            now = Instant.fromEpochSeconds(0),
         )
         assertEquals(MessageError("plan.quota_exceeded", mapOf("window" to "WEEK")), error.error)
 
@@ -78,7 +78,7 @@ class LiveMessageTest {
                 stream = "answer",
                 error = MessageErrorDto(code = "plan.quota_exceeded"),
             ),
-            now = Instant.EPOCH,
+            now = Instant.fromEpochSeconds(0),
         )
         assertNull(answer.error)
     }

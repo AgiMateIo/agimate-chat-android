@@ -10,7 +10,7 @@ import ru.agimate.mobile.core.network.PageEnvelope
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.unwrap
 import ru.agimate.mobile.data.webchat.Paged
-import java.time.Instant
+import kotlin.time.Instant
 
 /** Файл пользователя так, как его показывает список. */
 data class StoredFile(

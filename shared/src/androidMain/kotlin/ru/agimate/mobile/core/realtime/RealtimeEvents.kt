@@ -11,7 +11,7 @@ import ru.agimate.mobile.data.webchat.MessageErrorDto
 import ru.agimate.mobile.data.webchat.WebchatAttachmentDto
 import ru.agimate.mobile.data.webchat.WebchatContactDto
 import ru.agimate.mobile.data.webchat.WebchatSessionDto
-import java.time.Instant
+import kotlin.time.Instant
 
 @Serializable
 data class RealtimeEnvelope(

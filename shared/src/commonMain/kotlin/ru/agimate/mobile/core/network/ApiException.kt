@@ -3,7 +3,7 @@ package ru.agimate.mobile.core.network
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
-import java.io.IOException
+import kotlinx.io.IOException
 
 /**
  * Ошибки API в терминах, на которые реагирует UI. Разбор HTTP-кодов живёт здесь, чтобы экраны не
@@ -103,6 +103,6 @@ fun Throwable.toApiException(): ApiException = when (this) {
     is IOException -> ApiException.Offline(this)
     else -> ApiException.Malformed(
         text = uiText(Res.string.error_unexpected),
-        message = message ?: this::class.java.simpleName,
+        message = message ?: this::class.simpleName.orEmpty(),
     )
 }

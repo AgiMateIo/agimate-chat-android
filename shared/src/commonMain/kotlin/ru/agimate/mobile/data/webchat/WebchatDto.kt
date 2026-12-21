@@ -15,7 +15,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import ru.agimate.mobile.core.network.InstantSerializer
 import ru.agimate.mobile.data.views.ToolCallDescriptorDto
-import java.time.Instant
+import kotlin.time.Instant
 
 /** Поток ответа агента. У своих сообщений `stream` = null. */
 enum class MessageStream {

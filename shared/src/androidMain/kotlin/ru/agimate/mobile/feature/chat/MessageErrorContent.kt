@@ -2,7 +2,7 @@ package ru.agimate.mobile.feature.chat
 
 import ru.agimate.mobile.core.network.ServerTime
 import ru.agimate.mobile.data.webchat.MessageError
-import java.time.Instant
+import kotlin.time.Instant
 
 /** Окно квоты, как его называет бэкенд; незнакомое значение — [OTHER]. */
 enum class QuotaWindow { FIVE_HOURS, WEEK, OTHER }

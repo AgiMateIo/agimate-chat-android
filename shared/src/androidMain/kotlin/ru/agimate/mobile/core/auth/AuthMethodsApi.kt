@@ -8,7 +8,7 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import ru.agimate.mobile.core.network.ApiEnvelope
 import ru.agimate.mobile.core.network.InstantSerializer
-import java.time.Instant
+import kotlin.time.Instant
 
 /**
  * Одна запись экрана «способы входа»: либо провайдер, либо пароль.

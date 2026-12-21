@@ -1,8 +1,12 @@
 package ru.agimate.mobile.core.network
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
-import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * Бэкенд отдаёт время четырьмя разными способами, и все четыре встречаются в одном экране.
@@ -48,5 +52,22 @@ class ServerTimeTest {
             Instant.parse("2026-08-15T13:44:13Z"),
             ServerTime.parse("2026-08-15T16:44:13+03:00"),
         )
+    }
+
+    @Test
+    fun `unknown format keeps the source string in the error`() {
+        val error = assertFailsWith<IllegalArgumentException> {
+            ServerTime.parse("вчера вечером")
+        }
+        assertTrue("вчера вечером" in error.message.orEmpty(), "message was: ${error.message}")
+    }
+
+    @Test
+    fun `instant serializer round trips through json`() {
+        val json = Json { ignoreUnknownKeys = true }
+        val moment = Instant.parse("2026-08-15T16:44:13.310006Z")
+        val encoded = json.encodeToString(InstantSerializer, moment)
+        assertEquals("\"2026-08-15T16:44:13.310006Z\"", encoded)
+        assertEquals(moment, json.decodeFromString(InstantSerializer, encoded))
     }
 }

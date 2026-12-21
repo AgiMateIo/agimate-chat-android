@@ -29,7 +29,7 @@ import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.network.unwrap
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
-import java.time.Instant
+import kotlin.time.Instant
 
 /**
  * Одна дверь в аккаунт.

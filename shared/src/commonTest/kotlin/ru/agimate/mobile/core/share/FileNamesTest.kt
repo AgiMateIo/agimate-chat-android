@@ -1,7 +1,7 @@
 package ru.agimate.mobile.core.share
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * Имя вложения приходит с сервера, а оттуда — из чужих рук. До `File(dir, name)` оно доезжать

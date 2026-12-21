@@ -1,16 +1,16 @@
 package ru.agimate.mobile.core.network
 
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.Month
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
+import kotlin.time.Instant
 
 /**
  * Бэкенд отдаёт время в трёх разных видах, и это не опечатка в одном месте, а три разных источника:
@@ -25,8 +25,7 @@ import java.time.format.DateTimeParseException
  */
 object ServerTime {
 
-    private val PROFILE_FORMAT: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    private val PROFILE_FORMAT = Regex("""^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$""")
 
     fun parse(raw: String): Instant {
         val value = raw.trim()
@@ -34,20 +33,41 @@ object ServerTime {
         // Вид 2: с зоной или суффиксом Z — момент известен точно.
         if (value.endsWith("Z") || ZONED_TAIL.containsMatchIn(value)) {
             runCatching { return Instant.parse(value) }
-            runCatching { return java.time.OffsetDateTime.parse(value).toInstant() }
+            // `+0300` без двоеточия `kotlin.time.Instant.parse` не принимает — приводим к `+03:00`.
+            runCatching { return Instant.parse(normalizeOffset(value)) }
         }
 
         // Вид 1: ISO без зоны.
-        runCatching { return LocalDateTime.parse(value).toInstant(ZoneOffset.UTC) }
+        runCatching { return LocalDateTime.parse(value).toInstant(TimeZone.UTC) }
 
         // Вид 3: профиль, через пробел.
-        runCatching { return LocalDateTime.parse(value, PROFILE_FORMAT).toInstant(ZoneOffset.UTC) }
+        PROFILE_FORMAT.matchEntire(value)?.let { match ->
+            val (year, month, day, hour, minute, second) = match.destructured
+            return LocalDateTime(
+                year = year.toInt(),
+                month = Month(month.toInt()),
+                day = day.toInt(),
+                hour = hour.toInt(),
+                minute = minute.toInt(),
+                second = second.toInt(),
+            ).toInstant(TimeZone.UTC)
+        }
 
-        throw DateTimeParseException("Неизвестный формат времени: $value", value, 0)
+        throw IllegalArgumentException("Неизвестный формат времени: $value")
     }
 
     /** Смещение вида `+03:00` в хвосте строки — отличает зонное время от беззонного. */
     private val ZONED_TAIL = Regex("""[+-]\d{2}:?\d{2}$""")
+
+    private val OFFSET_WITHOUT_COLON = Regex("""[+-]\d{4}$""")
+
+    /** `2026-08-15T16:44:13+0300` → `2026-08-15T16:44:13+03:00`. */
+    private fun normalizeOffset(value: String): String =
+        if (OFFSET_WITHOUT_COLON.containsMatchIn(value)) {
+            value.dropLast(2) + ":" + value.takeLast(2)
+        } else {
+            value
+        }
 }
 
 /**

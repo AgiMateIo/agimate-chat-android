@@ -8,8 +8,12 @@ import org.junit.Test
 import ru.agimate.mobile.data.drafts.Draft
 import ru.agimate.mobile.data.drafts.DraftStore
 import ru.agimate.mobile.data.webchat.ChatSession
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /**
  * Правило выбора стартовой сессии и разрешение входа: чистые функции, без Android.
@@ -21,7 +25,7 @@ class ChatStartSelectionTest {
 
     private fun session(
         id: String,
-        lastActivityAt: Instant? = now.minusSeconds(60),
+        lastActivityAt: Instant? = now - 60.seconds,
         closedAt: Instant? = null,
         unreadCount: Long = 0,
     ) = ChatSession(
@@ -62,12 +66,12 @@ class ChatStartSelectionTest {
 
     @Test
     fun `session exactly one hour old is not stale`() {
-        assertFalse(session("s", lastActivityAt = now.minusMillis(60 * 60 * 1000L)).isStale(now))
+        assertFalse(session("s", lastActivityAt = now - (60 * 60 * 1000L).milliseconds).isStale(now))
     }
 
     @Test
     fun `session one hour and one millisecond old is stale`() {
-        assertTrue(session("s", lastActivityAt = now.minusMillis(60 * 60 * 1000L + 1)).isStale(now))
+        assertTrue(session("s", lastActivityAt = now - (60 * 60 * 1000L + 1).milliseconds).isStale(now))
     }
 
     // --- chooseChatStart: sessions only ---
@@ -83,8 +87,8 @@ class ChatStartSelectionTest {
     @Test
     fun `newest fresh session wins`() {
         val sessions = listOf(
-            session("newest", lastActivityAt = now.minus(Duration.ofMinutes(1))),
-            session("older", lastActivityAt = now.minus(Duration.ofMinutes(10))),
+            session("newest", lastActivityAt = now - 1.minutes),
+            session("older", lastActivityAt = now - 10.minutes),
         )
 
         assertEquals(
@@ -95,12 +99,12 @@ class ChatStartSelectionTest {
 
     @Test
     fun `newest stale with another unread picks first unread in server order`() {
-        val staleAt = now.minusMillis(60 * 60 * 1000L + 1)
+        val staleAt = now - (60 * 60 * 1000L + 1).milliseconds
         val sessions = listOf(
             session("newest", lastActivityAt = staleAt),
-            session("read-later", lastActivityAt = now.minus(Duration.ofHours(2))),
-            session("unread-first", lastActivityAt = now.minus(Duration.ofHours(3)), unreadCount = 2),
-            session("unread-second", lastActivityAt = now.minus(Duration.ofHours(4)), unreadCount = 1),
+            session("read-later", lastActivityAt = now - 2.hours),
+            session("unread-first", lastActivityAt = now - 3.hours, unreadCount = 2),
+            session("unread-second", lastActivityAt = now - 4.hours, unreadCount = 1),
         )
 
         assertEquals(
@@ -111,10 +115,10 @@ class ChatStartSelectionTest {
 
     @Test
     fun `newest stale with no unread starts a draft`() {
-        val staleAt = now.minusMillis(60 * 60 * 1000L + 1)
+        val staleAt = now - (60 * 60 * 1000L + 1).milliseconds
         val sessions = listOf(
             session("newest", lastActivityAt = staleAt),
-            session("older", lastActivityAt = now.minus(Duration.ofHours(2))),
+            session("older", lastActivityAt = now - 2.hours),
         )
 
         assertEquals(
@@ -126,7 +130,7 @@ class ChatStartSelectionTest {
     @Test
     fun `stale threshold honors custom staleMillis`() {
         val sessions = listOf(
-            session("newest", lastActivityAt = now.minusMillis(5_000)),
+            session("newest", lastActivityAt = now - (5_000).milliseconds),
         )
 
         assertEquals(
@@ -249,7 +253,7 @@ class ChatStartSelectionTest {
     fun `loaded closed session draft is ignored`() {
         val sessions = listOf(
             session("fresh"),
-            session("closed", closedAt = now.minus(Duration.ofDays(1))),
+            session("closed", closedAt = now - 1.days),
         )
 
         assertEquals(

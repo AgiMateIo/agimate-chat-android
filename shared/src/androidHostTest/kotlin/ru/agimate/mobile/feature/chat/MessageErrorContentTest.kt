@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import ru.agimate.mobile.data.webchat.MessageError
-import java.time.Instant
+import kotlin.time.Instant
 
 /**
  * Чистая классификация дескриптора ошибки: матрица квоты и все worker-коды.
