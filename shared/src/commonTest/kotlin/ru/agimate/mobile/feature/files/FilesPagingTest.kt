@@ -1,8 +1,8 @@
 package ru.agimate.mobile.feature.files
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
 import ru.agimate.mobile.data.files.StoredFile
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * Ключ строки на экране файлов — `id`, и повтор роняет `LazyColumn`, а не портит порядок. Отмены

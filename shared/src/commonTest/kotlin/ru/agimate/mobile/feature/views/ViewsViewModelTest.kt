@@ -11,9 +11,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
 import ru.agimate.mobile.core.network.bodyText
 import ru.agimate.mobile.core.network.capturedRequests
 import ru.agimate.mobile.core.network.jsonResponse
@@ -25,6 +22,9 @@ import ru.agimate.mobile.data.views.AgentView
 import ru.agimate.mobile.data.views.ViewsApi
 import ru.agimate.mobile.data.views.ViewsRepository
 import ru.agimate.mobile.shared.generated.resources.*
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -48,7 +48,7 @@ class ViewsViewModelTest {
     private var contentStatus = 200
     private var contentBody = CONTENT
 
-    @Before
+    @BeforeTest
     fun setUp() {
         client = mockClient({ request ->
             val path = request.url.encodedPath
@@ -64,7 +64,7 @@ class ViewsViewModelTest {
         repository = ViewsRepository(ViewsApi(client))
     }
 
-    @After
+    @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()
     }
