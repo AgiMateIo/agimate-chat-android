@@ -2,9 +2,9 @@ package ru.agimate.mobile.core.ui.components
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Арифметика зума проверяется отдельно от Compose: руками ловится только «картинка уехала», а

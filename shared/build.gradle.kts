@@ -94,13 +94,19 @@ compose.resources {
     packageOfResClass = "ru.agimate.mobile.shared.generated.resources"
 }
 
+/**
+ * Запрещает платформенные импорты в commonMain.
+ *
+ * `coil3.*` разрешён: Coil 3 — мультиплатформенная библиотека (`coil-compose`,
+ * `coil-network-ktor3`).
+ */
 val verifyCommonPurity by tasks.registering {
     group = "verification"
     description = "Запрещает платформенные импорты в commonMain"
     val commonDir = layout.projectDirectory.dir("src/commonMain/kotlin").asFile
     doLast {
         val forbidden = Regex(
-            """^import\s+(android\.|java\.|javax\.|okhttp3\.|retrofit2\.|io\.github\.centrifugal\.|ru\.rustore\.|com\.google\.|coil3\.|org\.json\.|ru\.agimate\.mobile(\.shared)?\.(R|BuildConfig))""",
+            """^import\s+(android\.|java\.|javax\.|okhttp3\.|retrofit2\.|io\.github\.centrifugal\.|ru\.rustore\.|com\.google\.|org\.json\.|ru\.agimate\.mobile(\.shared)?\.(R|BuildConfig))""",
             RegexOption.MULTILINE,
         )
         val violations = commonDir.walkTopDown()

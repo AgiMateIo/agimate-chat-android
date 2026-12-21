@@ -1,6 +1,5 @@
 package ru.agimate.mobile.feature.chat
 
-import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -25,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ru.agimate.mobile.core.platform.LocalPlatformCapabilities
 import ru.agimate.mobile.core.ui.components.AgentAvatar
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import kotlin.math.hypot
@@ -87,7 +87,7 @@ fun ChatIntro(
 @Composable
 private fun HeroBackdrop(modifier: Modifier = Modifier) {
     val colors = AgiTheme.colors
-    val blurAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val blurAvailable = LocalPlatformCapabilities.current.blurEffects
     Box(modifier = modifier.clipToBounds()) {
         HeroDotGrid(modifier = Modifier.matchParentSize())
         val blobSize = if (blurAvailable) HERO_GLOW_SIZE else HERO_GLOW_FALLBACK_SIZE

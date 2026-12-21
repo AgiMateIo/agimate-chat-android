@@ -79,7 +79,6 @@ import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -175,11 +174,6 @@ private val READABLE_COLUMN_MAX = 768.dp
 
 /** С этой ширины экрана пузыри уже, чтобы строка не растягивалась на планшете. */
 private const val WIDE_LAYOUT_DP = 600
-
-/** Текст пузыря: 14 sp / 20 sp — общий для своих, ответов агента, ошибок и markdown. */
-@Composable
-internal fun bubbleTextStyle(): TextStyle =
-    AgiTheme.typography.body.copy(fontSize = 14.sp, lineHeight = 20.sp)
 
 /**
  * Стоит ли лента у нижнего края, когда в неё пришла новая строка.
