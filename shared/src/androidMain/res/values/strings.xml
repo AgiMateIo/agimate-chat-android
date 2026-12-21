@@ -1,0 +1,353 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Базовый язык — английский: он же запасной для любой локали, под которую нет своей папки.
+  Так же устроен и бэкенд: messages.properties английский, messages_ru.properties переопределяет.
+  Русские тексты — в values-ru/strings.xml, и обе папки обязаны быть полными: расхождение ключей
+  ловит TranslationParityTest в androidHostTest.
+-->
+<resources>
+    <!-- Действия, встречающиеся не на одном экране. -->
+    <string name="action_back">Back</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_share">Share</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_open">Open</string>
+    <string name="action_close">Close</string>
+    <string name="action_more">More</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="action_profile">Profile</string>
+
+    <!-- Рассказ о приложении перед входом -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_start">Get started</string>
+    <string name="onboarding_guide_title">Your guide to AI</string>
+    <string name="onboarding_guide_body">AgiMate helps you set up AI agents — for your business and for everyday things.</string>
+    <string name="onboarding_build_title">A ready agent, or your own</string>
+    <string name="onboarding_build_body">Take an agent that already knows the job, or build one: give it connectors to your systems and the skills it needs.</string>
+    <string name="onboarding_talk_title">Tasks live in the chat</string>
+    <string name="onboarding_talk_body">Set tasks and talk them through. Agents are proactive: they tell you what matters and remind you what is due.</string>
+
+    <!-- Настройки: язык, тема, адрес сервера -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_origin_label">Server (debug builds only)</string>
+    <string name="settings_bad_origin">That address does not look right</string>
+
+    <!-- Вход -->
+    <string name="login_tagline">Hand your routine over to AI agents</string>
+    <string name="login_intro">Intro</string>
+    <string name="login_finishing">Finishing sign-in…</string>
+    <string name="login_with_provider">Sign in with %1$s</string>
+    <string name="login_no_browser">No browser found to open the sign-in page</string>
+    <string name="login_failed_retry">Sign-in failed — try again</string>
+    <string name="login_not_finished_retry">Sign-in was not finished — try again</string>
+    <string name="login_lost">Sign-in was not finished — start again</string>
+
+    <!-- Вход по паролю и письма рядом с ним -->
+    <string name="login_email_label">Email</string>
+    <string name="login_password_label">Password</string>
+    <string name="login_submit">Sign in</string>
+    <string name="login_forgot">Forgot your password?</string>
+    <string name="login_or">or</string>
+    <string name="login_no_account">No account yet?</string>
+    <string name="login_register">Sign up</string>
+
+    <string name="password_show">Show password</string>
+    <string name="password_hide">Hide password</string>
+    <string name="password_too_short">At least %1$d characters</string>
+    <string name="password_too_long">Longer than the server takes: 72 bytes at most, and a non-Latin letter takes two of them</string>
+
+    <string name="register_title">Sign up</string>
+    <string name="register_subtitle">We send a link to the address. The password is set from the letter — and after that you sign in here.</string>
+    <string name="register_name_label">Name (optional)</string>
+    <string name="register_sent_note">If %1$s can be registered, a letter with the link is on its way. Open it, set a password, and come back here to sign in.</string>
+    <string name="register_resend">Send the letter again</string>
+
+    <string name="forgot_title">Password by mail</string>
+    <string name="forgot_subtitle">The link from the letter sets a password — both for an account that forgot one and for an account that never had one.</string>
+    <string name="forgot_sent_note">If %1$s belongs to an account, a letter with the link is on its way. Set the password from it and come back here to sign in.</string>
+
+    <string name="letter_submit">Send the letter</string>
+    <string name="letter_sent_title">Check your mail</string>
+
+    <!-- Способы входа -->
+    <string name="methods_title">Ways to sign in</string>
+    <string name="methods_password">Password</string>
+    <string name="methods_email_unknown">Address not reported</string>
+    <string name="methods_added">added %1$s</string>
+    <string name="methods_unlink">Unlink</string>
+    <string name="methods_remove_password">Remove</string>
+    <string name="methods_last_note">The only way in cannot be removed — add another one first.</string>
+    <string name="methods_add">Add a way in</string>
+    <string name="methods_link_provider">Link %1$s</string>
+    <string name="methods_add_password">Add a password</string>
+    <string name="methods_change_password">Change the password</string>
+    <string name="methods_letters_note">Every change here is announced by mail to the address of the account.</string>
+    <string name="methods_unlinked">%1$s unlinked</string>
+    <string name="methods_password_removed">Password removed</string>
+    <string name="methods_password_letter">A letter with the link is on its way to %1$s</string>
+    <string name="methods_password_changed">Password changed. The other devices were signed out.</string>
+
+    <string name="password_change_note">The other devices will be signed out; this one keeps working.</string>
+    <string name="password_current_label">Current password</string>
+    <string name="password_new_label">New password</string>
+    <string name="password_change_submit">Change the password</string>
+
+    <!-- Привязка провайдера -->
+    <string name="link_working">Finishing the link…</string>
+    <string name="link_linked">%1$s linked</string>
+    <string name="link_already_yours">%1$s was already linked</string>
+    <string name="link_taken">This %1$s account is already linked to another user</string>
+    <string name="link_occupied">Another %1$s account is already linked — unlink it first</string>
+    <string name="link_unknown_outcome">The server replied with an outcome this version does not know</string>
+    <string name="link_failed_retry">The link was not finished — try again</string>
+    <string name="link_proof_expired">The confirmation is no longer valid — start the link again</string>
+    <string name="provider_other">The provider</string>
+
+    <string name="provider_google" translatable="false">Google</string>
+    <string name="provider_yandex">Yandex</string>
+    <string name="provider_vk" translatable="false">VK</string>
+    <string name="provider_github" translatable="false">GitHub</string>
+
+    <!-- Аккаунт на проверке -->
+    <string name="pending_title">Account under review</string>
+    <string name="pending_body">You are signed in as %1$s. Access is granted by an administrator — usually within a few hours. Once it is granted, the agents will show up here on their own.</string>
+    <string name="pending_refresh">Check again</string>
+
+    <!-- Список агентов -->
+    <string name="contacts_title">Agents</string>
+    <string name="contacts_search_hint">Search</string>
+    <string name="contacts_create">Create an agent</string>
+    <string name="contacts_empty_title">No agents yet</string>
+    <string name="contacts_empty_description">An agent is an assistant with a role and a memory: it keeps your records, watches your mail, reminds you of what matters. Create the first one — after that it is just a conversation.</string>
+    <string name="contacts_not_found_title">Nothing found</string>
+    <string name="contacts_not_found_description">Try another word from the agent\'s name or description.</string>
+    <string name="contacts_agent_disabled">off</string>
+    <string name="contacts_preview_own">You: %1$s</string>
+    <string name="contacts_never_written">No messages yet</string>
+
+    <!-- Переписки агента -->
+    <string name="sessions_untitled">New conversation</string>
+    <string name="sessions_empty_preview">No messages yet</string>
+    <string name="sessions_closed">Closed</string>
+    <string name="sessions_loading">Loading sessions...</string>
+    <string name="sessions_empty">No sessions yet</string>
+    <string name="sessions_load_more">Load more</string>
+    <string name="sessions_working">working…</string>
+    <string name="sessions_rename">Rename</string>
+    <string name="sessions_rename_title">Conversation name</string>
+
+    <!-- Переписка -->
+    <string name="chat_realtime_lost">Connection lost — reconnecting</string>
+    <string name="chat_status_typing">typing…</string>
+    <string name="chat_menu">Chat menu</string>
+    <string name="chat_menu_new_session">New chat</string>
+    <string name="chat_menu_sessions">Chats</string>
+    <string name="chat_menu_close_session">Close session</string>
+    <string name="chat_header_closed">Closed %1$s</string>
+    <string name="chat_menu_files">Files</string>
+    <string name="chat_menu_views">Views</string>
+    <string name="chat_menu_rename_agent">Rename agent</string>
+    <string name="chat_rename_agent_title">Agent name</string>
+    <string name="chat_rename_session_action">Rename conversation</string>
+    <string name="chat_message_sending">sending…</string>
+    <string name="chat_agent_working">Agent is working...</string>
+    <string name="chat_attachment_generic">Attachment</string>
+    <string name="chat_draft_label">Draft</string>
+    <string name="draft_attachments_gone">Some attachments are no longer available and were removed</string>
+    <string name="chat_attachment_uploading">uploading…</string>
+    <string name="chat_recent_sessions">Recent chats</string>
+    <string name="chat_try_starters">Start with</string>
+    <string name="chat_sections_label">New chat sections</string>
+    <string name="chat_show_other_sessions">Show others</string>
+    <string name="chat_no_messages">No messages yet — say hello!</string>
+    <string name="chat_starter_from_skill">from the %1$s skill</string>
+    <string name="chat_starter_hide">Hide this suggestion</string>
+    <string name="chat_input_hint">Message</string>
+    <string name="chat_composer_closed">This session is closed. Start a new chat to continue the conversation.</string>
+    <string name="chat_composer_agent_disabled">The agent is off</string>
+    <string name="chat_stopping">Stopping...</string>
+    <string name="chat_attachments_limit">No more than five attachments in one message</string>
+    <string name="chat_attach_photo">Take a photo</string>
+    <string name="chat_attach_file">Upload from the device</string>
+    <string name="chat_attach_stored">Choose from uploaded</string>
+    <string name="cd_attach_file">Attach a file</string>
+    <string name="cd_stop">Stop</string>
+    <string name="cd_send">Send</string>
+    <string name="cd_remove">Remove</string>
+
+    <!-- Ошибки чата -->
+    <string name="chat_error_quota_plan_five_hours">You\'ve reached the 5-hour limit</string>
+    <string name="chat_error_quota_plan_week">You\'ve reached the weekly limit</string>
+    <string name="chat_error_quota_plan_other">You\'ve reached the plan limit</string>
+    <string name="chat_error_quota_cap_models_five_hours">You\'ve reached the 5-hour limit on models</string>
+    <string name="chat_error_quota_cap_models_week">You\'ve reached the weekly limit on models</string>
+    <string name="chat_error_quota_cap_models_other">You\'ve reached the limit on models</string>
+    <string name="chat_error_quota_cap_purpose_five_hours">You\'ve reached the 5-hour limit on models for %1$s</string>
+    <string name="chat_error_quota_cap_purpose_week">You\'ve reached the weekly limit on models for %1$s</string>
+    <string name="chat_error_quota_cap_purpose_other">You\'ve reached the limit on models for %1$s</string>
+    <string name="chat_error_quota_cap_tool_five_hours">You\'ve reached the 5-hour limit on the “%1$s” tool</string>
+    <string name="chat_error_quota_cap_tool_week">You\'ve reached the weekly limit on the “%1$s” tool</string>
+    <string name="chat_error_quota_cap_tool_other">You\'ve reached the limit on the “%1$s” tool</string>
+    <string name="chat_error_quota_cap_tools_five_hours">You\'ve reached the 5-hour limit on tools</string>
+    <string name="chat_error_quota_cap_tools_week">You\'ve reached the weekly limit on tools</string>
+    <string name="chat_error_quota_cap_tools_other">You\'ve reached the limit on tools</string>
+    <string name="chat_error_quota_purpose_chat">chat</string>
+    <string name="chat_error_quota_purpose_routine">routine tasks</string>
+    <string name="chat_error_quota_purpose_image">image generation</string>
+    <string name="chat_error_quota_purpose_vision">vision</string>
+    <string name="chat_error_quota_purpose_audio_in">speech recognition</string>
+    <string name="chat_error_quota_purpose_audio_out">speech synthesis</string>
+    <string name="chat_error_quota_reset">Resets at %1$s</string>
+    <string name="chat_error_quota_cap_note">The rest of your plan is still available</string>
+    <string name="chat_error_quota_action">View plans</string>
+    <string name="chat_error_step_limit">The agent exceeded its step limit and couldn\'t finish the response.</string>
+    <string name="chat_error_model_not_configured">No model is set up for this agent. Connect an LLM provider and pick a model in the agent settings.</string>
+    <string name="chat_error_model_unavailable">The model\'s provider is turned off. Turn it on or pick another model in the agent settings.</string>
+    <string name="chat_error_model_unavailable_generic">The model is unavailable. Check the agent and LLM provider settings.</string>
+    <string name="chat_error_auth_failed">The provider rejected the API key. Check it in the LLM provider settings.</string>
+    <string name="chat_error_call_failed">Couldn\'t reach the model. Please try again.</string>
+    <string name="chat_error_call_failed_status">Couldn\'t reach the model (HTTP %1$s). Please try again.</string>
+    <string name="chat_error_empty_response">The model returned an empty response. Try again or rephrase your request.</string>
+    <string name="chat_error_response_truncated">The response didn\'t fit the length limit. Try a shorter request or split it into parts.</string>
+    <string name="chat_error_response_filtered">The provider filtered the response.</string>
+    <string name="chat_error_internal">An internal error occurred while processing the message. Please try again a bit later.</string>
+
+    <!-- Просмотр изображения -->
+    <string name="viewer_load_failed">Could not load the image</string>
+    <string name="viewer_link_expired_hint">The link lives 15 minutes. Reopen the chat — a fresh one will come.</string>
+
+    <!-- Файлы: поделиться и сохранить -->
+    <string name="file_copied">Copied!</string>
+    <string name="file_opening">Opening the file…</string>
+    <string name="file_preparing">Preparing the file…</string>
+    <string name="file_saving">Saving…</string>
+    <string name="file_saved_gallery">Saved to the gallery</string>
+    <string name="file_saved_downloads">Saved to Downloads</string>
+    <string name="file_save_denied">Without access to storage there is nowhere to save</string>
+    <string name="file_not_uploaded_yet">The file has not reached the server yet</string>
+    <string name="file_chooser_share_message">Share the message</string>
+    <string name="file_chooser_share_file">Share the file</string>
+    <string name="file_chooser_open_file">Open the file</string>
+    <string name="file_clip_label">Message</string>
+    <string name="file_default_name">file</string>
+
+    <!-- Файлы пользователя -->
+    <string name="files_title">Files</string>
+    <string name="files_search_hint">Search by name</string>
+    <string name="files_search_note">Files with no name are left out of the search</string>
+    <string name="files_unnamed">Unnamed</string>
+    <string name="files_deleted">File deleted</string>
+    <string name="files_expires_soon">expires today</string>
+    <string name="files_empty_title">No files yet</string>
+    <string name="files_empty_description">Here you will find what you have sent to agents and what they have made for you.</string>
+    <string name="files_empty_session_description">Here you will find what was sent in this conversation and what the agent made in it.</string>
+    <string name="files_not_found_title">Nothing found</string>
+    <string name="files_not_found_description">Try another part of the name.</string>
+
+    <!-- Создание агента -->
+    <string name="create_agent_title">Who the agent will be</string>
+    <string name="create_agent_role_hint">The role sets the agent\'s character and habits. You can change it later.</string>
+    <string name="create_agent_name">Name</string>
+    <string name="create_agent_instructions">Instructions</string>
+    <string name="create_agent_collapse">Collapse</string>
+    <string name="create_agent_expand">Show in full</string>
+    <string name="create_agent_submit">Create and write</string>
+    <string name="create_agent_missing">The server did not return the created agent</string>
+
+    <!--
+      Язык интерфейса. Названия языков не переводятся: язык называет себя сам, и человеку,
+      открывшему список на языке, которого он не понимает, «Английский» не поможет, а English —
+      поможет.
+    -->
+    <string name="language_title">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_ru" translatable="false">Русский</string>
+    <string name="language_en" translatable="false">English</string>
+
+    <!--
+      Тема интерфейса. «Как в системе» — это отсутствие выбора, а не третье его значение.
+    -->
+    <string name="theme_title">Theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <!-- Профиль и устройства -->
+    <string name="profile_title">Profile</string>
+    <string name="profile_no_name">No name</string>
+    <string name="profile_devices">My devices</string>
+    <string name="profile_devices_empty">No devices yet</string>
+    <string name="profile_revoke_note">Notifications stop reaching a disconnected device right away, and its connection to the server drops within an hour: disconnecting hits token refresh, and the token already issued lives out its term.</string>
+    <string name="profile_this_device">this device</string>
+    <string name="profile_kind_browser">browser</string>
+    <string name="profile_kind_app">app</string>
+    <string name="profile_disconnect">Disconnect</string>
+    <string name="profile_unknown_device">Unknown device</string>
+    <string name="profile_push_on">notifications arrive</string>
+    <string name="profile_push_off">notifications do not arrive</string>
+    <string name="profile_push_off_system">notifications are off in the phone settings</string>
+    <string name="profile_push_preparing">setting up notifications</string>
+
+    <!-- Уведомления -->
+    <string name="push_channel_name">Agent messages</string>
+    <string name="push_channel_description">Agent replies and messages in conversations</string>
+    <string name="push_default_text">New message</string>
+    <string name="push_unknown_agent">Agent</string>
+
+    <!-- Время -->
+    <string name="time_today">today</string>
+    <string name="time_yesterday">yesterday</string>
+
+    <!-- Ошибки. Текст сервера, если он есть, показывается вместо этих: см. ApiException.of. -->
+    <string name="error_offline">No connection to the server</string>
+    <string name="error_bad_request">Request rejected</string>
+    <string name="error_unauthorized">You need to sign in again</string>
+    <string name="error_forbidden">Access closed</string>
+    <string name="error_not_found">Not found</string>
+    <string name="error_rate_limited">Too often — wait a moment</string>
+    <string name="error_server">The server is not responding</string>
+    <string name="error_code">The server replied with code %1$d</string>
+    <string name="error_unexpected">The request failed — a retry usually helps</string>
+    <string name="error_empty_response">The server replied with nothing</string>
+
+    <!-- Ошибки работы с файлами -->
+    <string name="error_file_too_big">The file is over 50 MB — the server will not take it</string>
+    <string name="error_file_unreadable">Could not read the file</string>
+    <string name="error_upload_rate_limited">Too many uploads in a row — try again in a minute</string>
+    <string name="error_file_prepare">Could not prepare the file</string>
+    <string name="error_file_save">Could not save the file</string>
+    <string name="error_file_create">Could not create the file</string>
+    <string name="error_photo_failed">Could not take the photo</string>
+    <string name="error_file_write">Could not write the file</string>
+    <string name="error_storage_unavailable">No access to the phone storage</string>
+    <string name="error_file_link_expired">The file link has expired — reopen the chat</string>
+    <string name="error_file_gone">The file is no longer on the server</string>
+
+    <!-- Просмотр вью коннектора -->
+    <string name="views_title">Views</string>
+    <string name="views_hint">Pages the agent\'s connections offer — its own tools\' panels and the apps an MCP server hands out. A page runs isolated and its buttons call the connection\'s tools as the agent — under its bindings and access rules.</string>
+    <string name="views_empty">No views. They come from a connection bound to this agent that offers them; an MCP connection created earlier shows its views after you test it, which re-reads its tools.</string>
+    <string name="views_open">Open</string>
+    <string name="views_reload">Reload</string>
+    <string name="views_back">All views</string>
+    <string name="views_loading">Loading the page…</string>
+    <string name="views_load_error">Could not load the page</string>
+    <string name="views_unsupported">This device cannot show views</string>
+    <string name="views_no_browser">No browser found to open the link</string>
+    <string name="views_tool_call_failed">The tool call failed</string>
+    <string name="views_crashed">The view page stopped working</string>
+    <string name="chat_view_show">Show</string>
+    <string name="chat_view_hide">Hide</string>
+    <string name="chat_view_full_screen">Full screen</string>
+    <string name="chat_view_waiting">Waiting for the result…</string>
+    <string name="chat_view_unavailable">This view is no longer available</string>
+
+    <plurals name="chat_more_starters">
+        <item quantity="one">%1$d more suggestion</item>
+        <item quantity="other">%1$d more suggestions</item>
+    </plurals>
+</resources>

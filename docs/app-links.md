@@ -69,7 +69,7 @@ integrity → App signing key certificate*. Если этого не сдела�
 
 ## 4. Включить в приложении
 
-В `app/build.gradle.kts` у флейвора `prod`:
+В `androidApp/build.gradle.kts` у флейвора `prod`:
 
 ```kotlin
 buildConfigField("boolean", "USE_APP_LINK", "true")

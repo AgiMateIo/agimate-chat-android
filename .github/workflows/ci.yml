@@ -36,15 +36,16 @@ jobs:
       # stops. CI has no Firebase project and should not have one, and the stub is enough to
       # compile — an APK built on it simply has no FCM channel.
       - name: Put the google-services stub in place
-        run: cp .github/google-services.stub.json app/google-services.json
+        run: cp .github/google-services.stub.json androidApp/google-services.json
 
-      # Lint is not decoration here: MissingTranslation is what keeps the two languages in step.
+      # Lint covers the androidApp shell: the KMP :shared module exposes no lint task, so the
+      # translation parity test in :shared:testAndroidHostTest keeps the two languages in step.
       # assembleProdRelease is the only step that runs R8: a debug build cannot see a broken or
       # missing keep rule, and 0.3.5 shipped a startup crash that existed in the minified build
       # alone. This catches shrinker-time breakage; a runtime smoke test of the minified APK is
       # still a separate, heavier decision.
       - name: Test, lint, assemble
-        run: ./gradlew testDevDebugUnitTest lintDevDebug assembleProdDebug assembleProdRelease
+        run: ./gradlew :shared:compileKotlinDesktop :shared:testAndroidHostTest :androidApp:lintDevDebug :androidApp:assembleProdDebug :androidApp:assembleProdRelease
 
       - name: Keep the reports of a failed run
         if: failure()
@@ -52,6 +53,7 @@ jobs:
         with:
           name: reports
           path: |
-            app/build/reports/
-            app/build/intermediates/lint_intermediate_text_report/
+            androidApp/build/reports/
+            shared/build/reports/
+            androidApp/build/intermediates/lint_intermediate_text_report/
           retention-days: 7

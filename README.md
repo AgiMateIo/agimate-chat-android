@@ -13,13 +13,13 @@ history of changes in [CHANGELOG.md](CHANGELOG.md). Comments in the code and eve
 ```
 ./gradlew assembleDevDebug     # points at a local backend
 ./gradlew assembleProdDebug    # points at https://api.agimate.io
-./gradlew test                 # unit tests
+./gradlew :shared:testAndroidHostTest # unit tests
 ```
 
 You need JDK 17 or newer (21 is what it is developed on) and the Android SDK with platform 37.
 Gradle brings the rest.
 
-### What the repository does not contain: `app/google-services.json`
+### What the repository does not contain: `androidApp/google-services.json`
 
 Notifications travel over two channels, and the second one is FCM. Its project is named not by a
 build field but by that file, so without it the build fails:
@@ -35,11 +35,11 @@ stopped and said what it was missing.
 There is no secret in the file — it goes into the APK whole — but it is not in git either: it ties
 the build to one particular Firebase project, and a fork should have its own. Take it from the
 Firebase console: project → "Project settings" → "Your apps" → the Android app with package
-`ru.agimate.chat` → "Download google-services.json", and put it in `app/`. One file covers both
+`ru.agimate.chat` → "Download google-services.json", and put it in `androidApp/`. One file covers both
 flavours — they share an `applicationId`.
 
 To compile and test without a Firebase project at all, copy the stub CI uses —
-`cp .github/google-services.stub.json app/google-services.json`. An app built on it has no FCM
+`cp .github/google-services.stub.json androidApp/google-services.json`. An app built on it has no FCM
 channel; the live feed over the WebSocket is unaffected.
 
 ### The RuStore push project
@@ -63,7 +63,7 @@ that is a known gap, not a misconfiguration.
 
 ### Version
 
-The version is set by hand in one place — `appVersionName` in `app/build.gradle.kts` — and it is
+The version is set by hand in one place — `appVersionName` in `androidApp/build.gradle.kts` — and it is
 semver. `versionCode` is derived from it, three digits per field: `0.3.1` → `3001`, `1.0.0` →
 `1000000`. Two numbers side by side drift apart sooner or later — you raise one and forget the
 other, and the store tells you about it after the upload.
@@ -95,14 +95,14 @@ gets no token) and in `/.well-known/assetlinks.json`, once App Links come around
 
 ## Languages
 
-The app speaks Russian and English. The base resources — `app/src/main/res/values/` — are
+The app speaks Russian and English. The base resources — `shared/src/androidMain/res/values/` — are
 **English**: they are also the fallback for any locale without a folder of its own. Russian lives in
 `values-ru/`. The backend is built the same way: `messages.properties` is English,
 `messages_ru.properties` overrides it.
 
-The language of the base resources is declared in `app/src/main/res/resources.properties`; AGP
+The language of the base resources is declared in `androidApp/src/main/res/resources.properties`; AGP
 builds `localeConfig` out of it, and that is what gives a single app its own language setting on
-Android 13+. The `localeFilters` list in `app/build.gradle.kts` cuts the AndroidX translations into
+Android 13+. The `localeFilters` list in `androidApp/build.gradle.kts` cuts the AndroidX translations into
 languages we do not have: otherwise a German phone would show German system buttons and everything
 of ours in English.
 
@@ -111,16 +111,17 @@ is kept by the system itself (`LocaleManager`), so it matches the "App language"
 settings and survives a reinstall; before Android 13 none of that exists, the choice is kept in
 SharedPreferences, and the configuration is swapped in `attachBaseContext` of both the application
 and the activity — see
-[`AppLanguages`](app/src/main/java/ru/agimate/mobile/core/ui/locale/AppLanguage.kt). That storage is
+[`AppLanguages`](shared/src/androidMain/kotlin/ru/agimate/mobile/core/ui/locale/AppLanguage.kt). That storage is
 device-protected: ordinary `SharedPreferences` do not open before the first unlock after a reboot,
 and the choice is read on every process start, including one raised by a push on a locked phone.
 
-To add a language: create `values-<code>/strings.xml`, add the code to `localeFilters` and to
-`AppLanguage`. Completeness of the translations is checked by `./gradlew lintDevDebug`
-(`MissingTranslation`).
+To add a language: create a `values-<code>/strings.xml` next to the base resources, add the
+code to `localeFilters` and to `AppLanguage`, and extend `TranslationParityTest`. That test,
+part of `./gradlew :shared:testAndroidHostTest`, keeps the base resources and `values-ru/` in
+step; `lintDevDebug` only covers the `androidApp` shell.
 
 There are no strings in the code: text meant for a person lives in resources, and models and view
-models carry a [`UiText`](app/src/main/java/ru/agimate/mobile/core/ui/text/UiText.kt) — an intent to
+models carry a [`UiText`](shared/src/androidMain/kotlin/ru/agimate/mobile/core/ui/text/UiText.kt) — an intent to
 show a string, resolved on the screen, where the locale is already known. The Russian strings left
 in the code are log labels and exception messages, which nobody sees.
 
@@ -132,7 +133,7 @@ language. Our own wording is only for the answers where the server said nothing.
 So that the backend has a chance to answer in the right language, every API request carries
 `Accept-Language`: the chosen language first, the phone's preferences after it by descending weight
 — see
-[`AcceptLanguageInterceptor`](app/src/main/java/ru/agimate/mobile/core/network/AcceptLanguageInterceptor.kt).
+[`AcceptLanguageInterceptor`](shared/src/androidMain/kotlin/ru/agimate/mobile/core/network/AcceptLanguageInterceptor.kt).
 The backend does not read it yet — it takes agent notices from `messages*.properties` by the
 `agent.response.language` deployment setting — but without the header the language choice stays half
 a decision. The file client does not send it: behind a presigned link there is file content, not
@@ -142,7 +143,7 @@ text for a person.
 
 Colours, radii and durations do not live in the app. The source is the identity repository, from
 which `design/dist/AgimateTokens.kt` is copied here into
-[`design/`](app/src/main/java/ru/agimate/mobile/design/AgimateTokens.kt). The file is generated and
+[`design/`](shared/src/androidMain/kotlin/ru/agimate/mobile/design/AgimateTokens.kt). The file is generated and
 never edited by hand: the next generation would overwrite it. A copy rather than a dependency is a
 deliberate trade: copying is visible in the diff and cannot break the mobile build at an
 unfortunate moment, but it means changing a token is an edit in three repositories. The third one,
@@ -161,7 +162,7 @@ directly. Where a role has to hand out a raw number rather than a `Shape` — th
 needs a radius, one of its corners is cut — the role hands out the number.
 
 The app's ground is assembled in
-[`Modifier.backdrop()`](app/src/main/java/ru/agimate/mobile/core/ui/theme/Backdrop.kt): the gradient
+[`Modifier.backdrop()`](shared/src/androidMain/kotlin/ru/agimate/mobile/core/ui/theme/Backdrop.kt): the gradient
 underlay and two spots of light from the `accent-glow` and `aurora-tint` tokens. One gradient is not
 enough — between its ends there are eleven brightness steps over the full height of the screen, and
 the eye does not catch a fall like that without an edge to compare against; on the web it does not
@@ -175,14 +176,14 @@ none of that, on purpose: a crawling spot would keep changing the contrast of th
 animations turned off in the system, the endless animation never starts.
 
 Product code is entitled only to the roles in
-[`AgiColors`](app/src/main/java/ru/agimate/mobile/core/ui/theme/Color.kt), not to particular paints.
+[`AgiColors`](shared/src/androidMain/kotlin/ru/agimate/mobile/core/ui/theme/Color.kt), not to particular paints.
 Four of the roles are not in the tokens: bubbles, muted fills and third-plane text — because a brand
 book does not cover a messenger, and they are mixed out of the existing roles; `accentText` —
 because the turquoise on the dark theme has a contrast of 4.32 against the background, below the
 threshold for small type.
 
 The mark is drawn in code —
-[`BrandMark`](app/src/main/java/ru/agimate/mobile/core/ui/components/BrandMark.kt) — with the same
+[`BrandMark`](shared/src/androidMain/kotlin/ru/agimate/mobile/core/ui/components/BrandMark.kt) — with the same
 outlines as the reference file in the identity repository. The component takes one paint and derives
 the facet from it with alpha: on an accent plate the caller passes white, and there is nothing
 lighter than white. The facet is a gradient of its own for each of the four shapes, with the light
@@ -192,8 +193,8 @@ one flat paint — that is how the status-bar icon and the monochrome launcher l
 the mark happens in the identity repository, not here.
 
 The app icon is a gradient slab with a warm highlight in the far corner and the white mark, faceted,
-on top ([`ic_launcher_background`](app/src/main/res/drawable/ic_launcher_background.xml),
-[`ic_launcher_foreground`](app/src/main/res/drawable/ic_launcher_foreground.xml)). It is the only
+on top ([`ic_launcher_background`](androidApp/src/main/res/drawable/ic_launcher_background.xml),
+[`ic_launcher_foreground`](androidApp/src/main/res/drawable/ic_launcher_foreground.xml)). It is the only
 place where a warm paint reaches into the identity, and it stays under the mark. The paints here are
 duplicated as hex: the resource draws the launcher in its own process and cannot reach the tokens.
 The dark theme values were taken — it is the primary one in the brand book, and switching the icon

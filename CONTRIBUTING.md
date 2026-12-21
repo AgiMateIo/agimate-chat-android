@@ -10,8 +10,8 @@ on). The build needs the Android SDK with platform 37 and targets `minSdk 26`.
 ```bash
 ./gradlew assembleDevDebug     # points at a local backend
 ./gradlew assembleProdDebug    # points at https://api.agimate.io
-./gradlew testDevDebugUnitTest
-./gradlew lintDevDebug         # this is what checks the translations are complete
+./gradlew :shared:testAndroidHostTest # unit tests, including translation parity
+./gradlew lintDevDebug         # lint on the androidApp shell
 ```
 
 The app is a client: it needs a running AgiMate backend
@@ -22,13 +22,13 @@ a registered redirect URI and will not work locally.
 
 ### Building without a Firebase project
 
-The build refuses to start without `app/google-services.json`, on purpose — an app
+The build refuses to start without `androidApp/google-services.json`, on purpose — an app
 silently built without half its notification delivery is worse than a build that stops and
 says what is missing. To compile and test without a Firebase project of your own, copy the
 stub CI uses:
 
 ```bash
-cp .github/google-services.stub.json app/google-services.json
+cp .github/google-services.stub.json androidApp/google-services.json
 ```
 
 An app built on the stub has no FCM channel. It still runs, and the live feed still
@@ -53,10 +53,12 @@ lives next to the code, written in the language it was thought in, while everyth
 person meets on the way in — the front page, the history, the contract with contributors —
 stays readable to anyone who lands here from outside.
 
-User-facing text never goes in the code. It lives in `res/values/` (English, also the
-fallback for any locale without its own folder) and `res/values-ru/`; models and view
-models carry a `UiText` instead of a string. `MissingTranslation` in `lintDevDebug` is
-what keeps the two in step.
+User-facing text never goes in the code. It lives in `shared/src/androidMain/res/values/`
+(English, also the fallback for any locale without its own folder) and
+`shared/src/androidMain/res/values-ru/` — except `app_name`, which stays in
+`androidApp/src/main/res/values/`; models and view models carry a `UiText` instead of a
+string. `TranslationParityTest` in `:shared:testAndroidHostTest` keeps the two languages in
+step; `MissingTranslation` in `lintDevDebug` covers only the `androidApp` shell.
 
 ## Commits
 

@@ -12,6 +12,9 @@ coreKtx = "1.20.0"
 activityCompose = "1.13.0"
 lifecycle = "2.11.1"
 composeBom = "2026.08.00"
+# Compose Multiplatform: рантайм для desktop-цели. На Android его не подключаем — там
+# androidx.compose.runtime приходит из BOM, и смешивать версии рано (фаза 4).
+composeMultiplatform = "1.13.0"
 navigationCompose = "2.10.2"
 browser = "1.10.0"
 # WebMessageListener проверяет origin на стороне WebView — это единственный канал, которому
@@ -57,6 +60,7 @@ androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-toolin
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+compose-runtime = { group = "org.jetbrains.compose.runtime", name = "runtime", version.ref = "composeMultiplatform" }
 
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }

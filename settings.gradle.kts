@@ -25,5 +25,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "AgiMate"
-include(":app")
+include(":androidApp")
 include(":shared")
