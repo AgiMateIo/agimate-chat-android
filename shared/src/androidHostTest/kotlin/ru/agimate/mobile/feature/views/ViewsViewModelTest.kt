@@ -24,7 +24,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import retrofit2.Retrofit
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.network.ApiJson
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.core.views.ViewExternalDomains
@@ -245,7 +245,7 @@ class ViewsViewModelTest {
         vm.onRendererGone()
 
         val crashed = vm.state.value.opened!!
-        assertEquals(uiText(R.string.views_crashed), crashed.error)
+        assertEquals(uiText(Res.string.views_crashed), crashed.error)
 
         vm.reload()
 

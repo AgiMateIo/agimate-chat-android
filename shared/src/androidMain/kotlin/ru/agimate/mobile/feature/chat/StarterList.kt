@@ -29,12 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.data.agents.Starter
 
@@ -68,7 +68,7 @@ fun StarterList(
     enabled: Boolean,
     onStarter: (Starter) -> Unit,
     onHideStarter: (Starter) -> Unit,
-    showMoreLabel: (Int) -> String,
+    showMoreLabel: @Composable (Int) -> String,
     modifier: Modifier = Modifier,
 ) {
     if (starters.isEmpty()) return
@@ -134,7 +134,7 @@ private fun StarterCard(
             if (!skill.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = stringResource(R.string.chat_starter_from_skill, skill),
+                    text = stringResource(Res.string.chat_starter_from_skill, skill),
                     style = AgiTheme.typography.caption.copy(fontSize = 12.sp),
                     color = colors.textSecondary,
                 )
@@ -156,7 +156,7 @@ private fun StarterCard(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.VisibilityOff,
-                    contentDescription = stringResource(R.string.chat_starter_hide),
+                    contentDescription = stringResource(Res.string.chat_starter_hide),
                     tint = if (enabled) colors.textTertiary else colors.textTertiary.copy(alpha = 0.5f),
                     modifier = Modifier.size(16.dp),
                 )

@@ -1,6 +1,6 @@
 package ru.agimate.mobile.core.network
 
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import java.io.IOException
@@ -22,7 +22,7 @@ sealed class ApiException(
 
     /** Нет сети или ответ не доехал. Повторяемо. */
     class Offline(cause: Throwable?) :
-        ApiException(uiText(R.string.error_offline), "offline", cause)
+        ApiException(uiText(Res.string.error_offline), "offline", cause)
 
     /**
      * 403 от control-api. У аккаунта с ролью `GUEST` так отвечает любой запрос к control-api —
@@ -81,13 +81,13 @@ sealed class ApiException(
          * тексте однажды свалила бы форматирование, и повод искали бы долго.
          */
         private fun defaultText(code: Int): UiText = when (code) {
-            400 -> uiText(R.string.error_bad_request)
-            401 -> uiText(R.string.error_unauthorized)
-            403 -> uiText(R.string.error_forbidden)
-            404 -> uiText(R.string.error_not_found)
-            429 -> uiText(R.string.error_rate_limited)
-            in 500..599 -> uiText(R.string.error_server)
-            else -> uiText(R.string.error_code, code)
+            400 -> uiText(Res.string.error_bad_request)
+            401 -> uiText(Res.string.error_unauthorized)
+            403 -> uiText(Res.string.error_forbidden)
+            404 -> uiText(Res.string.error_not_found)
+            429 -> uiText(Res.string.error_rate_limited)
+            in 500..599 -> uiText(Res.string.error_server)
+            else -> uiText(Res.string.error_code, code)
         }
     }
 }
@@ -102,7 +102,7 @@ fun Throwable.toApiException(): ApiException = when (this) {
     is ApiException -> this
     is IOException -> ApiException.Offline(this)
     else -> ApiException.Malformed(
-        text = uiText(R.string.error_unexpected),
+        text = uiText(Res.string.error_unexpected),
         message = message ?: this::class.java.simpleName,
     )
 }

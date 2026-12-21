@@ -17,9 +17,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.getString
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.network.ApiException
-import ru.agimate.mobile.core.ui.text.resolve
+import ru.agimate.mobile.core.ui.text.resolveText
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
@@ -47,7 +48,7 @@ class ViewHostController(
     private val hostContext: ViewHostContext,
     private val background: Color,
     /** Текст ошибки для страницы; серверное сообщение главнее общего. */
-    private val toolErrorText: (Throwable) -> String,
+    private val toolErrorText: suspend (Throwable) -> String,
     private val onCallTool: suspend (String, JsonObject) -> JsonObject,
     /** `null` — ссылка открыта; иначе — текст ошибки для страницы. */
     private val onOpenLink: (Uri) -> String?,
@@ -275,8 +276,8 @@ fun AgentViewHost(
                     hostContext = hostContext,
                     background = background,
                     toolErrorText = { error ->
-                        (error as? ApiException)?.text?.resolve(viewContext)
-                            ?: viewContext.getString(R.string.views_tool_call_failed)
+                        (error as? ApiException)?.text?.resolveText()
+                            ?: getString(Res.string.views_tool_call_failed)
                     },
                     onCallTool = onCallTool,
                     onOpenLink = onOpenLink,

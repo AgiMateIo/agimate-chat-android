@@ -38,12 +38,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.ErrorState
 import ru.agimate.mobile.core.ui.components.SecondaryButton
 import ru.agimate.mobile.core.ui.text.UiText
@@ -140,7 +140,7 @@ private fun DrawerHeader(onClose: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(R.string.chat_menu_sessions),
+            text = stringResource(Res.string.chat_menu_sessions),
             style = AgiTheme.typography.subtitle,
             color = colors.textPrimary,
             maxLines = 1,
@@ -155,7 +155,7 @@ private fun DrawerHeader(onClose: () -> Unit) {
         ) {
             Icon(
                 imageVector = Icons.Outlined.Close,
-                contentDescription = stringResource(R.string.action_close),
+                contentDescription = stringResource(Res.string.action_close),
                 tint = colors.textPrimary,
             )
         }
@@ -199,7 +199,7 @@ private fun DrawerBody(
         )
 
         sessionsState.loaded && sessionsEmpty -> DrawerNote(
-            text = stringResource(R.string.sessions_empty),
+            text = stringResource(Res.string.sessions_empty),
             modifier = modifier,
         )
 
@@ -224,7 +224,7 @@ private fun DrawerLoading(modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = stringResource(R.string.sessions_loading),
+            text = stringResource(Res.string.sessions_loading),
             style = AgiTheme.typography.secondary,
             color = AgiTheme.colors.textSecondary,
             textAlign = TextAlign.Center,
@@ -256,7 +256,7 @@ private fun DrawerListError(message: String, onRetry: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Text(
-            text = stringResource(R.string.action_retry),
+            text = stringResource(Res.string.action_retry),
             style = AgiTheme.typography.secondary.copy(fontWeight = FontWeight.Medium),
             color = colors.accentText,
             modifier = Modifier
@@ -329,7 +329,7 @@ private fun DrawerList(
         if (!sessionsState.endReached && !sessionsState.loadingMore) {
             item(key = "load-more") {
                 SecondaryButton(
-                    text = stringResource(R.string.sessions_load_more),
+                    text = stringResource(Res.string.sessions_load_more),
                     onClick = onLoadMore,
                     modifier = Modifier.padding(
                         horizontal = AgiTheme.spacing.md,

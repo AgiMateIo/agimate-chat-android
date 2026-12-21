@@ -2,7 +2,6 @@ package ru.agimate.mobile.feature.chat
 
 import android.content.Intent
 import android.net.Uri
-import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
@@ -33,7 +32,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.StringResource
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.toApiException
@@ -164,8 +164,8 @@ data class ChatUiState(
 
     val composerBlockedReason: UiText?
         get() = when {
-            closed -> uiText(R.string.chat_composer_closed)
-            !agentEnabled -> uiText(R.string.chat_composer_agent_disabled)
+            closed -> uiText(Res.string.chat_composer_closed)
+            !agentEnabled -> uiText(Res.string.chat_composer_agent_disabled)
             else -> null
         }
 
@@ -627,7 +627,7 @@ class ChatViewModel(
             }
             if (dead.isEmpty()) return@launch
             drafts.removeAttachments(key, dead.toSet())
-            notice(uiText(R.string.draft_attachments_gone), failed = true)
+            notice(uiText(Res.string.draft_attachments_gone), failed = true)
         }
     }
 
@@ -1243,15 +1243,18 @@ class ChatViewModel(
         val current = _state.value.attachments
         val room = AttachmentUploader.MAX_ATTACHMENTS - current.size
         if (room <= 0) {
-            _state.update { it.copy(sendError = uiText(R.string.chat_attachments_limit)) }
+            _state.update { it.copy(sendError = uiText(Res.string.chat_attachments_limit)) }
             return
         }
 
-        val accepted = uris.take(room).map { uri ->
-            uploader.describe(uri, UUID.randomUUID().toString())
+        val selected = uris.take(room)
+        viewModelScope.launch {
+            val accepted = selected.map { uri ->
+                uploader.describe(uri, UUID.randomUUID().toString())
+            }
+            // Загрузку ведёт хранилище черновиков: в его области она переживает уход с экрана.
+            drafts.attach(key, knownAgentId, accepted)
         }
-        // Загрузку ведёт хранилище черновиков: в его области она переживает уход с экрана.
-        drafts.attach(key, knownAgentId, accepted)
     }
 
     /**
@@ -1266,7 +1269,7 @@ class ChatViewModel(
         val current = _state.value.attachments
         if (current.any { it.fileId == file.id }) return
         if (current.size >= AttachmentUploader.MAX_ATTACHMENTS) {
-            _state.update { it.copy(sendError = uiText(R.string.chat_attachments_limit)) }
+            _state.update { it.copy(sendError = uiText(Res.string.chat_attachments_limit)) }
             return
         }
         drafts.attach(
@@ -1297,39 +1300,41 @@ class ChatViewModel(
     /** Текст сообщения — наружу. Вложения у сообщения свои действия, они не про текст. */
     fun shareMessage(message: ChatMessage) {
         val text = message.text?.takeIf { it.isNotBlank() } ?: return
-        handOff(sharing.shareText(text))
+        viewModelScope.launch { handOff(sharing.shareText(text)) }
     }
 
     fun copyMessage(message: ChatMessage) {
         val text = message.text?.takeIf { it.isNotBlank() } ?: return
-        sharing.copy(text)
-        if (!sharing.clipboardConfirmsItself) notice(uiText(R.string.file_copied))
+        viewModelScope.launch {
+            sharing.copy(text)
+            if (!sharing.clipboardConfirmsItself) notice(uiText(Res.string.file_copied))
+        }
     }
 
-    fun openAttachment(attachment: Attachment) = withFile(attachment, R.string.file_opening) { file ->
+    fun openAttachment(attachment: Attachment) = withFile(attachment, Res.string.file_opening) { file ->
         handOff(sharing.openFile(files.cache(file), file.mime))
         null
     }
 
-    fun shareAttachment(attachment: Attachment) = withFile(attachment, R.string.file_preparing) { file ->
+    fun shareAttachment(attachment: Attachment) = withFile(attachment, Res.string.file_preparing) { file ->
         handOff(sharing.shareFile(files.cache(file), file.mime))
         null
     }
 
-    fun saveAttachment(attachment: Attachment) = withFile(attachment, R.string.file_saving) { file ->
+    fun saveAttachment(attachment: Attachment) = withFile(attachment, Res.string.file_saving) { file ->
         uiText(
             when (files.save(file)) {
-                SavedTo.GALLERY -> R.string.file_saved_gallery
-                SavedTo.DOWNLOADS -> R.string.file_saved_downloads
+                SavedTo.GALLERY -> Res.string.file_saved_gallery
+                SavedTo.DOWNLOADS -> Res.string.file_saved_downloads
             }
         )
     }
 
     /** Разрешения на память не дали. Промолчать нельзя: нажатие осталось бы без всякого ответа. */
-    fun onSaveDenied() = notice(uiText(R.string.file_save_denied), failed = true)
+    fun onSaveDenied() = notice(uiText(Res.string.file_save_denied), failed = true)
 
     /** Снимок не состоялся: файл негде завести или камеры не нашлось. */
-    fun onPhotoFailed() = notice(uiText(R.string.error_photo_failed), failed = true)
+    fun onPhotoFailed() = notice(uiText(Res.string.error_photo_failed), failed = true)
 
     /**
      * Общая обвязка действий с файлом: скачать его нужно всем троим, и все трое делают это не
@@ -1340,12 +1345,12 @@ class ChatViewModel(
      */
     private fun withFile(
         attachment: Attachment,
-        @StringRes progress: Int,
+        progress: StringResource,
         block: suspend (RemoteFile) -> UiText?,
     ) {
         if (attachment.fileId == null) {
             // Своё сообщение, пока сервер не подтвердил отправку: файла на той стороне ещё нет.
-            notice(uiText(R.string.file_not_uploaded_yet), failed = true)
+            notice(uiText(Res.string.file_not_uploaded_yet), failed = true)
             return
         }
         // Второй тап не запускает вторую закачку: 50 МБ по мобильной сети качаются небыстро.
@@ -1388,7 +1393,7 @@ class ChatViewModel(
         }
 
         val fresh = freshUrl(attachment) ?: throw ApiException.NotFound(
-            uiText(R.string.error_file_gone),
+            uiText(Res.string.error_file_gone),
             "file $fileId v${attachment.version} gone from history",
         )
         // Вложение запоминает новый адрес: следующему действию ходить за ним второй раз незачем.
@@ -1458,7 +1463,7 @@ class ChatViewModel(
     }
 
     /** Строка о том, что происходит прямо сейчас: она и есть признак работы, гаснуть ей нельзя. */
-    private fun working(@StringRes text: Int) {
+    private fun working(text: StringResource) {
         noticeJob?.cancel()
         _state.update { it.copy(fileNotice = FileNotice(uiText(text))) }
     }

@@ -7,9 +7,9 @@ import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import androidx.annotation.RequiresApi
-import androidx.annotation.StringRes
+import org.jetbrains.compose.resources.StringResource
 import androidx.core.content.edit
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import java.util.Locale
 
 /**
@@ -24,11 +24,11 @@ import java.util.Locale
 enum class AppLanguage(
     /** BCP 47. `null` — «как в системе»: своего выбора нет, решает телефон. */
     val tag: String?,
-    @param:StringRes val titleRes: Int,
+    val titleRes: StringResource,
 ) {
-    System(null, R.string.language_system),
-    Russian("ru", R.string.language_ru),
-    English("en", R.string.language_en);
+    System(null, Res.string.language_system),
+    Russian("ru", Res.string.language_ru),
+    English("en", Res.string.language_en);
 
     companion object {
         fun of(tag: String?): AppLanguage =

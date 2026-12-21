@@ -16,7 +16,9 @@ import androidx.core.content.ContextCompat
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import org.jetbrains.compose.resources.getString
 import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.di.ApplicationContext
 
 /** Ключи, которыми переписка передаётся из уведомления в активность. */
@@ -46,15 +48,15 @@ class PushNotifier @Inject constructor(
      * Канал создаётся заранее, а не при первом уведомлении: до создания канала система показывает
      * настройки уведомлений приложения пустыми, и человек не может выключить их до первого пуша.
      */
-    fun ensureChannel() {
+    suspend fun ensureChannel() {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            context.getString(R.string.push_channel_name),
+            getString(Res.string.push_channel_name),
             // Ответ агента — то, чего человек ждёт, поэтому со звуком и всплытием.
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = context.getString(R.string.push_channel_description)
+            description = getString(Res.string.push_channel_description)
         }
         manager.createNotificationChannel(channel)
     }
@@ -63,11 +65,11 @@ class PushNotifier @Inject constructor(
     // считает `notify` незащищённым. Подавление точечное: снимать проверку нельзя, а переписывать
     // её обратно в тело ради анализатора — прятать смысл.
     @SuppressLint("MissingPermission")
-    fun show(message: PushMessage) {
+    suspend fun show(message: PushMessage) {
         if (!allowed()) return
 
         // Имя нужно и заголовку, и extra: чат, открытый из шторки, должен назваться так же.
-        val agentName = message.agentName ?: context.getString(R.string.push_unknown_agent)
+        val agentName = message.agentName ?: getString(Res.string.push_unknown_agent)
 
         val intent = Intent(context, mainActivity).apply {
             // Активность объявлена singleTask: intent приедет в onNewIntent уже запущенной, а не
@@ -85,7 +87,7 @@ class PushNotifier @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val text = message.preview ?: context.getString(R.string.push_default_text)
+        val text = message.preview ?: getString(Res.string.push_default_text)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(agentName)

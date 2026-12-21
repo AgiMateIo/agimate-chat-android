@@ -31,10 +31,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.AgentAvatar
 import ru.agimate.mobile.core.ui.components.ErrorState
 import ru.agimate.mobile.core.ui.components.PrimaryButton
@@ -86,7 +86,7 @@ private fun PresetGallery(
             .fillMaxSize()
             .backdrop()
     ) {
-        StepHeader(title = stringResource(R.string.create_agent_title), onBack = onBack)
+        StepHeader(title = stringResource(Res.string.create_agent_title), onBack = onBack)
 
         when {
             state.loading -> Column(
@@ -111,7 +111,7 @@ private fun PresetGallery(
             ) {
                 item {
                     Text(
-                        text = stringResource(R.string.create_agent_role_hint),
+                        text = stringResource(Res.string.create_agent_role_hint),
                         style = AgiTheme.typography.secondary,
                         color = colors.textSecondary,
                         modifier = Modifier.padding(bottom = AgiTheme.spacing.sm),
@@ -208,7 +208,7 @@ private fun ConfirmStep(
                 .padding(horizontal = AgiTheme.spacing.screen),
         ) {
             Text(
-                text = stringResource(R.string.create_agent_name),
+                text = stringResource(Res.string.create_agent_name),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
             )
@@ -233,15 +233,15 @@ private fun ConfirmStep(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(R.string.create_agent_instructions),
+                    text = stringResource(Res.string.create_agent_instructions),
                     style = AgiTheme.typography.caption,
                     color = colors.textTertiary,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = stringResource(
-                        if (state.instructionsExpanded) R.string.create_agent_collapse
-                        else R.string.create_agent_expand
+                        if (state.instructionsExpanded) Res.string.create_agent_collapse
+                        else Res.string.create_agent_expand
                     ),
                     style = AgiTheme.typography.caption,
                     color = colors.accent,
@@ -299,7 +299,7 @@ private fun ConfirmStep(
                 .padding(AgiTheme.spacing.screen)
         ) {
             PrimaryButton(
-                text = stringResource(R.string.create_agent_submit),
+                text = stringResource(Res.string.create_agent_submit),
                 onClick = onCreate,
                 enabled = state.name.isNotBlank(),
                 busy = state.creating,
@@ -326,7 +326,7 @@ private fun StepHeader(title: String, onBack: () -> Unit) {
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = stringResource(R.string.action_back),
+                contentDescription = stringResource(Res.string.action_back),
                 tint = colors.textPrimary,
             )
         }

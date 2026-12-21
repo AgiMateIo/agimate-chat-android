@@ -36,8 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiMotion
@@ -99,9 +99,8 @@ fun ChatSections(
     val reducedMotion = AgiTheme.reducedMotion
     val effectiveTab = if (hasStarters) tab else SectionsTab.Recents
 
-    val resources = LocalContext.current.resources
-    val moreLabel: (Int) -> String = remember(resources) {
-        { count -> resources.getQuantityString(R.plurals.chat_more_starters, count, count) }
+    val moreLabel: @Composable (Int) -> String = { count ->
+        pluralStringResource(Res.plurals.chat_more_starters, count, count)
     }
 
     LaunchedEffect(effectiveTab) {
@@ -216,7 +215,7 @@ private fun SectionsContent(
     startersEnabled: Boolean,
     canNavigate: Boolean,
     startersGeneration: Int,
-    moreLabel: (Int) -> String,
+    moreLabel: @Composable (Int) -> String,
     onSelectSession: (String) -> Unit,
     onShowSessions: () -> Unit,
     onStarter: (Starter) -> Unit,
@@ -258,7 +257,7 @@ private fun SectionsSwitch(
 ) {
     val colors = AgiTheme.colors
     val trackShape = RoundedCornerShape(SECTIONS_TAB_RADIUS)
-    val sectionsLabel = stringResource(R.string.chat_sections_label)
+    val sectionsLabel = stringResource(Res.string.chat_sections_label)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -269,14 +268,14 @@ private fun SectionsSwitch(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         SectionsTabButton(
-            text = stringResource(R.string.chat_recent_sessions),
+            text = stringResource(Res.string.chat_recent_sessions),
             selected = selected == SectionsTab.Recents,
             enabled = enabled,
             onClick = { onSelect(SectionsTab.Recents) },
             modifier = Modifier.weight(1f),
         )
         SectionsTabButton(
-            text = stringResource(R.string.chat_try_starters),
+            text = stringResource(Res.string.chat_try_starters),
             selected = selected == SectionsTab.Starters,
             enabled = enabled,
             onClick = { onSelect(SectionsTab.Starters) },
@@ -335,7 +334,7 @@ private fun RecentsPanel(
     ) {
         when {
             sessionsLoading && recentSessions.isEmpty() -> PanelNote(
-                text = stringResource(R.string.sessions_loading),
+                text = stringResource(Res.string.sessions_loading),
             )
 
             sessionsError != null && recentSessions.isEmpty() -> PanelError(
@@ -362,7 +361,7 @@ private fun RecentsPanel(
                 }
                 if (recentSessions.size > RECENT_SESSIONS || hasMoreSessions) {
                     SectionsLink(
-                        text = stringResource(R.string.chat_show_other_sessions),
+                        text = stringResource(Res.string.chat_show_other_sessions),
                         enabled = interactive,
                         onClick = onShowSessions,
                     )
@@ -412,7 +411,7 @@ private fun PanelError(
         )
         Spacer(Modifier.height(AgiTheme.spacing.xs))
         SectionsLink(
-            text = stringResource(R.string.action_retry),
+            text = stringResource(Res.string.action_retry),
             enabled = enabled,
             onClick = onRetry,
         )

@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.files.PendingAttachment
@@ -101,9 +101,9 @@ class ChatUiStateTest {
         val closedAndDisabled = ChatUiState(closed = true, agentEnabled = false)
         val disabled = ChatUiState(agentEnabled = false)
 
-        assertEquals(uiText(R.string.chat_composer_closed), closed.composerBlockedReason)
-        assertEquals(uiText(R.string.chat_composer_closed), closedAndDisabled.composerBlockedReason)
-        assertEquals(uiText(R.string.chat_composer_agent_disabled), disabled.composerBlockedReason)
+        assertEquals(uiText(Res.string.chat_composer_closed), closed.composerBlockedReason)
+        assertEquals(uiText(Res.string.chat_composer_closed), closedAndDisabled.composerBlockedReason)
+        assertEquals(uiText(Res.string.chat_composer_agent_disabled), disabled.composerBlockedReason)
         assertNull(ChatUiState().composerBlockedReason)
     }
 

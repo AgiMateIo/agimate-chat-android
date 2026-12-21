@@ -15,8 +15,8 @@ class TranslationParityTest {
 
     @Test
     fun `russian resources cover every translatable base key`() {
-        val base = translatableKeys("src/androidMain/res/values/strings.xml")
-        val ru = translatableKeys("src/androidMain/res/values-ru/strings.xml")
+        val base = translatableKeys("src/commonMain/composeResources/values/strings.xml")
+        val ru = translatableKeys("src/commonMain/composeResources/values-ru/strings.xml")
 
         val missingInRu = (base - ru).sorted()
         val extraInRu = (ru - base).sorted()

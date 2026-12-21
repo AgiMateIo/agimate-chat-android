@@ -37,8 +37,8 @@ import ru.agimate.mobile.core.ui.components.ErrorState
 import ru.agimate.mobile.core.ui.components.PrimaryButton
 import ru.agimate.mobile.core.ui.components.Skeleton
 import ru.agimate.mobile.core.ui.format.TimeFormat
-import androidx.compose.ui.res.stringResource
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.stringResource
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.backdrop
@@ -97,11 +97,11 @@ fun ContactsScreen(
                 ErrorState(message = state.error.resolve(), onRetry = onRetry)
 
             state.isEmpty -> EmptyState(
-                title = stringResource(R.string.contacts_empty_title),
-                description = stringResource(R.string.contacts_empty_description),
+                title = stringResource(Res.string.contacts_empty_title),
+                description = stringResource(Res.string.contacts_empty_description),
                 action = {
                     PrimaryButton(
-                        text = stringResource(R.string.contacts_create),
+                        text = stringResource(Res.string.contacts_create),
                         onClick = onCreateAgent,
                         modifier = Modifier.width(240.dp),
                     )
@@ -109,8 +109,8 @@ fun ContactsScreen(
             )
 
             state.visible.isEmpty() -> EmptyState(
-                title = stringResource(R.string.contacts_not_found_title),
-                description = stringResource(R.string.contacts_not_found_description),
+                title = stringResource(Res.string.contacts_not_found_title),
+                description = stringResource(Res.string.contacts_not_found_description),
             )
 
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -153,7 +153,7 @@ private fun ContactsHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.contacts_title),
+                text = stringResource(Res.string.contacts_title),
                 style = AgiTheme.typography.title,
                 color = colors.textPrimary,
                 modifier = Modifier.weight(1f),
@@ -161,7 +161,7 @@ private fun ContactsHeader(
             HeaderAction(onClick = onCreateAgent) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(R.string.contacts_create),
+                    contentDescription = stringResource(Res.string.contacts_create),
                     tint = colors.textPrimary,
                 )
             }
@@ -169,7 +169,7 @@ private fun ContactsHeader(
             HeaderAction(onClick = onProfile) {
                 Icon(
                     imageVector = Icons.Outlined.PersonOutline,
-                    contentDescription = stringResource(R.string.action_profile),
+                    contentDescription = stringResource(Res.string.action_profile),
                     tint = colors.textPrimary,
                 )
             }
@@ -184,7 +184,7 @@ private fun ContactsHeader(
                 .padding(bottom = AgiTheme.spacing.sm),
             placeholder = {
                 Text(
-                    text = stringResource(R.string.contacts_search_hint),
+                    text = stringResource(Res.string.contacts_search_hint),
                     style = AgiTheme.typography.body,
                     color = colors.textTertiary,
                 )
@@ -226,7 +226,7 @@ private fun HeaderAction(onClick: () -> Unit, content: @Composable () -> Unit) {
 private fun ConnectionBanner() {
     val colors = AgiTheme.colors
     Text(
-        text = stringResource(R.string.chat_realtime_lost),
+        text = stringResource(Res.string.chat_realtime_lost),
         style = AgiTheme.typography.caption,
         color = colors.textSecondary,
         modifier = Modifier
@@ -276,7 +276,7 @@ private fun ContactRow(
                     if (muted) {
                         Spacer(Modifier.width(AgiTheme.spacing.sm))
                         Text(
-                            text = stringResource(R.string.contacts_agent_disabled),
+                            text = stringResource(Res.string.contacts_agent_disabled),
                             style = AgiTheme.typography.caption,
                             color = colors.textTertiary,
                         )
@@ -317,7 +317,7 @@ private fun ContactRow(
 @Composable
 private fun secondaryLine(contact: Contact, draft: Draft?): AnnotatedString = when {
     // Работающий агент важнее черновика: это происходит прямо сейчас, а черновик ждёт.
-    contact.isRunning -> AnnotatedString(stringResource(R.string.chat_status_typing))
+    contact.isRunning -> AnnotatedString(stringResource(Res.string.chat_status_typing))
     draft != null -> draftLine(draft.preview.resolve())
     contact.preview != null -> {
         val text = contact.preview.displayText.resolve()
@@ -325,13 +325,13 @@ private fun secondaryLine(contact: Contact, draft: Draft?): AnnotatedString = wh
             if (contact.preview.fromAgent) {
                 text
             } else {
-                stringResource(R.string.contacts_preview_own, text)
+                stringResource(Res.string.contacts_preview_own, text)
             }
         )
     }
 
     !contact.description.isNullOrBlank() -> AnnotatedString(contact.description)
-    else -> AnnotatedString(stringResource(R.string.contacts_never_written))
+    else -> AnnotatedString(stringResource(Res.string.contacts_never_written))
 }
 
 @Composable

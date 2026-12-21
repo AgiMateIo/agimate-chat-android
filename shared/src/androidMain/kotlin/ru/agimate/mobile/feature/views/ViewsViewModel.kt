@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
@@ -120,7 +120,7 @@ class ViewsViewModel(
     fun onRendererGone() {
         _state.update { state ->
             val opened = state.opened ?: return@update state
-            state.copy(opened = opened.copy(loading = false, error = uiText(R.string.views_crashed)))
+            state.copy(opened = opened.copy(loading = false, error = uiText(Res.string.views_crashed)))
         }
     }
 

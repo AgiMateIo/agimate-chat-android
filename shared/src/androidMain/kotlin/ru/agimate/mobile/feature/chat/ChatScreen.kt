@@ -91,10 +91,11 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -106,7 +107,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import kotlinx.serialization.json.JsonObject
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.realtime.RealtimeStatus
 import ru.agimate.mobile.core.ui.components.AgentAvatar
 import ru.agimate.mobile.core.ui.components.ErrorState
@@ -418,7 +419,7 @@ fun ChatScreen(
                 exit = shrinkVertically() + fadeOut(),
             ) {
                 Text(
-                    text = stringResource(R.string.chat_realtime_lost),
+                    text = stringResource(Res.string.chat_realtime_lost),
                     style = AgiTheme.typography.caption,
                     color = colors.textSecondary,
                     modifier = Modifier
@@ -476,15 +477,8 @@ fun ChatScreen(
                         )
                         val greeting = starters?.greeting?.takeIf { it.isNotBlank() }
                         val startersList = starters?.items.orEmpty()
-                        val resources = LocalContext.current.resources
-                        val moreLabel: (Int) -> String = remember(resources) {
-                            { count ->
-                                resources.getQuantityString(
-                                    R.plurals.chat_more_starters,
-                                    count,
-                                    count,
-                                )
-                            }
+                        val moreLabel: @Composable (Int) -> String = { count ->
+                            pluralStringResource(Res.plurals.chat_more_starters, count, count)
                         }
                         when (mode) {
                             // Подсказки ещё в пути: пустой экран ждёт, чтобы плейсхолдер не
@@ -673,8 +667,8 @@ fun ChatScreen(
             key = target.name,
             title = stringResource(
                 when (target) {
-                    RenameTarget.AGENT -> R.string.chat_rename_agent_title
-                    RenameTarget.SESSION -> R.string.sessions_rename_title
+                    RenameTarget.AGENT -> Res.string.chat_rename_agent_title
+                    RenameTarget.SESSION -> Res.string.sessions_rename_title
                 }
             ),
             initial = when (target) {
@@ -832,7 +826,7 @@ private fun InlineViewCard(
             )
             Text(
                 text = stringResource(
-                    if (expanded) R.string.chat_view_hide else R.string.chat_view_show,
+                    if (expanded) Res.string.chat_view_hide else Res.string.chat_view_show,
                 ),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
@@ -848,7 +842,7 @@ private fun InlineViewCard(
             IconButton(onClick = onFullScreen) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                    contentDescription = stringResource(R.string.chat_view_full_screen),
+                    contentDescription = stringResource(Res.string.chat_view_full_screen),
                     tint = colors.textTertiary,
                 )
             }
@@ -856,9 +850,9 @@ private fun InlineViewCard(
 
         if (expanded) {
             when (phase) {
-                InlineViewPhase.Loading -> ViewCardPlaceholder(stringResource(R.string.views_loading))
+                InlineViewPhase.Loading -> ViewCardPlaceholder(stringResource(Res.string.views_loading))
                 is InlineViewPhase.AwaitingResult ->
-                    ViewCardPlaceholder(stringResource(R.string.chat_view_waiting))
+                    ViewCardPlaceholder(stringResource(Res.string.chat_view_waiting))
                 is InlineViewPhase.Ready -> key(state?.revision ?: 0) {
                     AgentViewHost(
                         content = phase.content.html,
@@ -879,11 +873,11 @@ private fun InlineViewCard(
                 }
                 is InlineViewPhase.Failed -> ViewCardMessage(
                     message = phase.message.resolve(),
-                    retry = stringResource(R.string.action_retry),
+                    retry = stringResource(Res.string.action_retry),
                     onRetry = onRetry,
                 )
                 InlineViewPhase.Unavailable -> ViewCardMessage(
-                    message = stringResource(R.string.chat_view_unavailable),
+                    message = stringResource(Res.string.chat_view_unavailable),
                     retry = null,
                     onRetry = null,
                 )
@@ -950,7 +944,7 @@ private fun ViewCardMessage(message: String, retry: String?, onRetry: (() -> Uni
 private fun SessionsLoading() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(
-            text = stringResource(R.string.sessions_loading),
+            text = stringResource(Res.string.sessions_loading),
             style = AgiTheme.typography.secondary,
             color = AgiTheme.colors.textSecondary,
         )
@@ -976,9 +970,9 @@ private fun ChatHeader(
     var menuOpen by remember { mutableStateOf(false) }
 
     val closedAt = state.closedAt
-    val baseTitle = state.sessionTitle ?: stringResource(R.string.sessions_untitled)
+    val baseTitle = state.sessionTitle ?: stringResource(Res.string.sessions_untitled)
     val closedSuffix = if (state.closed && closedAt != null) {
-        " · " + stringResource(R.string.chat_header_closed, TimeFormat.shortDateTime(closedAt))
+        " · " + stringResource(Res.string.chat_header_closed, TimeFormat.shortDateTime(closedAt))
     } else {
         ""
     }
@@ -1001,7 +995,7 @@ private fun ChatHeader(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = stringResource(R.string.action_back),
+                contentDescription = stringResource(Res.string.action_back),
                 tint = if (state.sending) colors.textTertiary else colors.textPrimary,
             )
         }
@@ -1024,7 +1018,7 @@ private fun ChatHeader(
             val renameModifier = if (canRenameSession) {
                 // Без подписи TalkBack сказал бы только «кнопка» — непонятно, что она делает.
                 Modifier.clickable(
-                    onClickLabel = stringResource(R.string.chat_rename_session_action),
+                    onClickLabel = stringResource(Res.string.chat_rename_session_action),
                 ) { onRename(RenameTarget.SESSION) }
             } else {
                 Modifier
@@ -1058,7 +1052,7 @@ private fun ChatHeader(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Menu,
-                    contentDescription = stringResource(R.string.chat_menu),
+                    contentDescription = stringResource(Res.string.chat_menu),
                     tint = colors.textPrimary,
                 )
             }
@@ -1066,7 +1060,7 @@ private fun ChatHeader(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = stringResource(R.string.chat_menu_new_session),
+                            text = stringResource(Res.string.chat_menu_new_session),
                             style = AgiTheme.typography.body,
                         )
                     },
@@ -1083,7 +1077,7 @@ private fun ChatHeader(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = stringResource(R.string.chat_menu_sessions),
+                            text = stringResource(Res.string.chat_menu_sessions),
                             style = AgiTheme.typography.body,
                         )
                     },
@@ -1109,7 +1103,7 @@ private fun ChatHeader(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = stringResource(R.string.sessions_rename),
+                                text = stringResource(Res.string.sessions_rename),
                                 style = AgiTheme.typography.body,
                             )
                         },
@@ -1119,7 +1113,7 @@ private fun ChatHeader(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = stringResource(R.string.chat_menu_files),
+                                text = stringResource(Res.string.chat_menu_files),
                                 style = AgiTheme.typography.body,
                             )
                         },
@@ -1132,7 +1126,7 @@ private fun ChatHeader(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = stringResource(R.string.chat_menu_views),
+                                    text = stringResource(Res.string.chat_menu_views),
                                     style = AgiTheme.typography.body,
                                 )
                             },
@@ -1143,7 +1137,7 @@ private fun ChatHeader(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = stringResource(R.string.chat_menu_rename_agent),
+                                    text = stringResource(Res.string.chat_menu_rename_agent),
                                     style = AgiTheme.typography.body,
                                 )
                             },
@@ -1155,7 +1149,7 @@ private fun ChatHeader(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = stringResource(R.string.chat_menu_close_session),
+                                    text = stringResource(Res.string.chat_menu_close_session),
                                     style = AgiTheme.typography.body,
                                     color = if (closeEnabled) colors.danger else colors.textTertiary,
                                 )
@@ -1280,7 +1274,7 @@ private fun MessageBubble(
                     ) {
                         Text(
                             text = if (message.pending) {
-                                stringResource(R.string.chat_message_sending)
+                                stringResource(Res.string.chat_message_sending)
                             } else {
                                 TimeFormat.messageStamp(message.createdAt)
                             },
@@ -1298,7 +1292,7 @@ private fun MessageBubble(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = stringResource(R.string.action_share),
+                                text = stringResource(Res.string.action_share),
                                 style = AgiTheme.typography.body,
                             )
                         },
@@ -1307,7 +1301,7 @@ private fun MessageBubble(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = stringResource(R.string.action_copy),
+                                text = stringResource(Res.string.action_copy),
                                 style = AgiTheme.typography.body,
                             )
                         },
@@ -1433,7 +1427,7 @@ private fun AttachmentView(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.BrokenImage,
-                            contentDescription = stringResource(R.string.viewer_load_failed),
+                            contentDescription = stringResource(Res.string.viewer_load_failed),
                             tint = colors.textTertiary,
                             modifier = Modifier.size(28.dp),
                         )
@@ -1479,7 +1473,7 @@ private fun AttachmentView(
                 )
                 Spacer(Modifier.width(AgiTheme.spacing.sm))
                 Text(
-                    text = attachment.name ?: stringResource(R.string.chat_attachment_generic),
+                    text = attachment.name ?: stringResource(Res.string.chat_attachment_generic),
                     style = AgiTheme.typography.secondary,
                     color = colors.textPrimary,
                     maxLines = 1,
@@ -1495,7 +1489,7 @@ private fun AttachmentView(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = stringResource(R.string.action_open),
+                            text = stringResource(Res.string.action_open),
                             style = AgiTheme.typography.body,
                         )
                     },
@@ -1505,7 +1499,7 @@ private fun AttachmentView(
             DropdownMenuItem(
                 text = {
                     Text(
-                        text = stringResource(R.string.action_save),
+                        text = stringResource(Res.string.action_save),
                         style = AgiTheme.typography.body,
                     )
                 },
@@ -1514,7 +1508,7 @@ private fun AttachmentView(
             DropdownMenuItem(
                 text = {
                     Text(
-                        text = stringResource(R.string.action_share),
+                        text = stringResource(Res.string.action_share),
                         style = AgiTheme.typography.body,
                     )
                 },
@@ -1593,7 +1587,7 @@ private fun TypingBubble(modifier: Modifier = Modifier) {
             TypingDots()
             Spacer(Modifier.width(AgiTheme.spacing.sm))
             Text(
-                text = stringResource(R.string.chat_agent_working),
+                text = stringResource(Res.string.chat_agent_working),
                 style = AgiTheme.typography.caption.copy(fontSize = 12.sp),
                 color = colors.textSecondary,
             )
@@ -1653,7 +1647,7 @@ private fun OlderPageError(message: String, onRetry: () -> Unit) {
         )
         Spacer(Modifier.height(AgiTheme.spacing.sm))
         SecondaryButton(
-            text = stringResource(R.string.action_retry),
+            text = stringResource(Res.string.action_retry),
             onClick = onRetry,
         )
     }
@@ -1787,7 +1781,7 @@ private fun Composer(
                 ) {
                     if (state.input.isEmpty()) {
                         Text(
-                            text = stringResource(R.string.chat_input_hint),
+                            text = stringResource(Res.string.chat_input_hint),
                             style = AgiTheme.typography.body.copy(fontSize = COMPOSER_TEXT_SIZE),
                             color = colors.textTertiary,
                         )
@@ -1826,7 +1820,7 @@ private fun Composer(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Add,
-                                contentDescription = stringResource(R.string.cd_attach_file),
+                                contentDescription = stringResource(Res.string.cd_attach_file),
                                 tint = if (state.sending) colors.textTertiary else colors.textSecondary,
                             )
                         }
@@ -1837,16 +1831,16 @@ private fun Composer(
                             // Снимать может быть нечем — тогда пункта нет вовсе, а не «нажми и узнай».
                             onTakePhoto?.let { take ->
                                 AttachAction(
-                                    textRes = R.string.chat_attach_photo,
+                                    textRes = Res.string.chat_attach_photo,
                                     enabled = !state.sending,
                                 ) { attachMenu = false; take() }
                             }
                             AttachAction(
-                                textRes = R.string.chat_attach_file,
+                                textRes = Res.string.chat_attach_file,
                                 enabled = !state.sending,
                             ) { attachMenu = false; onAttachFile() }
                             AttachAction(
-                                textRes = R.string.chat_attach_stored,
+                                textRes = Res.string.chat_attach_stored,
                                 enabled = !state.sending,
                             ) { attachMenu = false; onPickStored() }
                         }
@@ -1903,7 +1897,7 @@ private fun Composer(
                         } else {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.Send,
-                                contentDescription = stringResource(R.string.cd_send),
+                                contentDescription = stringResource(Res.string.cd_send),
                                 tint = if (state.canSend) colors.onAction else colors.textTertiary,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -1940,7 +1934,7 @@ private fun StopAction(
         )
         Spacer(Modifier.width(AgiTheme.spacing.xs))
         Text(
-            text = stringResource(if (stopping) R.string.chat_stopping else R.string.cd_stop),
+            text = stringResource(if (stopping) Res.string.chat_stopping else Res.string.cd_stop),
             style = AgiTheme.typography.secondary,
             color = tint,
         )
@@ -1948,7 +1942,7 @@ private fun StopAction(
 }
 
 @Composable
-private fun AttachAction(textRes: Int, enabled: Boolean = true, onClick: () -> Unit) {
+private fun AttachAction(textRes: StringResource, enabled: Boolean = true, onClick: () -> Unit) {
     DropdownMenuItem(
         enabled = enabled,
         text = { Text(text = stringResource(textRes), style = AgiTheme.typography.body) },
@@ -1983,7 +1977,7 @@ private fun PendingAttachmentChip(
     val colors = AgiTheme.colors
     val status = when {
         attachment.error != null -> attachment.error.resolve()
-        attachment.uploading -> stringResource(R.string.chat_attachment_uploading)
+        attachment.uploading -> stringResource(Res.string.chat_attachment_uploading)
         else -> null
     }
     Row(
@@ -1997,7 +1991,7 @@ private fun PendingAttachmentChip(
             Text(
                 // У файла с сервера имени может не быть вовсе — ни у фото из мессенджера, ни у
                 // картинки, которую нарисовал агент.
-                text = attachment.name.ifBlank { stringResource(R.string.chat_attachment_generic) },
+                text = attachment.name.ifBlank { stringResource(Res.string.chat_attachment_generic) },
                 style = AgiTheme.typography.secondary,
                 color = colors.textPrimary,
                 maxLines = 1,
@@ -2021,7 +2015,7 @@ private fun PendingAttachmentChip(
         ) {
             Icon(
                 imageVector = Icons.Outlined.Close,
-                contentDescription = stringResource(R.string.cd_remove),
+                contentDescription = stringResource(Res.string.cd_remove),
                 tint = if (removeEnabled) colors.textSecondary else colors.textTertiary,
                 modifier = Modifier.size(16.dp),
             )

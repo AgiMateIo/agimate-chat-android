@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.network.ApiException
@@ -127,7 +127,7 @@ class ProviderLinking @Inject constructor(
         pending.set(null)
     }
 
-    fun failed(text: UiText = uiText(R.string.link_failed_retry)) {
+    fun failed(text: UiText = uiText(Res.string.link_failed_retry)) {
         pending.set(null)
         _state.value = LinkState.Failed(text)
     }
@@ -174,7 +174,7 @@ class ProviderLinking @Inject constructor(
                 _state.value = LinkState.Failed(
                     when (val failure = e.toApiException()) {
                         // Просрочено, потрачено или подделано — круг придётся пройти заново.
-                        is ApiException.Forbidden -> uiText(R.string.link_proof_expired)
+                        is ApiException.Forbidden -> uiText(Res.string.link_proof_expired)
                         else -> failure.text
                     }
                 )

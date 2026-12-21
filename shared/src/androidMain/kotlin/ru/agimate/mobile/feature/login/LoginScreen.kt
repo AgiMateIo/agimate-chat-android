@@ -29,7 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,7 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ru.agimate.mobile.LoginPhase
 import ru.agimate.mobile.LoginUiState
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.auth.AuthProvider
 import ru.agimate.mobile.core.ui.components.AuthField
 import ru.agimate.mobile.core.ui.components.BrandMark
@@ -111,7 +111,7 @@ fun LoginScreen(
             Spacer(Modifier.height(AgiTheme.spacing.sm))
 
             Text(
-                text = stringResource(R.string.login_tagline),
+                text = stringResource(Res.string.login_tagline),
                 style = AgiTheme.typography.secondary,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center,
@@ -131,7 +131,7 @@ fun LoginScreen(
                     )
                     Spacer(Modifier.height(AgiTheme.spacing.md))
                     Text(
-                        text = stringResource(R.string.login_finishing),
+                        text = stringResource(Res.string.login_finishing),
                         style = AgiTheme.typography.secondary,
                         color = colors.textSecondary,
                     )
@@ -140,7 +140,7 @@ fun LoginScreen(
                 AuthField(
                     value = form.email,
                     onValueChange = viewModel::onEmail,
-                    label = stringResource(R.string.login_email_label),
+                    label = stringResource(Res.string.login_email_label),
                     keyboardType = KeyboardType.Email,
                     enabled = !form.busy,
                 )
@@ -150,7 +150,7 @@ fun LoginScreen(
                 PasswordField(
                     value = form.password,
                     onValueChange = viewModel::onPassword,
-                    label = stringResource(R.string.login_password_label),
+                    label = stringResource(Res.string.login_password_label),
                     imeAction = ImeAction.Go,
                     enabled = !form.busy,
                     onImeAction = submit,
@@ -169,7 +169,7 @@ fun LoginScreen(
                 Spacer(Modifier.height(AgiTheme.spacing.md))
 
                 PrimaryButton(
-                    text = stringResource(R.string.login_submit),
+                    text = stringResource(Res.string.login_submit),
                     onClick = submit,
                     enabled = form.canSubmit,
                     busy = form.busy,
@@ -180,14 +180,14 @@ fun LoginScreen(
                 if (mailAvailable) {
                     Spacer(Modifier.height(AgiTheme.spacing.md))
                     TextLink(
-                        text = stringResource(R.string.login_forgot),
+                        text = stringResource(Res.string.login_forgot),
                         onClick = onForgotPassword,
                     )
                 }
 
                 Spacer(Modifier.height(AgiTheme.spacing.xl))
 
-                Divider(text = stringResource(R.string.login_or))
+                Divider(text = stringResource(Res.string.login_or))
 
                 Spacer(Modifier.height(AgiTheme.spacing.lg))
 
@@ -198,8 +198,8 @@ fun LoginScreen(
                     AuthProvider.offered.forEach { provider ->
                         SecondaryButton(
                             text = stringResource(
-                                R.string.login_with_provider,
-                                stringResource(provider.titleRes),
+                                Res.string.login_with_provider,
+                                stringResource(provider.title),
                             ),
                             enabled = state.phase == LoginPhase.Idle && !form.busy,
                             onClick = { onProvider(provider) },
@@ -215,13 +215,13 @@ fun LoginScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = stringResource(R.string.login_no_account),
+                            text = stringResource(Res.string.login_no_account),
                             style = AgiTheme.typography.secondary,
                             color = colors.textSecondary,
                         )
                         Spacer(Modifier.width(AgiTheme.spacing.xs))
                         TextLink(
-                            text = stringResource(R.string.login_register),
+                            text = stringResource(Res.string.login_register),
                             onClick = onRegister,
                         )
                     }
@@ -264,7 +264,7 @@ fun LoginScreen(
                 )
                 Spacer(Modifier.width(AgiTheme.spacing.xs))
                 Text(
-                    text = stringResource(R.string.login_intro),
+                    text = stringResource(Res.string.login_intro),
                     style = AgiTheme.typography.action,
                     color = colors.textSecondary,
                 )
@@ -279,7 +279,7 @@ fun LoginScreen(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Settings,
-                    contentDescription = stringResource(R.string.settings_title),
+                    contentDescription = stringResource(Res.string.settings_title),
                     tint = colors.textSecondary,
                     modifier = Modifier.size(22.dp),
                 )

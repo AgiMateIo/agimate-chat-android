@@ -1,7 +1,6 @@
 package ru.agimate.mobile.feature.files
 
 import android.content.Intent
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -19,7 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.StringResource
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.toApiException
@@ -174,7 +174,7 @@ class FilesViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 repository.delete(file.id)
-                notice(uiText(R.string.files_deleted))
+                notice(uiText(Res.string.files_deleted))
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 // Файла и так нет — это успех, а не отказ.
@@ -185,27 +185,27 @@ class FilesViewModel @Inject constructor(
         }
     }
 
-    fun open(file: StoredFile) = withFile(file, R.string.file_opening) { remote ->
+    fun open(file: StoredFile) = withFile(file, Res.string.file_opening) { remote ->
         handOff(sharing.openFile(store.cache(remote), remote.mime))
         null
     }
 
-    fun share(file: StoredFile) = withFile(file, R.string.file_preparing) { remote ->
+    fun share(file: StoredFile) = withFile(file, Res.string.file_preparing) { remote ->
         handOff(sharing.shareFile(store.cache(remote), remote.mime))
         null
     }
 
-    fun save(file: StoredFile) = withFile(file, R.string.file_saving) { remote ->
+    fun save(file: StoredFile) = withFile(file, Res.string.file_saving) { remote ->
         uiText(
             when (store.save(remote)) {
-                SavedTo.GALLERY -> R.string.file_saved_gallery
-                SavedTo.DOWNLOADS -> R.string.file_saved_downloads
+                SavedTo.GALLERY -> Res.string.file_saved_gallery
+                SavedTo.DOWNLOADS -> Res.string.file_saved_downloads
             }
         )
     }
 
     /** Разрешения на память не дали. Промолчать нельзя: нажатие осталось бы без ответа. */
-    fun onSaveDenied() = notice(uiText(R.string.file_save_denied), failed = true)
+    fun onSaveDenied() = notice(uiText(Res.string.file_save_denied), failed = true)
 
     /**
      * Картинка не нарисовалась. Почти всегда это протухшая за пятнадцать минут подпись, а не
@@ -249,7 +249,7 @@ class FilesViewModel @Inject constructor(
      */
     private fun withFile(
         file: StoredFile,
-        @StringRes progress: Int,
+        progress: StringResource,
         block: suspend (RemoteFile) -> UiText?,
     ) {
         if (fileJob?.isActive == true) return
@@ -287,7 +287,7 @@ class FilesViewModel @Inject constructor(
         }
 
         val fresh = freshUrl(file) ?: throw ApiException.NotFound(
-            uiText(R.string.error_file_gone),
+            uiText(Res.string.error_file_gone),
             "file ${file.id} gone from listing",
         )
         // Строка запоминает новый адрес: следующему действию ходить за ним второй раз незачем.
@@ -323,7 +323,7 @@ class FilesViewModel @Inject constructor(
     }
 
     /** Строка о том, что происходит прямо сейчас: она и есть признак работы, гаснуть ей нельзя. */
-    private fun working(@StringRes text: Int) {
+    private fun working(text: StringResource) {
         noticeJob?.cancel()
         _state.update { it.copy(notice = FileNotice(uiText(text))) }
     }

@@ -47,11 +47,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.EmptyState
 import ru.agimate.mobile.core.ui.components.ErrorState
 import ru.agimate.mobile.core.ui.format.TimeFormat
@@ -134,15 +135,15 @@ fun FilesScreen(
                     ErrorState(message = state.error.resolve(), onRetry = onRetry)
 
                 !state.loading && state.files.isEmpty() && state.query.isNotBlank() -> EmptyState(
-                    title = stringResource(R.string.files_not_found_title),
-                    description = stringResource(R.string.files_not_found_description),
+                    title = stringResource(Res.string.files_not_found_title),
+                    description = stringResource(Res.string.files_not_found_description),
                 )
 
                 !state.loading && state.files.isEmpty() -> EmptyState(
-                    title = stringResource(R.string.files_empty_title),
+                    title = stringResource(Res.string.files_empty_title),
                     description = stringResource(
-                        if (state.sessionScoped) R.string.files_empty_session_description
-                        else R.string.files_empty_description
+                        if (state.sessionScoped) Res.string.files_empty_session_description
+                        else Res.string.files_empty_description
                     ),
                 )
 
@@ -191,13 +192,13 @@ private fun FilesHeader(query: String, onBack: () -> Unit, onQueryChange: (Strin
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back),
+                    contentDescription = stringResource(Res.string.action_back),
                     tint = colors.textPrimary,
                 )
             }
             Spacer(Modifier.width(AgiTheme.spacing.xs))
             Text(
-                text = stringResource(R.string.files_title),
+                text = stringResource(Res.string.files_title),
                 style = AgiTheme.typography.subtitle,
                 color = colors.textPrimary,
             )
@@ -212,7 +213,7 @@ private fun FilesHeader(query: String, onBack: () -> Unit, onQueryChange: (Strin
                 .padding(horizontal = AgiTheme.spacing.xs),
             placeholder = {
                 Text(
-                    text = stringResource(R.string.files_search_hint),
+                    text = stringResource(Res.string.files_search_hint),
                     style = AgiTheme.typography.body,
                     color = colors.textTertiary,
                 )
@@ -241,7 +242,7 @@ private fun FilesHeader(query: String, onBack: () -> Unit, onQueryChange: (Strin
         // нарисованной агентом картинки имени нет вовсе — из выдачи они пропадают целиком.
         if (query.isNotBlank()) {
             Text(
-                text = stringResource(R.string.files_search_note),
+                text = stringResource(Res.string.files_search_note),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
                 modifier = Modifier.padding(
@@ -307,7 +308,7 @@ private fun FileRow(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                text = file.name ?: stringResource(R.string.files_unnamed),
+                text = file.name ?: stringResource(Res.string.files_unnamed),
                 style = AgiTheme.typography.body,
                 color = colors.textPrimary,
                 maxLines = 1,
@@ -324,7 +325,7 @@ private fun FileRow(
                 if (file.expiresSoon()) {
                     Spacer(Modifier.width(AgiTheme.spacing.sm))
                     Text(
-                        text = stringResource(R.string.files_expires_soon),
+                        text = stringResource(Res.string.files_expires_soon),
                         style = AgiTheme.typography.caption,
                         color = colors.danger,
                     )
@@ -341,22 +342,22 @@ private fun FileRow(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.MoreVert,
-                    contentDescription = stringResource(R.string.action_more),
+                    contentDescription = stringResource(Res.string.action_more),
                     tint = colors.textSecondary,
                 )
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                MenuAction(R.string.action_open) { menuOpen = false; actions.onOpen(file) }
-                MenuAction(R.string.action_save) { menuOpen = false; actions.onSave(file) }
-                MenuAction(R.string.action_share) { menuOpen = false; actions.onShare(file) }
-                MenuAction(R.string.action_delete) { menuOpen = false; actions.onDelete(file) }
+                MenuAction(Res.string.action_open) { menuOpen = false; actions.onOpen(file) }
+                MenuAction(Res.string.action_save) { menuOpen = false; actions.onSave(file) }
+                MenuAction(Res.string.action_share) { menuOpen = false; actions.onShare(file) }
+                MenuAction(Res.string.action_delete) { menuOpen = false; actions.onDelete(file) }
             }
         }
     }
 }
 
 @Composable
-private fun MenuAction(textRes: Int, onClick: () -> Unit) {
+private fun MenuAction(textRes: StringResource, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(text = stringResource(textRes), style = AgiTheme.typography.body) },
         onClick = onClick,

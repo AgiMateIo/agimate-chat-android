@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.realtime.RealtimeEvent
 import ru.agimate.mobile.core.realtime.RealtimeEventsSource
@@ -150,7 +150,7 @@ class AgentViewViewModel(
     /** Рендерер упал: ошибка и повтор, приложение живо. */
     fun onRendererGone() {
         _state.update {
-            it.copy(loading = false, error = uiText(R.string.views_crashed))
+            it.copy(loading = false, error = uiText(Res.string.views_crashed))
         }
     }
 

@@ -14,10 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.BrandMark
 import ru.agimate.mobile.core.ui.components.PrimaryButton
 import ru.agimate.mobile.core.ui.components.SecondaryButton
@@ -56,7 +56,7 @@ fun PendingApprovalScreen(
             Spacer(Modifier.height(AgiTheme.spacing.xl))
 
             Text(
-                text = stringResource(R.string.pending_title),
+                text = stringResource(Res.string.pending_title),
                 style = AgiTheme.typography.title,
                 color = colors.textPrimary,
                 textAlign = TextAlign.Center,
@@ -66,7 +66,7 @@ fun PendingApprovalScreen(
 
             Text(
                 text = stringResource(
-                    R.string.pending_body,
+                    Res.string.pending_body,
                     displayName.ifBlank { email.orEmpty() },
                 ),
                 style = AgiTheme.typography.body,
@@ -77,7 +77,7 @@ fun PendingApprovalScreen(
             Spacer(Modifier.height(AgiTheme.spacing.xxl))
 
             PrimaryButton(
-                text = stringResource(R.string.pending_refresh),
+                text = stringResource(Res.string.pending_refresh),
                 onClick = onRefresh,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -87,7 +87,7 @@ fun PendingApprovalScreen(
             // Список входов открыт и до одобрения: потерявшему телефон отзыв нужен раньше, чем
             // администратор дойдёт до заявки.
             SecondaryButton(
-                text = stringResource(R.string.profile_devices),
+                text = stringResource(Res.string.profile_devices),
                 onClick = onDevices,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -95,7 +95,7 @@ fun PendingApprovalScreen(
             Spacer(Modifier.height(AgiTheme.spacing.md))
 
             SecondaryButton(
-                text = stringResource(R.string.action_sign_out),
+                text = stringResource(Res.string.action_sign_out),
                 onClick = onSignOut,
                 modifier = Modifier.fillMaxWidth(),
             )

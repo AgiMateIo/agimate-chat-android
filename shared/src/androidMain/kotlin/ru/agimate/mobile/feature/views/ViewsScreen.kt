@@ -35,11 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.EmptyState
 import ru.agimate.mobile.core.ui.components.ErrorState
 import ru.agimate.mobile.core.ui.components.Skeleton
@@ -120,14 +120,14 @@ private fun ViewsHeader(agentName: String, onBack: () -> Unit) {
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = stringResource(R.string.action_back),
+                contentDescription = stringResource(Res.string.action_back),
                 tint = AgiTheme.colors.textPrimary,
             )
         }
         Spacer(Modifier.width(AgiTheme.spacing.xs))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.views_title),
+                text = stringResource(Res.string.views_title),
                 style = AgiTheme.typography.subtitle,
                 color = AgiTheme.colors.textPrimary,
             )
@@ -152,7 +152,7 @@ private fun ViewsList(
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            text = stringResource(R.string.views_hint),
+            text = stringResource(Res.string.views_hint),
             style = AgiTheme.typography.secondary,
             color = AgiTheme.colors.textSecondary,
             modifier = Modifier.padding(
@@ -189,8 +189,8 @@ private fun ViewsList(
                 )
 
                 state.views.isEmpty() -> EmptyState(
-                    title = stringResource(R.string.views_title),
-                    description = stringResource(R.string.views_empty),
+                    title = stringResource(Res.string.views_title),
+                    description = stringResource(Res.string.views_empty),
                 )
 
                 else -> LazyColumn(
@@ -241,7 +241,7 @@ private fun ViewCard(view: AgentView, onOpen: () -> Unit) {
         IconButton(onClick = onOpen) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                contentDescription = stringResource(R.string.views_open),
+                contentDescription = stringResource(Res.string.views_open),
                 tint = colors.accent,
             )
         }
@@ -267,7 +267,7 @@ private fun OpenedHeader(view: AgentView, onBack: () -> Unit, onReload: () -> Un
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = stringResource(R.string.views_back),
+                contentDescription = stringResource(Res.string.views_back),
                 tint = colors.textPrimary,
             )
         }
@@ -305,7 +305,7 @@ private fun OpenedHeader(view: AgentView, onBack: () -> Unit, onReload: () -> Un
             )
             Spacer(Modifier.width(AgiTheme.spacing.xs))
             Text(
-                text = stringResource(R.string.views_reload),
+                text = stringResource(Res.string.views_reload),
                 style = AgiTheme.typography.caption,
                 color = colors.accent,
                 maxLines = 1,
@@ -347,7 +347,7 @@ private fun OpenedBody(
             opened.error != null -> ErrorState(
                 message = opened.error.resolve(),
                 onRetry = onReload,
-                retryText = stringResource(R.string.views_reload),
+                retryText = stringResource(Res.string.views_reload),
             )
 
             opened.loading -> PageLoading()
@@ -356,14 +356,14 @@ private fun OpenedBody(
                 val content = opened.content
                 when {
                     content == null -> ErrorState(
-                        message = stringResource(R.string.views_load_error),
+                        message = stringResource(Res.string.views_load_error),
                         onRetry = onReload,
-                        retryText = stringResource(R.string.views_reload),
+                        retryText = stringResource(Res.string.views_reload),
                     )
 
                     !webViewSupported -> EmptyState(
-                        title = stringResource(R.string.views_title),
-                        description = stringResource(R.string.views_unsupported),
+                        title = stringResource(Res.string.views_title),
+                        description = stringResource(Res.string.views_unsupported),
                     )
 
                     else -> key(opened.revision) {
@@ -402,7 +402,7 @@ private fun PageLoading() {
         )
         Spacer(Modifier.height(AgiTheme.spacing.xl))
         Text(
-            text = stringResource(R.string.views_loading),
+            text = stringResource(Res.string.views_loading),
             style = AgiTheme.typography.secondary,
             color = AgiTheme.colors.textSecondary,
         )

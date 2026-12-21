@@ -28,8 +28,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Shape
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.backdrop
-import androidx.compose.ui.res.stringResource
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.stringResource
+import ru.agimate.mobile.shared.generated.resources.*
 
 @Composable
 fun FullScreenLoading(modifier: Modifier = Modifier) {
@@ -99,7 +99,7 @@ fun ErrorState(
     message: String,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    retryText: String = stringResource(R.string.action_retry),
+    retryText: String = stringResource(Res.string.action_retry),
 ) {
     Column(
         modifier = modifier

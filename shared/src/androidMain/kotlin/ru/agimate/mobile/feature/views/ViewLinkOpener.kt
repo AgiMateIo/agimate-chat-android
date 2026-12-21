@@ -5,8 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.stringResource
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.auth.CustomTabs
 import ru.agimate.mobile.core.ui.theme.DarkColors
 import ru.agimate.mobile.core.ui.theme.LightColors
@@ -21,7 +21,7 @@ import ru.agimate.mobile.core.ui.theme.LightColors
 @Composable
 fun rememberViewLinkOpener(): (Uri) -> String? {
     val context = LocalContext.current
-    val noBrowser = stringResource(R.string.views_no_browser)
+    val noBrowser = stringResource(Res.string.views_no_browser)
     return remember(context, noBrowser) {
         { uri ->
             val external = uri.scheme.equals("https", ignoreCase = true) &&

@@ -2,7 +2,7 @@ package ru.agimate.mobile.core.network
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.uiText
 
 /** Успешный ответ обоих сервисов всегда завёрнут: `{"response": …}`. */
@@ -38,7 +38,7 @@ data class PageEnvelope<T>(
  * а не «пусто»: списки приходят массивом, страницы — конвертом, и `null` там не бывает.
  */
 fun <T> ApiEnvelope<T>.unwrap(what: String): T = response ?: throw ApiException.Malformed(
-    text = uiText(R.string.error_empty_response),
+    text = uiText(Res.string.error_empty_response),
     // Метка запроса не переводится: она нужна тому, кто читает логи, а не тому, кто читает экран.
     message = "empty response: $what",
 )

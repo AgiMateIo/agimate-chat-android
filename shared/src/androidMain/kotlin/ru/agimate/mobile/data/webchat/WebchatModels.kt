@@ -1,6 +1,6 @@
 package ru.agimate.mobile.data.webchat
 
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.views.ToolCallDescriptor
@@ -21,7 +21,7 @@ data class MessagePreview(
     val displayText: UiText
         get() = when {
             !text.isNullOrBlank() -> uiText(text)
-            hasAttachments -> uiText(R.string.chat_attachment_generic)
+            hasAttachments -> uiText(Res.string.chat_attachment_generic)
             else -> uiText("")
         }
 

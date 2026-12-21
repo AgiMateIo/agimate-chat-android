@@ -2,9 +2,9 @@ package ru.agimate.mobile.core.ui.theme
 
 import android.content.Context
 import android.content.res.Configuration
-import androidx.annotation.StringRes
+import org.jetbrains.compose.resources.StringResource
 import androidx.core.content.edit
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 
 /**
  * Тема интерфейса.
@@ -15,11 +15,11 @@ import ru.agimate.mobile.shared.R
 enum class AppTheme(
     /** `null` — «как в системе»: своего выбора нет, решает телефон. */
     val tag: String?,
-    @param:StringRes val titleRes: Int,
+    val titleRes: StringResource,
 ) {
-    System(null, R.string.theme_system),
-    Light("light", R.string.theme_light),
-    Dark("dark", R.string.theme_dark);
+    System(null, Res.string.theme_system),
+    Light("light", Res.string.theme_light),
+    Dark("dark", Res.string.theme_dark);
 
     companion object {
         fun of(tag: String?): AppTheme = entries.firstOrNull { it.tag != null && it.tag == tag } ?: System

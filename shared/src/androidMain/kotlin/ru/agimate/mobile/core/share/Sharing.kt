@@ -6,11 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import androidx.annotation.StringRes
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.di.ApplicationContext
 
 /**
@@ -31,32 +32,32 @@ class Sharing @Inject constructor(
     val clipboardConfirmsItself: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-    fun copy(text: String) {
+    suspend fun copy(text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val label = context.getString(R.string.file_clip_label)
+        val label = getString(Res.string.file_clip_label)
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     }
 
-    fun shareText(text: String): Intent = chooser(
+    suspend fun shareText(text: String): Intent = chooser(
         Intent(Intent.ACTION_SEND)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, text),
-        title = R.string.file_chooser_share_message,
+        title = Res.string.file_chooser_share_message,
     )
 
-    fun shareFile(uri: Uri, mime: String?): Intent = chooser(
+    suspend fun shareFile(uri: Uri, mime: String?): Intent = chooser(
         Intent(Intent.ACTION_SEND)
             .setType(mime ?: ANY_TYPE)
             .putExtra(Intent.EXTRA_STREAM, uri)
             .grantRead(uri),
-        title = R.string.file_chooser_share_file,
+        title = Res.string.file_chooser_share_file,
     )
 
-    fun openFile(uri: Uri, mime: String?): Intent = chooser(
+    suspend fun openFile(uri: Uri, mime: String?): Intent = chooser(
         Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, mime ?: ANY_TYPE)
             .grantRead(uri),
-        title = R.string.file_chooser_open_file,
+        title = Res.string.file_chooser_open_file,
     )
 
     /**
@@ -76,8 +77,8 @@ class Sharing @Inject constructor(
      * Всегда через диалог выбора: приложения, умеющего открыть этот тип, может не найтись вовсе, и
      * тогда диалог честно скажет об этом, а прямой запуск свалился бы исключением.
      */
-    private fun chooser(intent: Intent, @StringRes title: Int): Intent =
-        Intent.createChooser(intent, context.getString(title))
+    private suspend fun chooser(intent: Intent, title: StringResource): Intent =
+        Intent.createChooser(intent, getString(title))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
     private companion object {

@@ -8,7 +8,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.auth.SessionManager
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.platform.AppConfig
@@ -43,7 +43,7 @@ class SettingsViewModel @Inject constructor(
             _originError.value = null
             sessionManager.refresh()
         } else {
-            _originError.value = uiText(R.string.settings_bad_origin)
+            _originError.value = uiText(Res.string.settings_bad_origin)
         }
     }
 }

@@ -1,6 +1,6 @@
 package ru.agimate.mobile.feature.chat
 
-import androidx.annotation.StringRes
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,10 +14,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.format.TimeFormat
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import java.util.Locale
@@ -59,7 +59,7 @@ private fun QuotaErrorBlock(
         quota.resetsAt?.let { moment ->
             Text(
                 text = stringResource(
-                    R.string.chat_error_quota_reset,
+                    Res.string.chat_error_quota_reset,
                     TimeFormat.resetMoment(moment, locale = locale),
                 ),
                 style = AgiTheme.typography.caption,
@@ -68,7 +68,7 @@ private fun QuotaErrorBlock(
         }
         if (quota.scope == QuotaScope.CAP) {
             Text(
-                text = stringResource(R.string.chat_error_quota_cap_note),
+                text = stringResource(Res.string.chat_error_quota_cap_note),
                 style = AgiTheme.typography.caption,
                 color = note,
             )
@@ -91,14 +91,13 @@ private fun quotaHeading(quota: MessageErrorContent.Quota): String {
  * Канонические значения `purpose` — имена enum бэкенда (`CHAT`, `AUDIO_IN`, …), но строчные
  * алиасы тоже принимаем: дескриптор могут прислать старый сервер или тест.
  */
-@StringRes
-internal fun quotaPurposeRes(purpose: String?): Int? = when (purpose?.uppercase(Locale.ROOT)) {
-    "CHAT" -> R.string.chat_error_quota_purpose_chat
-    "ROUTINE" -> R.string.chat_error_quota_purpose_routine
-    "IMAGE" -> R.string.chat_error_quota_purpose_image
-    "VISION" -> R.string.chat_error_quota_purpose_vision
-    "AUDIO_IN" -> R.string.chat_error_quota_purpose_audio_in
-    "AUDIO_OUT" -> R.string.chat_error_quota_purpose_audio_out
+internal fun quotaPurposeRes(purpose: String?): StringResource? = when (purpose?.uppercase(Locale.ROOT)) {
+    "CHAT" -> Res.string.chat_error_quota_purpose_chat
+    "ROUTINE" -> Res.string.chat_error_quota_purpose_routine
+    "IMAGE" -> Res.string.chat_error_quota_purpose_image
+    "VISION" -> Res.string.chat_error_quota_purpose_vision
+    "AUDIO_IN" -> Res.string.chat_error_quota_purpose_audio_in
+    "AUDIO_OUT" -> Res.string.chat_error_quota_purpose_audio_out
     else -> null
 }
 
@@ -123,7 +122,7 @@ private fun PlansAction(onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = stringResource(R.string.chat_error_quota_action),
+            text = stringResource(Res.string.chat_error_quota_action),
             style = AgiTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
             color = danger,
         )
@@ -149,46 +148,44 @@ private fun WorkerErrorBlock(
     )
 }
 
-@StringRes
-private fun quotaHeadlineRes(headline: QuotaHeadline, window: QuotaWindow): Int = when (headline) {
+private fun quotaHeadlineRes(headline: QuotaHeadline, window: QuotaWindow): StringResource = when (headline) {
     QuotaHeadline.PLAN -> when (window) {
-        QuotaWindow.FIVE_HOURS -> R.string.chat_error_quota_plan_five_hours
-        QuotaWindow.WEEK -> R.string.chat_error_quota_plan_week
-        QuotaWindow.OTHER -> R.string.chat_error_quota_plan_other
+        QuotaWindow.FIVE_HOURS -> Res.string.chat_error_quota_plan_five_hours
+        QuotaWindow.WEEK -> Res.string.chat_error_quota_plan_week
+        QuotaWindow.OTHER -> Res.string.chat_error_quota_plan_other
     }
     QuotaHeadline.CAP_MODELS -> when (window) {
-        QuotaWindow.FIVE_HOURS -> R.string.chat_error_quota_cap_models_five_hours
-        QuotaWindow.WEEK -> R.string.chat_error_quota_cap_models_week
-        QuotaWindow.OTHER -> R.string.chat_error_quota_cap_models_other
+        QuotaWindow.FIVE_HOURS -> Res.string.chat_error_quota_cap_models_five_hours
+        QuotaWindow.WEEK -> Res.string.chat_error_quota_cap_models_week
+        QuotaWindow.OTHER -> Res.string.chat_error_quota_cap_models_other
     }
     QuotaHeadline.CAP_PURPOSE -> when (window) {
-        QuotaWindow.FIVE_HOURS -> R.string.chat_error_quota_cap_purpose_five_hours
-        QuotaWindow.WEEK -> R.string.chat_error_quota_cap_purpose_week
-        QuotaWindow.OTHER -> R.string.chat_error_quota_cap_purpose_other
+        QuotaWindow.FIVE_HOURS -> Res.string.chat_error_quota_cap_purpose_five_hours
+        QuotaWindow.WEEK -> Res.string.chat_error_quota_cap_purpose_week
+        QuotaWindow.OTHER -> Res.string.chat_error_quota_cap_purpose_other
     }
     QuotaHeadline.CAP_TOOL -> when (window) {
-        QuotaWindow.FIVE_HOURS -> R.string.chat_error_quota_cap_tool_five_hours
-        QuotaWindow.WEEK -> R.string.chat_error_quota_cap_tool_week
-        QuotaWindow.OTHER -> R.string.chat_error_quota_cap_tool_other
+        QuotaWindow.FIVE_HOURS -> Res.string.chat_error_quota_cap_tool_five_hours
+        QuotaWindow.WEEK -> Res.string.chat_error_quota_cap_tool_week
+        QuotaWindow.OTHER -> Res.string.chat_error_quota_cap_tool_other
     }
     QuotaHeadline.CAP_TOOLS -> when (window) {
-        QuotaWindow.FIVE_HOURS -> R.string.chat_error_quota_cap_tools_five_hours
-        QuotaWindow.WEEK -> R.string.chat_error_quota_cap_tools_week
-        QuotaWindow.OTHER -> R.string.chat_error_quota_cap_tools_other
+        QuotaWindow.FIVE_HOURS -> Res.string.chat_error_quota_cap_tools_five_hours
+        QuotaWindow.WEEK -> Res.string.chat_error_quota_cap_tools_week
+        QuotaWindow.OTHER -> Res.string.chat_error_quota_cap_tools_other
     }
 }
 
-@StringRes
-private fun workerRes(kind: WorkerErrorKind): Int = when (kind) {
-    WorkerErrorKind.STEP_LIMIT -> R.string.chat_error_step_limit
-    WorkerErrorKind.MODEL_NOT_CONFIGURED -> R.string.chat_error_model_not_configured
-    WorkerErrorKind.MODEL_UNAVAILABLE -> R.string.chat_error_model_unavailable
-    WorkerErrorKind.MODEL_UNAVAILABLE_GENERIC -> R.string.chat_error_model_unavailable_generic
-    WorkerErrorKind.AUTH_FAILED -> R.string.chat_error_auth_failed
-    WorkerErrorKind.CALL_FAILED -> R.string.chat_error_call_failed
-    WorkerErrorKind.CALL_FAILED_STATUS -> R.string.chat_error_call_failed_status
-    WorkerErrorKind.EMPTY_RESPONSE -> R.string.chat_error_empty_response
-    WorkerErrorKind.TRUNCATED -> R.string.chat_error_response_truncated
-    WorkerErrorKind.FILTERED -> R.string.chat_error_response_filtered
-    WorkerErrorKind.INTERNAL -> R.string.chat_error_internal
+private fun workerRes(kind: WorkerErrorKind): StringResource = when (kind) {
+    WorkerErrorKind.STEP_LIMIT -> Res.string.chat_error_step_limit
+    WorkerErrorKind.MODEL_NOT_CONFIGURED -> Res.string.chat_error_model_not_configured
+    WorkerErrorKind.MODEL_UNAVAILABLE -> Res.string.chat_error_model_unavailable
+    WorkerErrorKind.MODEL_UNAVAILABLE_GENERIC -> Res.string.chat_error_model_unavailable_generic
+    WorkerErrorKind.AUTH_FAILED -> Res.string.chat_error_auth_failed
+    WorkerErrorKind.CALL_FAILED -> Res.string.chat_error_call_failed
+    WorkerErrorKind.CALL_FAILED_STATUS -> Res.string.chat_error_call_failed_status
+    WorkerErrorKind.EMPTY_RESPONSE -> Res.string.chat_error_empty_response
+    WorkerErrorKind.TRUNCATED -> Res.string.chat_error_response_truncated
+    WorkerErrorKind.FILTERED -> Res.string.chat_error_response_filtered
+    WorkerErrorKind.INTERNAL -> Res.string.chat_error_internal
 }

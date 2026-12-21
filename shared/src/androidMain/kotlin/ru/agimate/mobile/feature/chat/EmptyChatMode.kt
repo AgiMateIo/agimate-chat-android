@@ -12,10 +12,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 
 /** Читаемая колонка нового чата — 48 rem; на телефоне она занимает всю доступную ширину. */
@@ -97,7 +97,7 @@ fun EmptyChatPlaceholder(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = stringResource(R.string.chat_no_messages),
+            text = stringResource(Res.string.chat_no_messages),
             style = AgiTheme.typography.secondary,
             color = AgiTheme.colors.textSecondary,
             textAlign = TextAlign.Center,

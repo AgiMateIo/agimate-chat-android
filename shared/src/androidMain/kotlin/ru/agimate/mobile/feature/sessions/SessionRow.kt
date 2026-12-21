@@ -24,12 +24,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.draftLine
 import ru.agimate.mobile.core.ui.format.TimeFormat
 import ru.agimate.mobile.core.ui.text.resolve
@@ -61,7 +61,7 @@ fun SessionRow(
     val background = if (isActive) colors.accent.copy(alpha = 0.10f) else Color.Transparent
     val border = if (isActive) colors.accent.copy(alpha = 0.40f) else Color.Transparent
     val title = session.title?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.sessions_untitled)
+        ?: stringResource(Res.string.sessions_untitled)
     val previewColor = if (unreadVisible) colors.textPrimary else colors.textSecondary
 
     Column(
@@ -117,7 +117,7 @@ fun SessionRow(
                     RunningDots()
                     Spacer(Modifier.width(AgiTheme.spacing.xs))
                     Text(
-                        text = stringResource(R.string.sessions_working),
+                        text = stringResource(Res.string.sessions_working),
                         style = AgiTheme.typography.secondary,
                         color = colors.accent,
                         maxLines = 1,
@@ -158,11 +158,11 @@ private fun previewLine(session: ChatSession, draft: Draft?): AnnotatedString {
             if (preview.fromAgent) {
                 preview.text
             } else {
-                stringResource(R.string.contacts_preview_own, preview.text)
+                stringResource(Res.string.contacts_preview_own, preview.text)
             }
         )
-        SessionRowPreview.Attached -> AnnotatedString(stringResource(R.string.chat_attachment_generic))
-        SessionRowPreview.Empty -> AnnotatedString(stringResource(R.string.sessions_empty_preview))
+        SessionRowPreview.Attached -> AnnotatedString(stringResource(Res.string.chat_attachment_generic))
+        SessionRowPreview.Empty -> AnnotatedString(stringResource(Res.string.sessions_empty_preview))
     }
 }
 
@@ -206,7 +206,7 @@ private fun ClosedBadge() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = stringResource(R.string.sessions_closed),
+            text = stringResource(Res.string.sessions_closed),
             style = AgiTheme.typography.caption,
             color = colors.textTertiary,
         )

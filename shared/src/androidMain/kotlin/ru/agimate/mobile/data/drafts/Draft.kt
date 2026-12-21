@@ -1,6 +1,6 @@
 package ru.agimate.mobile.data.drafts
 
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.files.PendingAttachment
@@ -25,5 +25,5 @@ data class Draft(
 
     /** Строка для списка. У черновика из одних вложений текста нет, а молчать о нём нельзя. */
     val preview: UiText
-        get() = if (text.isNotBlank()) uiText(text) else uiText(R.string.chat_attachment_generic)
+        get() = if (text.isNotBlank()) uiText(text) else uiText(Res.string.chat_attachment_generic)
 }

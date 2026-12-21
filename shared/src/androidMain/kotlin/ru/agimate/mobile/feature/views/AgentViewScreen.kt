@@ -24,11 +24,11 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.ErrorState
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
@@ -77,13 +77,13 @@ fun AgentViewScreen(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back),
+                    contentDescription = stringResource(Res.string.action_back),
                     tint = colors.textPrimary,
                 )
             }
             Spacer(Modifier.width(AgiTheme.spacing.xs))
             Text(
-                text = state.call?.name ?: stringResource(R.string.views_title),
+                text = state.call?.name ?: stringResource(Res.string.views_title),
                 style = AgiTheme.typography.subtitle,
                 color = colors.textPrimary,
                 maxLines = 1,
@@ -93,7 +93,7 @@ fun AgentViewScreen(
             IconButton(onClick = onRetry) {
                 Icon(
                     imageVector = Icons.Outlined.Refresh,
-                    contentDescription = stringResource(R.string.views_reload),
+                    contentDescription = stringResource(Res.string.views_reload),
                     tint = colors.textPrimary,
                 )
             }
@@ -106,7 +106,7 @@ fun AgentViewScreen(
                 state.error != null -> ErrorState(
                     message = state.error.resolve(),
                     onRetry = onRetry,
-                    retryText = stringResource(R.string.views_reload),
+                    retryText = stringResource(Res.string.views_reload),
                 )
 
                 content == null || call == null -> Box(

@@ -22,7 +22,7 @@ import ru.agimate.mobile.core.onboarding.OnboardingStore
 import ru.agimate.mobile.core.push.PushChatTarget
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 
 enum class LoginPhase { Idle, WaitingForBrowser, Exchanging }
 
@@ -70,7 +70,7 @@ class MainViewModel @Inject constructor(
         authRepository.abandonPendingLogin()
         _login.value = LoginUiState(
             phase = LoginPhase.Idle,
-            message = uiText(R.string.login_no_browser),
+            message = uiText(Res.string.login_no_browser),
         )
     }
 
@@ -91,7 +91,7 @@ class MainViewModel @Inject constructor(
                     authRepository.abandonPendingLogin()
                     _login.value = LoginUiState(
                         phase = LoginPhase.Idle,
-                        message = uiText(R.string.login_failed_retry),
+                        message = uiText(Res.string.login_failed_retry),
                     )
                 }
             }
@@ -120,7 +120,7 @@ class MainViewModel @Inject constructor(
             authRepository.abandonPendingLogin()
             _login.value = LoginUiState(
                 phase = LoginPhase.Idle,
-                message = uiText(R.string.login_not_finished_retry),
+                message = uiText(Res.string.login_not_finished_retry),
             )
         }
     }
@@ -160,7 +160,7 @@ class MainViewModel @Inject constructor(
                     message = when (error) {
                         // Своя формулировка: у потерянного verifier'а нет ничего, что стоило бы
                         // показать, кроме предложения начать заново.
-                        is PendingLoginLost -> uiText(R.string.login_lost)
+                        is PendingLoginLost -> uiText(Res.string.login_lost)
                         else -> error.toApiException().text
                     },
                 )

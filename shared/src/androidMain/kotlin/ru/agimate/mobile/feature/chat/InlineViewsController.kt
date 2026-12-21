@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.realtime.SessionToolCallPayloadDto
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.views.SessionToolCall
@@ -174,7 +174,7 @@ class InlineViewsController(
             it.copy(
                 cards = it.cards + (
                     toolCallId to card.copy(
-                        phase = InlineViewPhase.Failed(uiText(R.string.views_crashed)),
+                        phase = InlineViewPhase.Failed(uiText(Res.string.views_crashed)),
                     )
                     ),
             )

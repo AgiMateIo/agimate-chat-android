@@ -1,7 +1,7 @@
 package ru.agimate.mobile.feature.onboarding
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,13 +25,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.BrandMark
 import ru.agimate.mobile.core.ui.components.PrimaryButton
 import ru.agimate.mobile.core.ui.theme.AgiTheme
@@ -43,10 +43,10 @@ import ru.agimate.mobile.core.ui.theme.auroraBackdrop
  * Три, а не пять: рассказ авансом человек терпит ровно до тех пор, пока помнит, зачем открыл
  * приложение. Одна мысль на слайд, и мысль о пользе, а не о возможности.
  */
-private enum class Slide(@param:StringRes val titleRes: Int, @param:StringRes val bodyRes: Int) {
-    Guide(R.string.onboarding_guide_title, R.string.onboarding_guide_body),
-    Build(R.string.onboarding_build_title, R.string.onboarding_build_body),
-    Talk(R.string.onboarding_talk_title, R.string.onboarding_talk_body),
+private enum class Slide(val title: StringResource, val body: StringResource) {
+    Guide(Res.string.onboarding_guide_title, Res.string.onboarding_guide_body),
+    Build(Res.string.onboarding_build_title, Res.string.onboarding_build_body),
+    Talk(Res.string.onboarding_talk_title, Res.string.onboarding_talk_body),
 }
 
 private val ART_SIZE = 132.dp
@@ -98,7 +98,7 @@ fun OnboardingScreen(
         ) {
             if (!last) {
                 Text(
-                    text = stringResource(R.string.onboarding_skip),
+                    text = stringResource(Res.string.onboarding_skip),
                     style = AgiTheme.typography.action,
                     color = colors.textSecondary,
                     modifier = Modifier
@@ -122,7 +122,7 @@ fun OnboardingScreen(
         Spacer(Modifier.height(AgiTheme.spacing.xl))
 
         PrimaryButton(
-            text = stringResource(if (last) R.string.onboarding_start else R.string.onboarding_next),
+            text = stringResource(if (last) Res.string.onboarding_start else Res.string.onboarding_next),
             onClick = {
                 if (last) onDone() else scope.launch { pager.go(pager.currentPage + 1, reducedMotion) }
             },
@@ -154,7 +154,7 @@ private fun SlidePage(slide: Slide) {
         Spacer(Modifier.height(AgiTheme.spacing.xxl))
 
         Text(
-            text = stringResource(slide.titleRes),
+            text = stringResource(slide.title),
             style = AgiTheme.typography.title,
             color = colors.textPrimary,
             textAlign = TextAlign.Center,
@@ -163,7 +163,7 @@ private fun SlidePage(slide: Slide) {
         Spacer(Modifier.height(AgiTheme.spacing.md))
 
         Text(
-            text = stringResource(slide.bodyRes),
+            text = stringResource(slide.body),
             style = AgiTheme.typography.body,
             color = colors.textSecondary,
             textAlign = TextAlign.Center,

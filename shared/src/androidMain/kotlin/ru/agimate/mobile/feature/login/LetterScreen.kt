@@ -28,13 +28,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.AuthField
 import ru.agimate.mobile.core.ui.components.PrimaryButton
 import ru.agimate.mobile.core.ui.text.resolve
@@ -94,15 +94,15 @@ fun LetterScreen(mode: LetterMode, onBack: () -> Unit) {
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back),
+                    contentDescription = stringResource(Res.string.action_back),
                     tint = colors.textPrimary,
                 )
             }
             Spacer(Modifier.width(AgiTheme.spacing.xs))
             Text(
                 text = stringResource(
-                    if (mode == LetterMode.Register) R.string.register_title
-                    else R.string.forgot_title
+                    if (mode == LetterMode.Register) Res.string.register_title
+                    else Res.string.forgot_title
                 ),
                 style = AgiTheme.typography.title,
                 color = colors.textPrimary,
@@ -117,8 +117,8 @@ fun LetterScreen(mode: LetterMode, onBack: () -> Unit) {
         ) {
             Text(
                 text = stringResource(
-                    if (mode == LetterMode.Register) R.string.register_subtitle
-                    else R.string.forgot_subtitle
+                    if (mode == LetterMode.Register) Res.string.register_subtitle
+                    else Res.string.forgot_subtitle
                 ),
                 style = AgiTheme.typography.secondary,
                 color = colors.textSecondary,
@@ -132,7 +132,7 @@ fun LetterScreen(mode: LetterMode, onBack: () -> Unit) {
                 AuthField(
                     value = form.email,
                     onValueChange = viewModel::onLetterEmail,
-                    label = stringResource(R.string.login_email_label),
+                    label = stringResource(Res.string.login_email_label),
                     keyboardType = KeyboardType.Email,
                     imeAction = if (mode == LetterMode.Register) ImeAction.Next else ImeAction.Go,
                     enabled = !form.busy,
@@ -144,7 +144,7 @@ fun LetterScreen(mode: LetterMode, onBack: () -> Unit) {
                     AuthField(
                         value = form.displayName,
                         onValueChange = viewModel::onDisplayName,
-                        label = stringResource(R.string.register_name_label),
+                        label = stringResource(Res.string.register_name_label),
                         imeAction = ImeAction.Go,
                         enabled = !form.busy,
                         onImeAction = submit,
@@ -163,7 +163,7 @@ fun LetterScreen(mode: LetterMode, onBack: () -> Unit) {
                 Spacer(Modifier.height(AgiTheme.spacing.lg))
 
                 PrimaryButton(
-                    text = stringResource(R.string.letter_submit),
+                    text = stringResource(Res.string.letter_submit),
                     onClick = submit,
                     enabled = form.canSubmit,
                     busy = form.busy,
@@ -185,7 +185,7 @@ private fun Sent(mode: LetterMode, email: String, onResend: () -> Unit) {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = stringResource(R.string.letter_sent_title),
+            text = stringResource(Res.string.letter_sent_title),
             style = AgiTheme.typography.subtitle,
             color = colors.textPrimary,
         )
@@ -194,8 +194,8 @@ private fun Sent(mode: LetterMode, email: String, onResend: () -> Unit) {
 
         Text(
             text = stringResource(
-                if (mode == LetterMode.Register) R.string.register_sent_note
-                else R.string.forgot_sent_note,
+                if (mode == LetterMode.Register) Res.string.register_sent_note
+                else Res.string.forgot_sent_note,
                 email,
             ),
             style = AgiTheme.typography.secondary,
@@ -204,7 +204,7 @@ private fun Sent(mode: LetterMode, email: String, onResend: () -> Unit) {
 
         if (mode == LetterMode.Register) {
             Spacer(Modifier.height(AgiTheme.spacing.lg))
-            TextLink(text = stringResource(R.string.register_resend), onClick = onResend)
+            TextLink(text = stringResource(Res.string.register_resend), onClick = onResend)
         }
     }
 }

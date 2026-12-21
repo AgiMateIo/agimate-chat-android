@@ -1,8 +1,8 @@
 package ru.agimate.mobile.core.auth
 
 import android.net.Uri
-import androidx.annotation.StringRes
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.StringResource
+import ru.agimate.mobile.shared.generated.resources.*
 
 /** Что приехало в адресе возврата из браузера. */
 sealed interface AuthRedirect {
@@ -99,13 +99,13 @@ object AuthConfig {
  */
 enum class AuthProvider(
     val code: String,
-    @param:StringRes val titleRes: Int,
+    val title: StringResource,
     val offered: Boolean = true,
 ) {
-    GOOGLE("google", R.string.provider_google),
-    YANDEX("yandex", R.string.provider_yandex),
-    VK("vk", R.string.provider_vk, offered = false),
-    GITHUB("github", R.string.provider_github);
+    GOOGLE("google", Res.string.provider_google),
+    YANDEX("yandex", Res.string.provider_yandex),
+    VK("vk", Res.string.provider_vk, offered = false),
+    GITHUB("github", Res.string.provider_github);
 
     companion object {
         /** Что показывать кнопками — и на входе, и в привязке. */

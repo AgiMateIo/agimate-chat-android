@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.auth.AppSession
 import ru.agimate.mobile.core.auth.AuthMethodsApi
 import ru.agimate.mobile.core.auth.AuthProvider
@@ -124,8 +124,8 @@ class AuthMethodsViewModel @Inject constructor(
 
                     is LinkState.Done -> {
                         val title = state.provider
-                            ?.let { uiText(it.titleRes) }
-                            ?: uiText(R.string.provider_other)
+                            ?.let { uiText(it.title) }
+                            ?: uiText(Res.string.provider_other)
                         _state.update {
                             it.copy(
                                 linking = false,
@@ -143,11 +143,11 @@ class AuthMethodsViewModel @Inject constructor(
     }
 
     private fun message(outcome: LinkOutcome, provider: UiText): UiText = when (outcome) {
-        LinkOutcome.LINKED -> uiText(R.string.link_linked, provider)
-        LinkOutcome.ALREADY_YOURS -> uiText(R.string.link_already_yours, provider)
-        LinkOutcome.TAKEN -> uiText(R.string.link_taken, provider)
-        LinkOutcome.PROVIDER_OCCUPIED -> uiText(R.string.link_occupied, provider)
-        LinkOutcome.UNKNOWN -> uiText(R.string.link_unknown_outcome)
+        LinkOutcome.LINKED -> uiText(Res.string.link_linked, provider)
+        LinkOutcome.ALREADY_YOURS -> uiText(Res.string.link_already_yours, provider)
+        LinkOutcome.TAKEN -> uiText(Res.string.link_taken, provider)
+        LinkOutcome.PROVIDER_OCCUPIED -> uiText(Res.string.link_occupied, provider)
+        LinkOutcome.UNKNOWN -> uiText(Res.string.link_unknown_outcome)
     }
 
     fun load(quiet: Boolean = false) {
@@ -168,7 +168,7 @@ class AuthMethodsViewModel @Inject constructor(
 
     fun onBrowserUnavailable() {
         linking.abandon()
-        _state.update { it.copy(error = uiText(R.string.login_no_browser)) }
+        _state.update { it.copy(error = uiText(Res.string.login_no_browser)) }
     }
 
     fun unlink(row: MethodRow) {
@@ -179,7 +179,7 @@ class AuthMethodsViewModel @Inject constructor(
             busy(row, true)
             act(
                 request = { apiCall { api.unlinkProvider(code.uppercase()) } },
-                note = uiText(R.string.methods_unlinked, row.title),
+                note = uiText(Res.string.methods_unlinked, row.title),
                 onFailure = { busy(row, false) },
             )
         }
@@ -193,7 +193,7 @@ class AuthMethodsViewModel @Inject constructor(
             busy(row, true)
             act(
                 request = { apiCall { api.removePassword() } },
-                note = uiText(R.string.methods_password_removed),
+                note = uiText(Res.string.methods_password_removed),
                 onFailure = { busy(row, false) },
             )
         }
@@ -211,7 +211,7 @@ class AuthMethodsViewModel @Inject constructor(
             _state.update { it.copy(note = null, error = null) }
             auth.requestPasswordLetter(email)
                 .onSuccess {
-                    _state.update { it.copy(note = uiText(R.string.methods_password_letter, email)) }
+                    _state.update { it.copy(note = uiText(Res.string.methods_password_letter, email)) }
                 }
                 .onFailure { error ->
                     _state.update { it.copy(error = error.toApiException().text) }
@@ -236,7 +236,7 @@ class AuthMethodsViewModel @Inject constructor(
             try {
                 apiCall { api.changePassword(ChangePasswordRequest(current, new)) }
                 _state.update {
-                    it.copy(changing = false, note = uiText(R.string.methods_password_changed))
+                    it.copy(changing = false, note = uiText(Res.string.methods_password_changed))
                 }
                 load(quiet = true)
                 onDone()
@@ -283,8 +283,8 @@ class AuthMethodsViewModel @Inject constructor(
             // Название известного провайдера — из ресурсов: «Яндекс» и «Yandex» это одна компания
             // на двух языках. Незнакомого — от сервера: другого имени у приложения для него нет.
             title = when {
-                password -> uiText(R.string.methods_password)
-                provider != null -> uiText(provider.titleRes)
+                password -> uiText(Res.string.methods_password)
+                provider != null -> uiText(provider.title)
                 else -> uiText(dto.title ?: dto.provider.orEmpty())
             },
             email = dto.email?.takeIf { it.isNotBlank() },

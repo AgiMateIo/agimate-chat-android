@@ -1,6 +1,6 @@
 package ru.agimate.mobile.feature.profile
 
-import androidx.annotation.StringRes
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,11 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.push.PushHealth
 import ru.agimate.mobile.core.ui.components.AgentAvatar
 import ru.agimate.mobile.core.ui.components.SecondaryButton
@@ -84,13 +84,13 @@ fun ProfileScreen(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back),
+                    contentDescription = stringResource(Res.string.action_back),
                     tint = colors.textPrimary,
                 )
             }
             Spacer(Modifier.width(AgiTheme.spacing.xs))
             Text(
-                text = stringResource(R.string.profile_title),
+                text = stringResource(Res.string.profile_title),
                 style = AgiTheme.typography.title,
                 color = colors.textPrimary,
             )
@@ -107,7 +107,7 @@ fun ProfileScreen(
                 Spacer(Modifier.width(AgiTheme.spacing.md))
                 Column {
                     Text(
-                        text = state.displayName.ifBlank { stringResource(R.string.profile_no_name) },
+                        text = state.displayName.ifBlank { stringResource(Res.string.profile_no_name) },
                         style = AgiTheme.typography.subtitle,
                         color = colors.textPrimary,
                     )
@@ -124,20 +124,20 @@ fun ProfileScreen(
             Spacer(Modifier.height(AgiTheme.spacing.xxl))
 
             // Способы входа — первыми: они про аккаунт, а настройки под ними — про телефон.
-            NavRow(title = stringResource(R.string.methods_title), onClick = onAuthMethods)
+            NavRow(title = stringResource(Res.string.methods_title), onClick = onAuthMethods)
 
             // Язык, тема и адрес сервера ушли на свой экран: они принадлежат телефону, а не
             // аккаунту, и нужны ещё до входа — в профиле их было бы не достать.
-            NavRow(title = stringResource(R.string.settings_title), onClick = onSettings)
+            NavRow(title = stringResource(Res.string.settings_title), onClick = onSettings)
 
             if (onFiles != null) {
-                NavRow(title = stringResource(R.string.files_title), onClick = onFiles)
+                NavRow(title = stringResource(Res.string.files_title), onClick = onFiles)
             }
 
             Spacer(Modifier.height(AgiTheme.spacing.xl))
 
             Text(
-                text = stringResource(R.string.profile_devices),
+                text = stringResource(Res.string.profile_devices),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
             )
@@ -154,7 +154,7 @@ fun ProfileScreen(
                 }
 
                 state.devices.isEmpty() -> Text(
-                    text = state.error?.resolve() ?: stringResource(R.string.profile_devices_empty),
+                    text = state.error?.resolve() ?: stringResource(Res.string.profile_devices_empty),
                     style = AgiTheme.typography.secondary,
                     color = colors.textSecondary,
                 )
@@ -182,7 +182,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(AgiTheme.spacing.md))
 
             Text(
-                text = stringResource(R.string.profile_revoke_note),
+                text = stringResource(Res.string.profile_revoke_note),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
             )
@@ -196,13 +196,13 @@ fun ProfileScreen(
                 .navigationBarsPadding()
                 .padding(AgiTheme.spacing.screen)
         ) {
-            SecondaryButton(text = stringResource(R.string.action_sign_out), onClick = onSignOut)
+            SecondaryButton(text = stringResource(Res.string.action_sign_out), onClick = onSignOut)
         }
     }
 }
 
 /** @param ok строка про порядок, а не про поломку — от этого зависит только цвет. */
-private data class PushNote(@StringRes val text: Int, val ok: Boolean)
+private data class PushNote(val text: StringResource, val ok: Boolean)
 
 /**
  * Признак «уведомления приходят» показываем строкой, а не списком токенов: записей у живого
@@ -213,17 +213,17 @@ private data class PushNote(@StringRes val text: Int, val ok: Boolean)
  */
 private fun pushNote(device: DeviceRow, health: PushHealth, systemAllowed: Boolean): PushNote? = when {
     !device.isThisDevice ->
-        if (device.notifications) PushNote(R.string.profile_push_on, ok = true) else null
+        if (device.notifications) PushNote(Res.string.profile_push_on, ok = true) else null
     // Транспорта нет вовсе (сборка без ключей) — говорить не о чем.
     health == PushHealth.Unknown -> null
     // Отказ в разрешении — нормальный исход, но «уведомления приходят» после него было бы враньём:
     // сервер отправит, а шторка промолчит.
-    !systemAllowed -> PushNote(R.string.profile_push_off_system, ok = false)
+    !systemAllowed -> PushNote(Res.string.profile_push_off_system, ok = false)
     // Токена у транспорта ещё нет: после входа и после ротации SDK отдаёт пустой список несколько
     // секунд. Подписка уедет сама, как только он появится, — «не приходят» здесь пугало бы зря.
-    health == PushHealth.Preparing -> PushNote(R.string.profile_push_preparing, ok = true)
-    device.notifications -> PushNote(R.string.profile_push_on, ok = true)
-    else -> PushNote(R.string.profile_push_off, ok = false)
+    health == PushHealth.Preparing -> PushNote(Res.string.profile_push_preparing, ok = true)
+    device.notifications -> PushNote(Res.string.profile_push_on, ok = true)
+    else -> PushNote(Res.string.profile_push_off, ok = false)
 }
 
 @Composable
@@ -248,7 +248,7 @@ private fun DeviceRowView(device: DeviceRow, pushNote: PushNote?, onRevoke: () -
                 if (device.isThisDevice) {
                     Spacer(Modifier.width(AgiTheme.spacing.sm))
                     Text(
-                        text = stringResource(R.string.profile_this_device),
+                        text = stringResource(Res.string.profile_this_device),
                         style = AgiTheme.typography.caption,
                         color = colors.accent,
                     )
@@ -256,7 +256,7 @@ private fun DeviceRowView(device: DeviceRow, pushNote: PushNote?, onRevoke: () -
             }
             Text(
                 text = stringResource(
-                    if (device.web) R.string.profile_kind_browser else R.string.profile_kind_app
+                    if (device.web) Res.string.profile_kind_browser else Res.string.profile_kind_app
                 ) + " · " + TimeFormat.dateTime(device.lastSeen),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
@@ -281,7 +281,7 @@ private fun DeviceRowView(device: DeviceRow, pushNote: PushNote?, onRevoke: () -
                 )
             } else {
                 Text(
-                    text = stringResource(R.string.profile_disconnect),
+                    text = stringResource(Res.string.profile_disconnect),
                     style = AgiTheme.typography.secondary,
                     color = colors.danger,
                     modifier = Modifier.clickable(onClick = onRevoke),

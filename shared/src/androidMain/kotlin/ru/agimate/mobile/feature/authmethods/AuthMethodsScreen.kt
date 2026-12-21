@@ -29,12 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.auth.AuthProvider
 import ru.agimate.mobile.core.auth.CustomTabs
 import ru.agimate.mobile.core.ui.components.SecondaryButton
@@ -97,13 +97,13 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back),
+                    contentDescription = stringResource(Res.string.action_back),
                     tint = colors.textPrimary,
                 )
             }
             Spacer(Modifier.width(AgiTheme.spacing.xs))
             Text(
-                text = stringResource(R.string.methods_title),
+                text = stringResource(Res.string.methods_title),
                 style = AgiTheme.typography.title,
                 color = colors.textPrimary,
             )
@@ -157,7 +157,7 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
 
                 if (!state.removable) {
                     Text(
-                        text = stringResource(R.string.methods_last_note),
+                        text = stringResource(Res.string.methods_last_note),
                         style = AgiTheme.typography.caption,
                         color = colors.textTertiary,
                     )
@@ -167,7 +167,7 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(AgiTheme.spacing.xl))
 
             Text(
-                text = stringResource(R.string.methods_add),
+                text = stringResource(Res.string.methods_add),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
             )
@@ -183,7 +183,7 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.width(AgiTheme.spacing.sm))
                     Text(
-                        text = stringResource(R.string.link_working),
+                        text = stringResource(Res.string.link_working),
                         style = AgiTheme.typography.secondary,
                         color = colors.textSecondary,
                     )
@@ -195,8 +195,8 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
                 state.linkable.forEach { provider ->
                     SecondaryButton(
                         text = stringResource(
-                            R.string.methods_link_provider,
-                            stringResource(provider.titleRes),
+                            Res.string.methods_link_provider,
+                            stringResource(provider.title),
                         ),
                         enabled = !state.linking,
                         onClick = { open(context, viewModel, provider) },
@@ -207,14 +207,14 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
                 // подтвердить право на него нечем, кроме ящика. Слать некуда — кнопки нет.
                 if (!state.hasPassword && state.accountEmail != null) {
                     SecondaryButton(
-                        text = stringResource(R.string.methods_add_password),
+                        text = stringResource(Res.string.methods_add_password),
                         onClick = viewModel::requestPasswordLetter,
                     )
                 }
 
                 if (state.hasPassword) {
                     SecondaryButton(
-                        text = stringResource(R.string.methods_change_password),
+                        text = stringResource(Res.string.methods_change_password),
                         onClick = {
                             // Отказ, оставшийся от прошлого действия, на форме смены пароля читался
                             // бы как отказ этой формы.
@@ -228,7 +228,7 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(AgiTheme.spacing.xl))
 
             Text(
-                text = stringResource(R.string.methods_letters_note),
+                text = stringResource(Res.string.methods_letters_note),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
             )
@@ -273,8 +273,8 @@ private fun MethodRowView(row: MethodRow, removable: Boolean, onRemove: () -> Un
             )
             val subtitle = listOfNotNull(
                 // Привязанный вручную провайдер вправе адреса не сообщать — это не поломка.
-                row.email ?: stringResource(R.string.methods_email_unknown).takeIf { !row.password },
-                row.addedAt?.let { stringResource(R.string.methods_added, TimeFormat.dateTime(it)) },
+                row.email ?: stringResource(Res.string.methods_email_unknown).takeIf { !row.password },
+                row.addedAt?.let { stringResource(Res.string.methods_added, TimeFormat.dateTime(it)) },
             ).joinToString(" · ")
             if (subtitle.isNotBlank()) {
                 Text(
@@ -296,8 +296,8 @@ private fun MethodRowView(row: MethodRow, removable: Boolean, onRemove: () -> Un
             } else {
                 Text(
                     text = stringResource(
-                        if (row.password) R.string.methods_remove_password
-                        else R.string.methods_unlink
+                        if (row.password) Res.string.methods_remove_password
+                        else Res.string.methods_unlink
                     ),
                     style = AgiTheme.typography.secondary,
                     color = colors.danger,

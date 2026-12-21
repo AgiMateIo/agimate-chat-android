@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
@@ -31,7 +32,17 @@ kotlin {
     }
 
     sourceSets {
-        commonMain.dependencies {}
+        commonMain.dependencies {
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.components.resources)
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.datetime)
+            implementation(libs.okio)
+            implementation(libs.ktor.client.core)
+            implementation(libs.kotlinx.atomicfu)
+            implementation(libs.metro.runtime)
+        }
         androidMain.dependencies {
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.activity.compose)
@@ -55,6 +66,7 @@ kotlin {
             implementation(libs.retrofit)
             implementation(libs.retrofit.serialization)
             implementation(libs.centrifuge)
+            implementation(libs.ktor.client.okhttp)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.okhttp)
             implementation(libs.markdown.renderer)
@@ -66,7 +78,7 @@ kotlin {
             implementation(libs.androidx.work.runtime)
         }
         getByName("desktopMain").dependencies {
-            implementation(libs.compose.runtime)
+            implementation(libs.ktor.client.okhttp)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
@@ -74,6 +86,38 @@ kotlin {
             implementation(libs.okhttp.mockwebserver)
             implementation(libs.turbine)
         }
-        commonTest.dependencies {}
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.turbine)
+            implementation(libs.ktor.client.mock)
+        }
+    }
+}
+
+compose.resources {
+    packageOfResClass = "ru.agimate.mobile.shared.generated.resources"
+}
+
+val verifyCommonPurity by tasks.registering {
+    group = "verification"
+    description = "Запрещает платформенные импорты в commonMain"
+    val commonDir = layout.projectDirectory.dir("src/commonMain/kotlin").asFile
+    doLast {
+        val forbidden = Regex(
+            """^import\s+(android\.|java\.|javax\.|okhttp3\.|retrofit2\.|io\.github\.centrifugal\.|ru\.rustore\.|com\.google\.|coil3\.|org\.json\.|ru\.agimate\.mobile(\.shared)?\.(R|BuildConfig))""",
+            RegexOption.MULTILINE,
+        )
+        val violations = commonDir.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .flatMap { file ->
+                forbidden.findAll(file.readText()).map { match ->
+                    "${file.relativeTo(commonDir)}: ${match.value.lineSequence().first()}"
+                }
+            }
+            .toList()
+        if (violations.isNotEmpty()) {
+            throw GradleException("commonMain содержит запрещённые импорты:\n" + violations.joinToString("\n"))
+        }
     }
 }

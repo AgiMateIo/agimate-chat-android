@@ -9,7 +9,8 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.getString
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.ui.text.UiText
@@ -49,8 +50,8 @@ class AttachmentUploader @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val repository: FilesRepository,
 ) {
-    fun describe(uri: Uri, localId: String): PendingAttachment {
-        var name = context.getString(R.string.file_default_name)
+    suspend fun describe(uri: Uri, localId: String): PendingAttachment {
+        var name = getString(Res.string.file_default_name)
         var size = 0L
         context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
             val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -73,12 +74,12 @@ class AttachmentUploader @Inject constructor(
         runCatching {
             if (attachment.sizeBytes > MAX_FILE_BYTES) {
                 // Читать 200 МБ в память, чтобы получить в ответ 400, незачем.
-                throw ApiException.BadRequest(uiText(R.string.error_file_too_big), "file over limit")
+                throw ApiException.BadRequest(uiText(Res.string.error_file_too_big), "file over limit")
             }
             val uri = attachment.uri
-                ?: throw ApiException.BadRequest(uiText(R.string.error_file_unreadable), "no local uri")
+                ?: throw ApiException.BadRequest(uiText(Res.string.error_file_unreadable), "no local uri")
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw ApiException.BadRequest(uiText(R.string.error_file_unreadable), "unreadable uri")
+                ?: throw ApiException.BadRequest(uiText(Res.string.error_file_unreadable), "unreadable uri")
 
             try {
                 repository.upload(attachment.name, attachment.mime, bytes).id
@@ -90,7 +91,7 @@ class AttachmentUploader @Inject constructor(
                     repository.upload(attachment.name, attachment.mime, bytes).id
                 } catch (_: ApiException.RateLimited) {
                     throw ApiException.RateLimited(
-                        uiText(R.string.error_upload_rate_limited),
+                        uiText(Res.string.error_upload_rate_limited),
                         "upload rate limit, retry exhausted",
                     )
                 }

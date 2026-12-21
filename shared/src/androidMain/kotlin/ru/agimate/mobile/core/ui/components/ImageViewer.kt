@@ -1,7 +1,7 @@
 package ru.agimate.mobile.core.ui.components
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -37,14 +37,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import kotlin.math.max
 import kotlin.math.min
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 
 /** Что показывает просмотрщик: готовый адрес и подпись для screen reader. */
@@ -158,13 +158,13 @@ fun ImageViewer(
                 modifier = Modifier.padding(AgiTheme.spacing.screen),
             ) {
                 Text(
-                    text = stringResource(R.string.viewer_load_failed),
+                    text = stringResource(Res.string.viewer_load_failed),
                     style = AgiTheme.typography.body,
                     color = Color.White,
                 )
                 // Ссылки на файлы подписаны и живут 15 минут — у открытого чата они протухают.
                 Text(
-                    text = stringResource(R.string.viewer_link_expired_hint),
+                    text = stringResource(Res.string.viewer_link_expired_hint),
                     style = AgiTheme.typography.caption,
                     color = Color.White.copy(alpha = 0.7f),
                 )
@@ -180,10 +180,10 @@ fun ImageViewer(
         ) {
             // Действия появляются вместе с картинкой: сохранять и отправлять нечего, пока её нет.
             if (ready) {
-                ViewerAction(Icons.Outlined.Download, R.string.action_save, colors.scrim, onSave)
-                ViewerAction(Icons.Outlined.Share, R.string.action_share, colors.scrim, onShare)
+                ViewerAction(Icons.Outlined.Download, Res.string.action_save, colors.scrim, onSave)
+                ViewerAction(Icons.Outlined.Share, Res.string.action_share, colors.scrim, onShare)
             }
-            ViewerAction(Icons.Outlined.Close, R.string.action_close, colors.scrim, onClose)
+            ViewerAction(Icons.Outlined.Close, Res.string.action_close, colors.scrim, onClose)
         }
 
         if (status != null) {
@@ -206,7 +206,7 @@ fun ImageViewer(
 @Composable
 private fun ViewerAction(
     icon: ImageVector,
-    @StringRes label: Int,
+    label: StringResource,
     background: Color,
     onClick: () -> Unit,
 ) {

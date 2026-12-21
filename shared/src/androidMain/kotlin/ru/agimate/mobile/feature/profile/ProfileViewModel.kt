@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.auth.AppSession
 import ru.agimate.mobile.core.auth.SessionManager
 import ru.agimate.mobile.core.network.ApiException
@@ -178,7 +178,7 @@ class ProfileViewModel @Inject constructor(
         return DeviceRow(
             id = id,
             label = deviceLabel?.takeIf { it.isNotBlank() }?.let(::uiText)
-                ?: uiText(R.string.profile_unknown_device),
+                ?: uiText(Res.string.profile_unknown_device),
             web = client.equals("WEB", ignoreCase = true),
             lastSeen = lastSeenAt ?: createdAt,
             isThisDevice = mine,

@@ -1,7 +1,7 @@
 package ru.agimate.mobile.core.ui.format
 
 import android.text.format.DateFormat
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import java.time.Instant
@@ -38,7 +38,7 @@ object TimeFormat {
         val formats = current()
         return when {
             date == today -> uiText(formats.timeOfDay.format(local))
-            date == today.minusDays(1) -> uiText(R.string.time_yesterday)
+            date == today.minusDays(1) -> uiText(Res.string.time_yesterday)
             date.year == today.year -> uiText(formats.dayAndMonth.format(local))
             else -> uiText(formats.fullDate.format(local))
         }
@@ -58,8 +58,8 @@ object TimeFormat {
         val date = local.toLocalDate()
         val formats = current()
         return when {
-            date == today -> uiText(R.string.time_today)
-            date == today.minusDays(1) -> uiText(R.string.time_yesterday)
+            date == today -> uiText(Res.string.time_today)
+            date == today.minusDays(1) -> uiText(Res.string.time_yesterday)
             date.year == today.year -> uiText(formats.dayAndMonth.format(local))
             else -> uiText(formats.fullDate.format(local))
         }

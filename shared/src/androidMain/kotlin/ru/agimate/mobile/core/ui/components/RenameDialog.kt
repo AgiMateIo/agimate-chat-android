@@ -14,8 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.stringResource
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 
 /**
@@ -68,7 +68,7 @@ fun RenameDialog(
                 enabled = !busy && value.isNotBlank(),
             ) {
                 Text(
-                    text = stringResource(R.string.action_save),
+                    text = stringResource(Res.string.action_save),
                     style = AgiTheme.typography.action,
                     color = if (busy || value.isBlank()) colors.textTertiary else colors.accent,
                 )
@@ -77,7 +77,7 @@ fun RenameDialog(
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !busy) {
                 Text(
-                    text = stringResource(R.string.action_cancel),
+                    text = stringResource(Res.string.action_cancel),
                     style = AgiTheme.typography.action,
                     color = colors.textSecondary,
                 )

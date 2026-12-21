@@ -32,10 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.auth.PasswordRules
 import ru.agimate.mobile.core.ui.components.PrimaryButton
 import ru.agimate.mobile.core.ui.text.resolve
@@ -95,13 +95,13 @@ fun ChangePasswordScreen(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back),
+                    contentDescription = stringResource(Res.string.action_back),
                     tint = colors.textPrimary,
                 )
             }
             Spacer(Modifier.width(AgiTheme.spacing.xs))
             Text(
-                text = stringResource(R.string.methods_change_password),
+                text = stringResource(Res.string.methods_change_password),
                 style = AgiTheme.typography.title,
                 color = colors.textPrimary,
             )
@@ -114,7 +114,7 @@ fun ChangePasswordScreen(
                 .padding(horizontal = AgiTheme.spacing.screen),
         ) {
             Text(
-                text = stringResource(R.string.password_change_note),
+                text = stringResource(Res.string.password_change_note),
                 style = AgiTheme.typography.secondary,
                 color = colors.textSecondary,
             )
@@ -124,7 +124,7 @@ fun ChangePasswordScreen(
             PasswordField(
                 value = current,
                 onValueChange = { current = it },
-                label = stringResource(R.string.password_current_label),
+                label = stringResource(Res.string.password_current_label),
                 imeAction = ImeAction.Next,
                 enabled = !busy,
             )
@@ -134,7 +134,7 @@ fun ChangePasswordScreen(
             PasswordField(
                 value = fresh,
                 onValueChange = { fresh = it },
-                label = stringResource(R.string.password_new_label),
+                label = stringResource(Res.string.password_new_label),
                 imeAction = ImeAction.Go,
                 enabled = !busy,
                 onImeAction = submit,
@@ -163,7 +163,7 @@ fun ChangePasswordScreen(
             Spacer(Modifier.height(AgiTheme.spacing.lg))
 
             PrimaryButton(
-                text = stringResource(R.string.password_change_submit),
+                text = stringResource(Res.string.password_change_submit),
                 onClick = submit,
                 enabled = ready,
                 busy = busy,

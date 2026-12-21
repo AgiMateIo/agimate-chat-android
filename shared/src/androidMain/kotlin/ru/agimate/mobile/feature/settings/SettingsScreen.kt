@@ -40,12 +40,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.locale.AppLanguage
 import ru.agimate.mobile.core.ui.locale.AppLanguages
 import ru.agimate.mobile.core.ui.text.resolve
@@ -98,13 +99,13 @@ fun SettingsScreen(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back),
+                    contentDescription = stringResource(Res.string.action_back),
                     tint = colors.textPrimary,
                 )
             }
             Spacer(Modifier.width(AgiTheme.spacing.xs))
             Text(
-                text = stringResource(R.string.settings_title),
+                text = stringResource(Res.string.settings_title),
                 style = AgiTheme.typography.title,
                 color = colors.textPrimary,
             )
@@ -116,17 +117,17 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AgiTheme.spacing.screen),
         ) {
-            SectionLabel(stringResource(R.string.language_title))
+            SectionLabel(stringResource(Res.string.language_title))
             LanguagePicker()
 
             Spacer(Modifier.height(AgiTheme.spacing.lg))
 
-            SectionLabel(stringResource(R.string.theme_title))
+            SectionLabel(stringResource(Res.string.theme_title))
             ThemePicker()
 
             if (viewModel.originEditable) {
                 Spacer(Modifier.height(AgiTheme.spacing.xl))
-                SectionLabel(stringResource(R.string.settings_origin_label))
+                SectionLabel(stringResource(Res.string.settings_origin_label))
                 Spacer(Modifier.height(AgiTheme.spacing.xs))
                 OriginField(
                     origin = origin,
@@ -230,7 +231,7 @@ private fun ThemePicker() {
 private fun <T> ChoicePicker(
     current: T,
     entries: List<T>,
-    titleRes: (T) -> Int,
+    titleRes: (T) -> StringResource,
     onChoose: (T) -> Unit,
 ) {
     val colors = AgiTheme.colors

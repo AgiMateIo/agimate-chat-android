@@ -1,6 +1,6 @@
 package ru.agimate.mobile.core.auth
 
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 
@@ -21,8 +21,8 @@ object PasswordRules {
 
     /** `null` — пароль годится. Иначе — что с ним не так, словами для человека. */
     fun problem(password: String): UiText? = when {
-        password.length < MIN_LENGTH -> uiText(R.string.password_too_short, MIN_LENGTH)
-        password.toByteArray(Charsets.UTF_8).size > MAX_BYTES -> uiText(R.string.password_too_long)
+        password.length < MIN_LENGTH -> uiText(Res.string.password_too_short, MIN_LENGTH)
+        password.toByteArray(Charsets.UTF_8).size > MAX_BYTES -> uiText(Res.string.password_too_long)
         else -> null
     }
 }

@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.toApiException
@@ -189,7 +189,7 @@ class CreateAgentViewModel @Inject constructor(
                     // не показываем и не храним.
                     val agent = created.agent
                         ?: throw ApiException.Malformed(
-                            text = uiText(R.string.create_agent_missing),
+                            text = uiText(Res.string.create_agent_missing),
                             message = "agent missing in create response",
                         )
                     val id = agent.id

@@ -16,12 +16,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import ru.agimate.mobile.shared.R
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 
 /** Поле формы входа. Отдельным компонентом ради одного: их четыре штуки на трёх экранах. */
@@ -97,7 +97,7 @@ fun PasswordField(
                     imageVector =
                         if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                     contentDescription = stringResource(
-                        if (visible) R.string.password_hide else R.string.password_show
+                        if (visible) Res.string.password_hide else Res.string.password_show
                     ),
                     tint = AgiTheme.colors.textSecondary,
                 )

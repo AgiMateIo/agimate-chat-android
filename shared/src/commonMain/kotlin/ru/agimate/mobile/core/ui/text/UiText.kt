@@ -1,11 +1,10 @@
 package ru.agimate.mobile.core.ui.text
 
-import android.content.Context
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.ui.platform.LocalContext
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Текст для человека, ещё не превращённый в строку.
@@ -27,11 +26,11 @@ sealed interface UiText {
 
     /** Строка из ресурсов. Аргументы подставляются при развороте, уже с нужным языком. */
     @Immutable
-    data class Res(@StringRes val id: Int, val args: List<Any> = emptyList()) : UiText
+    data class Res(val resource: StringResource, val args: List<Any> = emptyList()) : UiText
 }
 
-/** Короткая запись [UiText.Res]: `uiText(R.string.error_offline)`. */
-fun uiText(@StringRes id: Int, vararg args: Any): UiText = UiText.Res(id, args.toList())
+/** Короткая запись [UiText.Res]: `uiText(Res.string.error_offline)`. */
+fun uiText(resource: StringResource, vararg args: Any): UiText = UiText.Res(resource, args.toList())
 
 /** Обёртка над готовой строкой. Отдельным именем — чтобы `Raw` в коде бросался в глаза. */
 fun uiText(value: String): UiText = UiText.Raw(value)
@@ -39,16 +38,22 @@ fun uiText(value: String): UiText = UiText.Raw(value)
 /**
  * Аргументом строки бывает другая строка из ресурсов — название провайдера в «%s привязан»,
  * например. Вложенный [UiText] разворачивается тем же контекстом, а не подставляется как есть:
- * иначе в тексте оказалось бы `UiText.Res(id=…)`.
+ * иначе в тексте оказалось бы `UiText.Res(...)`.
  */
-fun UiText.resolve(context: Context): String = when (this) {
+@Composable
+fun UiText.resolve(): String = when (this) {
     is UiText.Raw -> value
-    is UiText.Res -> context.getString(
-        id,
-        *args.map { if (it is UiText) it.resolve(context) else it }.toTypedArray(),
+    is UiText.Res -> stringResource(
+        resource,
+        *args.map { if (it is UiText) it.resolve() else it }.toTypedArray(),
     )
 }
 
-@Composable
-@ReadOnlyComposable
-fun UiText.resolve(): String = resolve(LocalContext.current)
+/** То же, что [resolve], но для не-composable поверхностей: уведомления, шаринг, системные сервисы. */
+suspend fun UiText.resolveText(): String = when (this) {
+    is UiText.Raw -> value
+    is UiText.Res -> getString(
+        resource,
+        *args.map { if (it is UiText) it.resolveText() else it }.toTypedArray(),
+    )
+}

@@ -18,7 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.getString
+import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.FileClient
@@ -70,7 +71,7 @@ class FileStore @Inject constructor(
 
         val slot = File(shared, cacheKey(file))
         if (!slot.isDirectory && !slot.mkdirs()) {
-            throw ApiException.Malformed(uiText(R.string.error_file_prepare), "cache dir refused")
+            throw ApiException.Malformed(uiText(Res.string.error_file_prepare), "cache dir refused")
         }
 
         val target = File(slot, diskName(file))
@@ -83,7 +84,7 @@ class FileStore @Inject constructor(
             try {
                 download(file) { input -> part.outputStream().use(input::copyTo) }
                 if (!part.renameTo(target)) {
-                    throw ApiException.Malformed(uiText(R.string.error_file_save), "rename failed")
+                    throw ApiException.Malformed(uiText(Res.string.error_file_save), "rename failed")
                 }
             } finally {
                 part.delete()
@@ -129,11 +130,11 @@ class FileStore @Inject constructor(
         }
 
         val uri = resolver.insert(collection, row)
-            ?: throw ApiException.Malformed(uiText(R.string.error_file_create), "insert returned null")
+            ?: throw ApiException.Malformed(uiText(Res.string.error_file_create), "insert returned null")
         try {
             download(file) { input ->
                 val output = resolver.openOutputStream(uri)
-                    ?: throw ApiException.Malformed(uiText(R.string.error_file_write), "no output stream")
+                    ?: throw ApiException.Malformed(uiText(Res.string.error_file_write), "no output stream")
                 output.use(input::copyTo)
             }
             resolver.update(
@@ -159,7 +160,7 @@ class FileStore @Inject constructor(
         val root = Environment.getExternalStoragePublicDirectory(publicDir(where))
         val dir = File(root, FOLDER)
         if (!dir.isDirectory && !dir.mkdirs()) {
-            throw ApiException.Malformed(uiText(R.string.error_storage_unavailable), "mkdirs failed")
+            throw ApiException.Malformed(uiText(Res.string.error_storage_unavailable), "mkdirs failed")
         }
 
         val target = File(dir, uniqueFileName(name) { File(dir, it).exists() })
@@ -193,8 +194,8 @@ class FileStore @Inject constructor(
      * не «нельзя», а «чат открыт давно». Говорить про доступ в этом случае — врать.
      */
     private fun refusal(code: Int): ApiException = when (code) {
-        401, 403 -> ApiException.Forbidden(uiText(R.string.error_file_link_expired), "file link $code")
-        404 -> ApiException.NotFound(uiText(R.string.error_file_gone), "file gone")
+        401, 403 -> ApiException.Forbidden(uiText(Res.string.error_file_link_expired), "file link $code")
+        404 -> ApiException.NotFound(uiText(Res.string.error_file_gone), "file gone")
         else -> ApiException.of(code, null)
     }
 
@@ -263,10 +264,10 @@ class FileStore @Inject constructor(
     }
 
     /** Имя на диске. Запасное имя берётся из ресурсов — оно тоже перевод, а не константа. */
-    private fun diskName(file: RemoteFile): String = diskFileName(
+    private suspend fun diskName(file: RemoteFile): String = diskFileName(
         name = file.name,
         extension = extensionOf(file.mime),
-        fallback = context.getString(R.string.file_default_name),
+        fallback = getString(Res.string.file_default_name),
     )
 
     private fun extensionOf(mime: String?): String? =
