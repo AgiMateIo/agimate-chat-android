@@ -7,10 +7,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.annotation.StringRes
-import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.R
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Всё, чем приложение отдаёт содержимое наружу: буфер обмена и чужие приложения.
@@ -18,7 +19,7 @@ import javax.inject.Singleton
  * Интенты только собираются, но не запускаются: `startActivity` нужен контекст экрана, а решение
  * «поделиться» принимается во ViewModel. Готовый интент едет на экран, экран его запускает.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class Sharing @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {

@@ -2,8 +2,10 @@ package ru.agimate.mobile.feature.createagent
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -55,7 +57,8 @@ data class CreatedAgent(val agentId: String, val agentName: String)
  * Создание агента ровно в два шага: галерея ролей и подтверждение. Ни интеграций, ни навыков, ни
  * выбора моделей на этом пути нет.
  */
-@HiltViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class)
 class CreateAgentViewModel @Inject constructor(
     private val api: AgentsApi,
 ) : ViewModel() {

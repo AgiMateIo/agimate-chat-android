@@ -35,7 +35,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.agimate.mobile.LoginPhase
 import ru.agimate.mobile.LoginUiState
@@ -70,7 +70,7 @@ fun LoginScreen(
     onForgotPassword: () -> Unit,
 ) {
     val colors = AgiTheme.colors
-    val viewModel: LoginViewModel = hiltViewModel()
+    val viewModel: LoginViewModel = metroViewModel()
     val form by viewModel.signIn.collectAsStateWithLifecycle()
     val mailAvailable by viewModel.mailAvailable.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current

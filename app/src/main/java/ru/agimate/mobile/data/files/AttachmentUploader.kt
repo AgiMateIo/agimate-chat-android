@@ -3,7 +3,7 @@ package ru.agimate.mobile.data.files
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.agimate.mobile.core.di.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -11,8 +11,9 @@ import ru.agimate.mobile.R
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /** Выбранный файл, ещё не отправленный. */
 data class PendingAttachment(
@@ -43,7 +44,7 @@ data class PendingAttachment(
  * Ограничения сервера: 50 МБ на файл и 500 МБ в сутки (оба приходят как 400 с числами в тексте),
  * 30 загрузок в минуту (429; заголовка `Retry-After` нет — паузу подбираем сами).
  */
-@Singleton
+@SingleIn(AppScope::class)
 class AttachmentUploader @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val repository: FilesRepository,

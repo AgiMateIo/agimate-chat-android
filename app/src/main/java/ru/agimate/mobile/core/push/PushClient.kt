@@ -3,7 +3,7 @@ package ru.agimate.mobile.core.push
 import android.app.Application
 import android.content.Context
 import android.util.Log
-import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.agimate.mobile.core.di.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.agimate.mobile.BuildConfig
@@ -16,8 +16,10 @@ import ru.rustore.sdk.universalpush.domain.model.UniversalRemoteMessage
 import ru.rustore.sdk.universalpush.firebase.provides.FirebasePushProvider
 import ru.rustore.sdk.universalpush.rustore.providers.RuStorePushProvider
 import java.util.concurrent.atomic.AtomicBoolean
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Пуш-транспорты. Сейчас один — RuStore; FCM и HMS добавляются здесь же, своими провайдерами в
@@ -26,7 +28,8 @@ import javax.inject.Singleton
  *
  * Приёмные сервисы объявляет сам SDK в своём манифесте, поэтому в нашем их нет.
  */
-@Singleton
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class PushClient @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : PushTransport {

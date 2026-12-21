@@ -19,9 +19,10 @@ import ru.agimate.mobile.core.share.FileStore
 import ru.agimate.mobile.data.drafts.DraftStore
 import ru.agimate.mobile.data.user.UserApi
 import ru.agimate.mobile.data.user.UserProfile
-import javax.inject.Inject
+import dev.zacsweers.metro.Inject
 import ru.agimate.mobile.core.ui.text.UiText
-import javax.inject.Singleton
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /** С чем приложение имеет дело прямо сейчас. */
 sealed interface AppSession {
@@ -44,7 +45,7 @@ sealed interface AppSession {
  * приложение: одобрение администратором может прийти в любой момент, и человек не должен
  * перезапускать приложение, чтобы его увидеть.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class SessionManager @Inject constructor(
     private val tokenStore: TokenStore,
     private val refresher: TokenRefresher,

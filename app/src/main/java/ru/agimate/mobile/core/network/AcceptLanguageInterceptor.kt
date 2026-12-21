@@ -4,8 +4,9 @@ import android.os.LocaleList
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.util.Locale
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * `Accept-Language` на каждый запрос к API.
@@ -25,7 +26,7 @@ import javax.inject.Singleton
  * Android 13 его выставляет `AppLanguages`, с Android 13 система. Дальше идут предпочтения телефона
  * по убыванию: выбор «как в системе» — это именно их порядок.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class AcceptLanguageInterceptor @Inject constructor() : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {

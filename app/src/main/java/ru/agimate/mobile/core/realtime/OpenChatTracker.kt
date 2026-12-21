@@ -1,8 +1,9 @@
 package ru.agimate.mobile.core.realtime
 
 import java.util.concurrent.atomic.AtomicReference
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Какая переписка открыта прямо сейчас.
@@ -10,7 +11,7 @@ import javax.inject.Singleton
  * Нужно уведомлениям: пуш об ответе в переписке, которую человек и так видит, — лишний. Экраны об
  * этом друг другу не расскажут: у чата и у канала уведомлений нет общей ViewModel.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class OpenChatTracker @Inject constructor() {
 
     private val current = AtomicReference<String?>(null)

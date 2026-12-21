@@ -3,7 +3,10 @@ package ru.agimate.mobile
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +22,6 @@ import ru.agimate.mobile.core.push.PushChatTarget
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
-import javax.inject.Inject
 
 enum class LoginPhase { Idle, WaitingForBrowser, Exchanging }
 
@@ -28,7 +30,8 @@ data class LoginUiState(
     val message: UiText? = null,
 )
 
-@HiltViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class)
 class MainViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val authRepository: AuthRepository,

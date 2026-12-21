@@ -6,8 +6,9 @@ import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.unwrap
 import java.util.concurrent.atomic.AtomicReference
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Три пути внутрь: провайдер через браузер, пароль и письмо, заводящее пароль.
@@ -20,7 +21,7 @@ import javax.inject.Singleton
  * Путь по паролю проще ровно потому, что браузера в нём нет: одна форма, один запрос, та же пара
  * токенов в ответе.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class AuthRepository @Inject constructor(
     private val api: AuthApi,
     private val store: TokenStore,

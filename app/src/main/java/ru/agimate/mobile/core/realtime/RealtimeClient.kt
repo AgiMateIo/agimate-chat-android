@@ -46,8 +46,10 @@ import ru.agimate.mobile.data.webchat.WebchatContactDto
 import ru.agimate.mobile.data.webchat.WebchatRepository
 import ru.agimate.mobile.data.webchat.WebchatSessionDto
 import java.util.concurrent.atomic.AtomicInteger
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Real-time поверх Centrifugo.
@@ -63,7 +65,8 @@ import javax.inject.Singleton
  * Имя канала приходит из ответа на запрос токенов и на клиенте не собирается: токен — это грант
  * ровно на тот канал, что назвал сервер, и разойдись имена, Centrifugo молча ответит «нет прав».
  */
-@Singleton
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class RealtimeClient @Inject constructor(
     private val repository: WebchatRepository,
     private val urls: RealtimeUrl,

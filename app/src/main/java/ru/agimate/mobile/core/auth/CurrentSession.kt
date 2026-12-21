@@ -7,8 +7,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import ru.agimate.mobile.core.di.ApplicationScope
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Какой вход сейчас на устройстве — и ничего больше.
@@ -24,7 +25,7 @@ import javax.inject.Singleton
  * Идентификатор входа, а не «вошёл ли по-настоящему»: `GUEST`, ждущий одобрения, — такой же вход,
  * и уведомления ему нужны так же.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class CurrentSession @Inject constructor(
     tokens: TokenStore,
     @param:ApplicationScope scope: CoroutineScope,

@@ -2,15 +2,16 @@ package ru.agimate.mobile.core.network
 
 import android.content.Context
 import androidx.core.content.edit
-import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.agimate.mobile.core.di.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import ru.agimate.mobile.BuildConfig
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Адрес бэкенда. В prod он один и зашит в сборку; в dev его меняют руками — с эмулятора это
@@ -19,7 +20,7 @@ import javax.inject.Singleton
  * Адрес не секрет и живёт в обычных SharedPreferences: рядом с зашифрованными токенами ему делать
  * нечего — это лишний повод их потерять.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class OriginProvider @Inject constructor(
     @ApplicationContext context: Context,
 ) {

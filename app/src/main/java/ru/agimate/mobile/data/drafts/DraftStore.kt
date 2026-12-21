@@ -2,7 +2,7 @@ package ru.agimate.mobile.data.drafts
 
 import android.content.Context
 import androidx.core.content.edit
-import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.agimate.mobile.core.di.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -16,8 +16,9 @@ import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.data.files.AttachmentUploader
 import ru.agimate.mobile.data.files.PendingAttachment
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Черновики переписок — то, что набрано, но не отправлено.
@@ -34,7 +35,7 @@ import javax.inject.Singleton
  * переписки: история всегда с сервера, файлы — в кэше и по подписанной ссылке. Черновик стал бы
  * единственным пользовательским текстом на диске, и лежать открытым ему незачем.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class DraftStore @Inject constructor(
     @param:ApplicationContext context: Context,
     private val uploader: AttachmentUploader,

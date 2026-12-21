@@ -3,7 +3,15 @@ package ru.agimate.mobile.feature.views
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +32,6 @@ import ru.agimate.mobile.data.views.ToolCallRefresh
 import ru.agimate.mobile.data.views.ToolCallView
 import ru.agimate.mobile.data.views.ToolCallViewSource
 import ru.agimate.mobile.data.views.ViewsRepository
-import javax.inject.Inject
 
 data class AgentViewUiState(
     val loading: Boolean = true,
@@ -44,12 +51,12 @@ data class AgentViewUiState(
  * знает `connectionId` и `viewUri`), потом страница. Хост тот же, что у карточки; `size-changed`
  * здесь игнорируется — страница и так занимает весь экран.
  */
-@HiltViewModel
-class AgentViewViewModel @Inject constructor(
+@AssistedInject
+class AgentViewViewModel(
     private val source: ToolCallViewSource,
     private val views: ViewsRepository,
     private val realtime: RealtimeEventsSource,
-    savedState: SavedStateHandle,
+    @Assisted savedState: SavedStateHandle,
 ) : ViewModel() {
 
     val agentId: String = checkNotNull(savedState["agentId"])
@@ -152,5 +159,15 @@ class AgentViewViewModel @Inject constructor(
         val call = _state.value.call ?: error("tool call is not loaded")
         val connectionId = call.connectionId ?: error("tool call has no connection")
         return views.callTool(agentId, connectionId, name, arguments)
+    }
+
+    @AssistedFactory
+    @ViewModelAssistedFactoryKey(AgentViewViewModel::class)
+    @ContributesIntoMap(AppScope::class)
+    fun interface Factory : ViewModelAssistedFactory {
+        override fun create(extras: CreationExtras): AgentViewViewModel =
+            create(extras.createSavedStateHandle())
+
+        fun create(@Assisted savedState: SavedStateHandle): AgentViewViewModel
     }
 }

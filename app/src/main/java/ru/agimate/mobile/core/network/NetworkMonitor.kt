@@ -3,13 +3,14 @@ package ru.agimate.mobile.core.network
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
-import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.agimate.mobile.core.di.ApplicationContext
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Когда сеть появилась снова.
@@ -18,7 +19,7 @@ import javax.inject.Singleton
  * связь уже вернулась, значит держать чат немым на ровном месте — а интервал к тому времени успевает
  * дорасти до минуты.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class NetworkMonitor @Inject constructor(
     @ApplicationContext context: Context,
 ) {

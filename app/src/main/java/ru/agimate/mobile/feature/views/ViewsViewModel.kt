@@ -3,7 +3,15 @@ package ru.agimate.mobile.feature.views
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +27,6 @@ import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.views.AgentView
 import ru.agimate.mobile.core.views.ViewExternalDomains
 import ru.agimate.mobile.data.views.ViewsRepository
-import javax.inject.Inject
 
 /**
  * Открытая страница вью. [revision] — ключ, по которому хост пересоздаёт WebView при перезагрузке;
@@ -47,10 +54,10 @@ data class ViewsUiState(
  * Страница приходит HTML-ом по HTTP и живёт в песочнице хоста, поэтому ViewModel возит только
  * состояние — содержимое, ошибку и ревизию, — а не сам документ.
  */
-@HiltViewModel
-class ViewsViewModel @Inject constructor(
+@AssistedInject
+class ViewsViewModel(
     private val repository: ViewsRepository,
-    savedState: SavedStateHandle,
+    @Assisted savedState: SavedStateHandle,
 ) : ViewModel() {
 
     val agentId: String = checkNotNull(savedState["agentId"])
@@ -166,5 +173,15 @@ class ViewsViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    @AssistedFactory
+    @ViewModelAssistedFactoryKey(ViewsViewModel::class)
+    @ContributesIntoMap(AppScope::class)
+    fun interface Factory : ViewModelAssistedFactory {
+        override fun create(extras: CreationExtras): ViewsViewModel =
+            create(extras.createSavedStateHandle())
+
+        fun create(@Assisted savedState: SavedStateHandle): ViewsViewModel
     }
 }

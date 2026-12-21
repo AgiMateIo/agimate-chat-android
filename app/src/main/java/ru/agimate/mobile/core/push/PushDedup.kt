@@ -1,7 +1,8 @@
 package ru.agimate.mobile.core.push
 
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Что уже показывали.
@@ -13,7 +14,7 @@ import javax.inject.Singleton
  * Память процесса, а не хранилище: повтор приходит в пределах минут, а переживать перезапуск здесь
  * нечему — после него шторка всё равно пуста.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class PushDedup @Inject constructor() {
 
     private val seen = object : LinkedHashMap<String, Unit>(16, 0.75f, true) {

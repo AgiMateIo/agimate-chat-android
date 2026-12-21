@@ -1,7 +1,10 @@
 package ru.agimate.mobile.feature.settings
 
 import androidx.lifecycle.ViewModel
-import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,13 +14,13 @@ import ru.agimate.mobile.core.auth.SessionManager
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
-import javax.inject.Inject
 
 /**
  * Настройки, у которых есть состояние за пределами экрана. Язык и тема сюда не попадают: их
  * хранит система либо `SharedPreferences`, и переживать пересоздание они должны сами.
  */
-@HiltViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class)
 class SettingsViewModel @Inject constructor(
     private val origins: OriginProvider,
     private val sessionManager: SessionManager,

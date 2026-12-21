@@ -3,7 +3,7 @@ package ru.agimate.mobile.core.auth
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
-import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.agimate.mobile.core.di.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,8 +18,9 @@ import ru.agimate.mobile.core.network.unwrap
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import java.util.concurrent.atomic.AtomicReference
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /** Чем кончилась привязка. Четыре исхода приходят с кодом 200, включая два отказа по существу. */
 enum class LinkOutcome {
@@ -67,7 +68,7 @@ sealed interface LinkState {
  * что-нибудь нажмёт: пять минут жизни доказательства отведены на дорогу от колбэка до запроса, а не
  * на раздумья.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class ProviderLinking @Inject constructor(
     @ApplicationContext context: Context,
     private val repository: AuthRepository,

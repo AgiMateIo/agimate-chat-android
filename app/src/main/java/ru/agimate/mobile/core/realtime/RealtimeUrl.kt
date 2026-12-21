@@ -3,8 +3,9 @@ package ru.agimate.mobile.core.realtime
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import ru.agimate.mobile.BuildConfig
 import ru.agimate.mobile.core.network.OriginProvider
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Адрес WebSocket берётся из ответа сервера — зашивать его нельзя.
@@ -25,7 +26,7 @@ import javax.inject.Singleton
  * устройство не может разрезолвить. Origin — подтверждение, что подменять есть на что.
  * Флаг сборки остался внешней страховкой: в релизе origin и так прибит к `BuildConfig.API_ORIGIN`.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class RealtimeUrl @Inject constructor(
     private val origins: OriginProvider,
 ) {

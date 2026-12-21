@@ -2,7 +2,10 @@ package ru.agimate.mobile.feature.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,7 +15,6 @@ import ru.agimate.mobile.core.auth.AuthRepository
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.ui.text.UiText
-import javax.inject.Inject
 
 data class SignInUiState(
     val email: String = "",
@@ -47,7 +49,8 @@ data class LetterUiState(
  * Activity и возвращается туда же. У формы такого устройства нет — она живёт и умирает на своём
  * экране, и тащить её состояние через корневую развилку незачем.
  */
-@HiltViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class)
 class LoginViewModel @Inject constructor(
     private val auth: AuthRepository,
 ) : ViewModel() {
@@ -74,7 +77,7 @@ class LoginViewModel @Inject constructor(
      * Дальше состояние ведёт `SessionManager`: он подхватит появившиеся токены, и экран сменится
      * сам. Показывать успех действительно некому — но обнулить форму всё равно обязательно.
      *
-     * ViewModel переживает свой экран: `hiltViewModel()` в `SignedOut` вызывается вне NavHost, и
+     * ViewModel переживает свой экран: `metroViewModel()` в `SignedOut` вызывается вне NavHost, и
      * владелец у неё — Activity. Оставленный на успехе `busy = true` вернулся бы при следующем
      * выходе из аккаунта: кнопка входа с вечным спиннером и `canSubmit`, навсегда равный `false`.
      * Заодно из памяти уходит почта предыдущего человека — телефон бывает общий.

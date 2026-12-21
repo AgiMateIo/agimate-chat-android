@@ -1,16 +1,15 @@
 package ru.agimate.mobile.core.auth
 
-import dagger.Binds
-import dagger.Module
-import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.ContributesTo
+import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
 import retrofit2.Retrofit
 import ru.agimate.mobile.core.network.AuthedClient
-import javax.inject.Singleton
 
-@Module
-@InstallIn(SingletonComponent::class)
+@ContributesTo(AppScope::class)
+@BindingContainer
 object AuthModule {
 
     /**
@@ -19,21 +18,12 @@ object AuthModule {
      * интерфейс принадлежит этому пакету.
      */
     @Provides
-    @Singleton
+    @SingleIn(AppScope::class)
     fun authMethodsApi(@AuthedClient retrofit: Retrofit): AuthMethodsApi =
         retrofit.create(AuthMethodsApi::class.java)
 
     /** Отдельной зависимостью — чтобы в тестах окно повтора можно было прокрутить руками. */
     @Provides
-    @Singleton
+    @SingleIn(AppScope::class)
     fun clock(): TokenRefresher.Clock = TokenRefresher.Clock.System
-}
-
-@Module
-@InstallIn(SingletonComponent::class)
-abstract class AuthBindings {
-
-    @Binds
-    @Singleton
-    abstract fun tokenStore(impl: KeystoreTokenStore): TokenStore
 }

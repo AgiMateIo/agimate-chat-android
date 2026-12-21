@@ -4,9 +4,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Обновление токенов — однопоточное (single-flight).
@@ -16,10 +16,10 @@ import javax.inject.Singleton
  * `409`. Поэтому обновление под мьютексом: один запрос обновляется, остальные ждут его результата и
  * повторяются с новым токеном.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class TokenRefresher @Inject constructor(
     private val store: TokenStore,
-    private val api: Provider<AuthApi>,
+    private val api: () -> AuthApi,
     private val clock: Clock = Clock.System,
 ) {
     fun interface Clock {
@@ -79,7 +79,7 @@ class TokenRefresher @Inject constructor(
         while (true) {
             attempt++
             val response = try {
-                api.get().refresh(RefreshRequest(tokens.refreshToken))
+                api().refresh(RefreshRequest(tokens.refreshToken))
             } catch (e: Throwable) {
                 // Ответа, по сути, нет — неважно, оборвалась связь или вместо пары токенов приехало
                 // нечто неразбираемое. Сервер это знает: обновление, ответ на которое не доехал,

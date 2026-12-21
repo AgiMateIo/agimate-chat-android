@@ -6,8 +6,10 @@ import kotlinx.coroutines.coroutineScope
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.ui.text.UiText
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 
 /** Что удалось получить для вызова: страницу, данные или причину отказа. */
 sealed interface ToolCallView {
@@ -48,7 +50,8 @@ interface ToolCallViewSource {
     suspend fun refreshCall(sessionId: String, toolCallId: String): ToolCallRefresh
 }
 
-@Singleton
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class ToolCallViewLoader @Inject constructor(
     private val views: ViewsRepository,
 ) : ToolCallViewSource {

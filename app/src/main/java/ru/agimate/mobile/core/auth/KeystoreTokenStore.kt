@@ -2,19 +2,22 @@ package ru.agimate.mobile.core.auth
 
 import android.content.Context
 import androidx.core.content.edit
-import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.agimate.mobile.core.di.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Токены на диске: шифротекст в обычных `SharedPreferences`, ключ — в Android Keystore и оттуда не
  * выходит. Авто-бэкап выключен в манифесте (`allowBackup="false"` плюс правила извлечения): иначе
  * файл уехал бы в облако и приехал на другое устройство, где ключа нет, — и это в лучшем случае.
  */
-@Singleton
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class KeystoreTokenStore @Inject constructor(
     @ApplicationContext context: Context,
 ) : TokenStore {

@@ -8,27 +8,23 @@ import android.content.IntentFilter
 import android.webkit.WebView
 import androidx.core.content.ContextCompat
 import androidx.core.os.UserManagerCompat
-import dagger.Lazy
-import dagger.hilt.android.HiltAndroidApp
+import dev.zacsweers.metro.createGraphFactory
+import ru.agimate.mobile.core.di.AppGraph
 import ru.agimate.mobile.core.push.AppVisibility
 import ru.agimate.mobile.core.push.PushSync
 import ru.agimate.mobile.core.ui.locale.AppLanguages
-import javax.inject.Inject
 
-@HiltAndroidApp
 class AgiMateApp : Application() {
 
-    @Inject
-    lateinit var visibility: AppVisibility
-
     /**
-     * [Lazy], а не сам объект: за [PushSync] тянется граф до токенов входа, а те лежат за ключом
-     * пользователя и до первой разблокировки после перезагрузки недоступны. Собери Hilt этот граф
-     * прямо на поле — процесс, поднятый пушем на запертом телефоне, падал бы на внедрении, не дойдя
-     * ни до одной нашей строки.
+     * Граф собирается вручную, из [Application]. [AppGraph.pushSync] — функция, а не сам объект:
+     * за [PushSync] тянется граф до токенов входа, а те лежат за ключом пользователя и до первой
+     * разблокировки после перезагрузки недоступны. `createGraphFactory` создаёт граф, но [PushSync]
+     * в нём не инстанцирует; первым его трогает обращение `graph.pushSync()` — и только там, где
+     * пуши пора поднимать. Иначе процесс, поднятый пушем на запертом телефоне, падал бы на
+     * создании графа, не дойдя ни до одной нашей строки.
      */
-    @Inject
-    lateinit var push: Lazy<PushSync>
+    val graph: AppGraph by lazy { createGraphFactory<AppGraph.Factory>().create(this) }
 
     /**
      * Выбранный язык до Android 13 приходится подставлять самим, и контексту приложения — тоже:
@@ -44,10 +40,10 @@ class AgiMateApp : Application() {
         // WebView приложения. В release отладка выключена — иначе инспектор получил бы доступ к
         // содержимому чужого документа, который вью показывает.
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
-        registerActivityLifecycleCallbacks(visibility)
+        registerActivityLifecycleCallbacks(graph.visibility)
         // Пуш на закрытом приложении поднимает процесс и приходит сюда: слушатели должны стоять к
         // этому моменту, а экранов может не быть вовсе.
-        if (UserManagerCompat.isUserUnlocked(this)) push.get().start() else startPushOnUnlock()
+        if (UserManagerCompat.isUserUnlocked(this)) graph.pushSync().start() else startPushOnUnlock()
     }
 
     /**
@@ -64,7 +60,7 @@ class AgiMateApp : Application() {
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     unregisterReceiver(this)
-                    push.get().start()
+                    graph.pushSync().start()
                 }
             },
             IntentFilter(Intent.ACTION_USER_UNLOCKED),

@@ -6,8 +6,9 @@ import kotlinx.serialization.json.put
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.unwrap
 import ru.agimate.mobile.core.views.ViewExternalDomains
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /** Вью агента глазами списка: чья привязка, какая страница и какие тулы она умеет вызывать. */
 data class AgentView(
@@ -72,7 +73,7 @@ data class SessionToolCall(
     }
 }
 
-@Singleton
+@SingleIn(AppScope::class)
 class ViewsRepository @Inject constructor(private val api: ViewsApi) {
 
     suspend fun list(agentId: String): List<AgentView> =

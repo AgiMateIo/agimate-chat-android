@@ -6,7 +6,15 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -63,7 +71,6 @@ import ru.agimate.mobile.data.webchat.MessageStream
 import ru.agimate.mobile.data.webchat.WebchatRepository
 import java.time.Instant
 import java.util.UUID
-import javax.inject.Inject
 
 /**
  * Разовое действие, которое экрану нужно совершить за ViewModel.
@@ -206,8 +213,8 @@ fun ChatUiState.onLiveStream(stream: MessageStream): ChatUiState = when (stream)
     MessageStream.NONE -> this
 }
 
-@HiltViewModel
-class ChatViewModel @Inject constructor(
+@AssistedInject
+class ChatViewModel(
     private val repository: WebchatRepository,
     private val realtime: RealtimeClient,
     private val uploader: AttachmentUploader,
@@ -222,7 +229,7 @@ class ChatViewModel @Inject constructor(
     private val agentNames: AgentNames,
     private val views: ViewsRepository,
     private val viewSource: ToolCallViewSource,
-    private val savedState: SavedStateHandle,
+    @Assisted private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
     private val routeAgentId: String? = savedState.get<String>("agentId")?.takeIf { it.isNotBlank() }
@@ -1598,5 +1605,15 @@ class ChatViewModel @Inject constructor(
 
         /** Сколько висит строка о законченном деле с файлом. */
         const val NOTICE_MILLIS = 4_000L
+    }
+
+    @AssistedFactory
+    @ViewModelAssistedFactoryKey(ChatViewModel::class)
+    @ContributesIntoMap(AppScope::class)
+    fun interface Factory : ViewModelAssistedFactory {
+        override fun create(extras: CreationExtras): ChatViewModel =
+            create(extras.createSavedStateHandle())
+
+        fun create(@Assisted savedState: SavedStateHandle): ChatViewModel
     }
 }

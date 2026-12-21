@@ -44,7 +44,7 @@ enum class AppTheme(
  * только экраном запуска, и это отдельная работа.
  *
  * Объект, а не класс с внедрением: [applyTo] зовётся из `attachBaseContext`, то есть раньше, чем
- * Hilt успевает что-либо внедрить.
+ * создаётся граф и вызывается `Application.onCreate`.
  */
 object AppThemes {
 

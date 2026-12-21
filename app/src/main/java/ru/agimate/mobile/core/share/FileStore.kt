@@ -11,7 +11,7 @@ import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import coil3.SingletonImageLoader
-import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.agimate.mobile.core.di.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -22,8 +22,9 @@ import ru.agimate.mobile.core.network.FileClient
 import ru.agimate.mobile.core.ui.text.uiText
 import java.io.File
 import java.io.InputStream
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /** Файл вложения так, как его видит скачивание: готовый адрес, имя и тип. */
 data class RemoteFile(
@@ -51,7 +52,7 @@ enum class SavedTo { GALLERY, DOWNLOADS }
  * Сохранённый файл кладётся в общую память, а не в песочницу приложения: смысл «сохранить» ровно в
  * том, чтобы файл пережил удаление приложения и нашёлся галереей и файловым менеджером.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class FileStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
     @param:FileClient private val client: OkHttpClient,

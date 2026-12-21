@@ -31,7 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.agimate.mobile.R
 import ru.agimate.mobile.core.auth.AuthProvider
@@ -59,7 +59,7 @@ import androidx.compose.ui.graphics.toArgb
 @Composable
 fun AuthMethodsScreen(onBack: () -> Unit) {
     val colors = AgiTheme.colors
-    val viewModel: AuthMethodsViewModel = hiltViewModel()
+    val viewModel: AuthMethodsViewModel = metroViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 

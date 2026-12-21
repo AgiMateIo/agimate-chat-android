@@ -2,12 +2,14 @@ package ru.agimate.mobile.core.push
 
 import android.content.Context
 import androidx.core.content.edit
-import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.agimate.mobile.core.di.ApplicationContext
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Что именно подтверждено серверу и когда.
@@ -68,7 +70,8 @@ interface PushRegistrationLog {
  * подтверждали»: после обновления приложение один раз зарегистрирует подписку заново. Это дешевле
  * миграции и честнее её — про тот вход мы всё равно не знаем, тот ли токен лежит на сервере.
  */
-@Singleton
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class PrefsPushRegistrationLog @Inject constructor(
     @param:ApplicationContext context: Context,
 ) : PushRegistrationLog {

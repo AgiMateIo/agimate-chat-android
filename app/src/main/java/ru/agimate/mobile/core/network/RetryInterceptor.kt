@@ -3,8 +3,9 @@ package ru.agimate.mobile.core.network
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Повтор на транзиентных ответах: `5xx` и `429`.
@@ -29,7 +30,7 @@ import javax.inject.Singleton
  * Ретраи идут во внешнем интерцепторе, до подстановки origin и `Authorization`: каждая попытка
  * получает свежий заголовок, а не копию просроченного.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class RetryInterceptor @Inject constructor() : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {

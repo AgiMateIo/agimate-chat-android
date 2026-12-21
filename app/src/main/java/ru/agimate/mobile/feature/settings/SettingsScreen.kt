@@ -43,7 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.agimate.mobile.R
 import ru.agimate.mobile.core.ui.locale.AppLanguage
@@ -70,7 +70,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel: SettingsViewModel = hiltViewModel()
+    val viewModel: SettingsViewModel = metroViewModel()
     val origin by viewModel.origin.collectAsStateWithLifecycle()
     val originError by viewModel.originError.collectAsStateWithLifecycle()
     val colors = AgiTheme.colors

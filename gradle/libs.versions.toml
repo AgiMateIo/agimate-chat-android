@@ -3,21 +3,16 @@ agp = "9.5.3"
 # AGP 9.5.3 приносит с собой KGP 2.2.10, но экосистема (coil, markdown-renderer) уже собрана
 # Kotlin 2.4 — компилятор 2.2 её метаданные не читает. Поэтому KGP поднят через buildscript-classpath
 # в корневом build.gradle.kts, и эта версия должна совпадать с тем, что там прописано.
-# Выше 2.4 не поднять: Hilt 2.61 в kotlin-metadata-jvm читает метаданные не новее 2.4.0, а на
-# Kotlin 2.5 падает с «Provided Metadata instance has version 2.5.0». Из-за того же coil 3.7
-# (собран Kotlin 2.5 и требует compileSdk 37.1) держим 3.6.3.
+# Kotlin 2.5 не поднимаем. Coil 3.7 собран Kotlin 2.5 и требует compileSdk 37.1, поэтому coil
+# держим 3.6.3.
 kotlin = "2.4.21"
-# KSP с версии 2.3.0 живёт своим semver и умеет встроенный Kotlin из AGP 9:
-# более старые линии добавляют сгенерированные исходники через kotlin.sourceSets, что AGP 9 запрещает.
-ksp = "2.3.16"
-hilt = "2.61"
+metro = "1.5.2"
 
 coreKtx = "1.20.0"
 activityCompose = "1.13.0"
 lifecycle = "2.11.1"
 composeBom = "2026.08.00"
 navigationCompose = "2.10.2"
-hiltNavigationCompose = "1.4.0"
 browser = "1.10.0"
 # WebMessageListener проверяет origin на стороне WebView — это единственный канал, которому
 # такую проверку не нужно повторять руками. JS-интерфейс остаётся запасным путём для старых WebView.
@@ -64,12 +59,8 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
-androidx-hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-compose", version.ref = "hiltNavigationCompose" }
 androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
-
-hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
-hilt-compiler = { group = "com.google.dagger", name = "hilt-android-compiler", version.ref = "hilt" }
 
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
@@ -94,6 +85,8 @@ rustore-universalrustore = { group = "ru.rustore.sdk", name = "universalrustore"
 rustore-universalfcm = { group = "ru.rustore.sdk", name = "universalfcm", version.ref = "rustorePush" }
 androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
 
+metro-viewmodel-compose = { group = "dev.zacsweers.metro", name = "metrox-viewmodel-compose", version.ref = "metro" }
+
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3-junit4", version.ref = "okhttp" }
@@ -106,6 +99,5 @@ androidx-test-espresso = { group = "androidx.test.espresso", name = "espresso-co
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
-hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+metro = { id = "dev.zacsweers.metro", version.ref = "metro" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }

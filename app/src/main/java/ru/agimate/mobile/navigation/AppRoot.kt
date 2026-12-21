@@ -11,7 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.hilt.navigation.compose.hiltViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.agimate.mobile.LoginUiState
 import ru.agimate.mobile.core.auth.AppSession
@@ -109,7 +109,7 @@ private fun SignedOut(
 ) {
     // Одна ViewModel на все три экрана: адрес, набранный на входе, переезжает в форму письма, а
     // «почты на установке нет» узнаётся один раз и прячет обе двери сразу.
-    val loginViewModel: LoginViewModel = hiltViewModel()
+    val loginViewModel: LoginViewModel = metroViewModel()
     var open by rememberSaveable { mutableStateOf(SignedOutScreen.Login) }
 
     when (open) {
@@ -194,7 +194,7 @@ private fun AwaitingApproval(
         }
 
         Pending.Devices -> {
-            val viewModel: ProfileViewModel = hiltViewModel()
+            val viewModel: ProfileViewModel = metroViewModel()
             val state by viewModel.state.collectAsStateWithLifecycle()
 
             BackHandler { open = Pending.Root }

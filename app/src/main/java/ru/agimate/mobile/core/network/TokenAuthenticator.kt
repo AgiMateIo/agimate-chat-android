@@ -6,8 +6,9 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.Route
 import ru.agimate.mobile.core.auth.TokenRefresher
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * 401 → обновиться и повторить запрос. Само обновление однопоточное и живёт в [TokenRefresher];
@@ -16,7 +17,7 @@ import javax.inject.Singleton
  * `runBlocking` тут уместен: OkHttp зовёт аутентификатор со своего рабочего потока и ждёт ответа
  * синхронно, а параллельные 401 всё равно упрутся в мьютекс внутри рефрешера.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class TokenAuthenticator @Inject constructor(
     private val refresher: TokenRefresher,
 ) : Authenticator {

@@ -5,7 +5,10 @@ import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +25,6 @@ import ru.agimate.mobile.core.push.PushHealth
 import ru.agimate.mobile.core.push.PushSubscriptions
 import ru.agimate.mobile.data.user.DeviceSessionDto
 import ru.agimate.mobile.data.user.UserApi
-import javax.inject.Inject
 
 data class DeviceRow(
     val id: String,
@@ -48,7 +50,8 @@ data class ProfileUiState(
     val error: UiText? = null,
 )
 
-@HiltViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class)
 class ProfileViewModel @Inject constructor(
     private val userApi: UserApi,
     private val sessionManager: SessionManager,

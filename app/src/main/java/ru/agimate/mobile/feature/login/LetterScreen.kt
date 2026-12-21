@@ -32,7 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.agimate.mobile.R
 import ru.agimate.mobile.core.ui.components.AuthField
@@ -59,7 +59,7 @@ enum class LetterMode { Register, Password }
 @Composable
 fun LetterScreen(mode: LetterMode, onBack: () -> Unit) {
     val colors = AgiTheme.colors
-    val viewModel: LoginViewModel = hiltViewModel()
+    val viewModel: LoginViewModel = metroViewModel()
     val form by viewModel.letter.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
 

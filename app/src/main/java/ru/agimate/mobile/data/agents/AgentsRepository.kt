@@ -5,8 +5,9 @@ import kotlinx.coroutines.coroutineScope
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.unwrap
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /** Подсказка пустого чата — готовое первое сообщение, уходит одним нажатием. */
 data class Starter(
@@ -27,7 +28,7 @@ data class Starters(val greeting: String?, val items: List<Starter>) {
 }
 
 /** Агент глазами мессенджера: имя и то, что показать над пустым чатом. */
-@Singleton
+@SingleIn(AppScope::class)
 class AgentsRepository @Inject constructor(
     private val api: AgentsApi,
     private val names: AgentNames,

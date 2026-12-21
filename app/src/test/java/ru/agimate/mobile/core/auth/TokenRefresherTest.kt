@@ -17,7 +17,6 @@ import org.junit.Before
 import org.junit.Test
 import retrofit2.Retrofit
 import ru.agimate.mobile.core.network.ApiJson
-import javax.inject.Provider
 
 /**
  * Самая дорогая ошибка в этом приложении — неверная работа с ротацией refresh-токена: она либо
@@ -52,7 +51,7 @@ class TokenRefresherTest {
     private fun refresher(
         store: TokenStore,
         clock: TokenRefresher.Clock = TokenRefresher.Clock.System,
-    ) = TokenRefresher(store, Provider { api }, clock)
+    ) = TokenRefresher(store, { api }, clock)
 
     private fun tokenResponse(access: String, refresh: String) = MockResponse(
         code = 200,

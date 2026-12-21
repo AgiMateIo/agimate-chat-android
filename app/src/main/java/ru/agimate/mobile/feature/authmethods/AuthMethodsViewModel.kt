@@ -2,7 +2,10 @@ package ru.agimate.mobile.feature.authmethods
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +30,6 @@ import ru.agimate.mobile.core.network.unwrap
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import java.time.Instant
-import javax.inject.Inject
 
 /**
  * Одна дверь в аккаунт.
@@ -74,7 +76,8 @@ data class AuthMethodsUiState(
  * Activity, к тому моменту экран может быть и пересоздан. Здесь остаётся показать исход и
  * перечитать список.
  */
-@HiltViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class)
 class AuthMethodsViewModel @Inject constructor(
     private val api: AuthMethodsApi,
     private val auth: AuthRepository,

@@ -3,8 +3,9 @@ package ru.agimate.mobile.core.push
 import android.util.Log
 import ru.agimate.mobile.BuildConfig
 import ru.agimate.mobile.core.realtime.OpenChatTracker
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Пуш-уведомления как целое: подъём транспорта и показ пришедшего.
@@ -14,7 +15,7 @@ import javax.inject.Singleton
  * Про подписку на сервере здесь нет ничего намеренно — ею владеет [PushSubscriptions], и токен от
  * SDK уходит туда как состояние, а не как повод сходить на сервер прямо отсюда.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class PushSync @Inject constructor(
     private val transport: PushTransport,
     private val notifier: PushNotifier,

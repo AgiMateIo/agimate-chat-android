@@ -6,8 +6,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Имена агентов, переименованных за эту жизнь процесса.
@@ -17,7 +18,7 @@ import javax.inject.Singleton
  * из которого тот открыт: в стеке их бывает сколько угодно. Хранится только в памяти — после
  * перезапуска имя и так приходит с сервера.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class AgentNames @Inject constructor() {
 
     private val renamed = MutableStateFlow<Map<String, String>>(emptyMap())

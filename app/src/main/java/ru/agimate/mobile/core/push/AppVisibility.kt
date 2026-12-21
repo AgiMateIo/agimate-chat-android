@@ -4,8 +4,9 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import java.util.concurrent.atomic.AtomicInteger
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Видит ли человек приложение прямо сейчас.
@@ -17,7 +18,7 @@ import javax.inject.Singleton
  * Считаем по started, а не по resumed: у приложения поверх диалога или в разделённом экране
  * уведомление тоже лишнее.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class AppVisibility @Inject constructor() : Application.ActivityLifecycleCallbacks {
 
     private val started = AtomicInteger(0)

@@ -1,10 +1,12 @@
 package ru.agimate.mobile.core.network
 
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
-import dagger.Module
-import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.ContributesTo
+import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.Qualifier
+import dev.zacsweers.metro.SingleIn
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -13,8 +15,6 @@ import retrofit2.Retrofit
 import ru.agimate.mobile.BuildConfig
 import ru.agimate.mobile.core.auth.AuthApi
 import java.util.concurrent.TimeUnit
-import javax.inject.Qualifier
-import javax.inject.Singleton
 
 /** Клиент без авторизации: обмен кода, обновление, логаут. */
 @Qualifier
@@ -38,16 +38,16 @@ annotation class AuthedClient
 @Retention(AnnotationRetention.BINARY)
 annotation class FileClient
 
-@Module
-@InstallIn(SingletonComponent::class)
+@ContributesTo(AppScope::class)
+@BindingContainer
 object NetworkModule {
 
     @Provides
-    @Singleton
+    @SingleIn(AppScope::class)
     fun json(): Json = ApiJson
 
     @Provides
-    @Singleton
+    @SingleIn(AppScope::class)
     fun loggingInterceptor(): HttpLoggingInterceptor = HttpLoggingInterceptor().apply {
         // В релизе не логируется ничего. В отладке — заголовки: с вычеркнутым `Authorization` они
         // безопасны и говорят больше, чем строка запроса, а `BODY` тащил бы в logcat текст
@@ -59,7 +59,7 @@ object NetworkModule {
     }
 
     @Provides
-    @Singleton
+    @SingleIn(AppScope::class)
     @PlainClient
     fun plainClient(
         retry: RetryInterceptor,
@@ -85,7 +85,7 @@ object NetworkModule {
         .build()
 
     @Provides
-    @Singleton
+    @SingleIn(AppScope::class)
     @AuthedClient
     fun authedClient(
         retry: RetryInterceptor,
@@ -113,7 +113,7 @@ object NetworkModule {
         .build()
 
     @Provides
-    @Singleton
+    @SingleIn(AppScope::class)
     @FileClient
     fun fileClient(logging: HttpLoggingInterceptor): OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(logging)
@@ -124,19 +124,19 @@ object NetworkModule {
         .build()
 
     @Provides
-    @Singleton
+    @SingleIn(AppScope::class)
     @PlainClient
     fun plainRetrofit(@PlainClient client: OkHttpClient, json: Json): Retrofit =
         retrofit(client, json)
 
     @Provides
-    @Singleton
+    @SingleIn(AppScope::class)
     @AuthedClient
     fun authedRetrofit(@AuthedClient client: OkHttpClient, json: Json): Retrofit =
         retrofit(client, json)
 
     @Provides
-    @Singleton
+    @SingleIn(AppScope::class)
     fun authApi(@PlainClient retrofit: Retrofit): AuthApi = retrofit.create(AuthApi::class.java)
 
     private fun retrofit(client: OkHttpClient, json: Json): Retrofit = Retrofit.Builder()

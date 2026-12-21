@@ -20,8 +20,9 @@ import ru.agimate.mobile.data.push.PushSubscriptionRequest
 import ru.agimate.mobile.data.push.PushUnsubscribeRequest
 import ru.agimate.mobile.data.user.PushSubscriptionDto
 import java.util.concurrent.atomic.AtomicBoolean
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Что сервер знает про уведомления на это устройство — и единственный, кто это меняет.
@@ -34,7 +35,7 @@ import javax.inject.Singleton
  * Тот же приём уже сделан у real-time: соединение и подписки на каналы держит один владелец, и
  * сколько бы экранов ни позвало `start()`, соединение остаётся одно.
  */
-@Singleton
+@SingleIn(AppScope::class)
 class PushSubscriptions @Inject constructor(
     private val transport: PushTransport,
     private val api: PushApi,

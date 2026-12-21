@@ -4,7 +4,10 @@ import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -29,7 +32,6 @@ import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.files.FilesRepository
 import ru.agimate.mobile.data.files.StoredFile
-import javax.inject.Inject
 
 data class FilesUiState(
     val files: List<StoredFile> = emptyList(),
@@ -73,7 +75,8 @@ sealed interface FilesEffect {
  * или видел его, — и такую границу в интерфейсе не объяснить: у переписки есть свой фильтр, точнее
  * и понятнее.
  */
-@HiltViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class)
 class FilesViewModel @Inject constructor(
     private val repository: FilesRepository,
     private val store: FileStore,

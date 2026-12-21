@@ -12,11 +12,12 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.MainActivity
 import ru.agimate.mobile.R
-import javax.inject.Inject
-import javax.inject.Singleton
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.SingleIn
 
 /** Ключи, которыми переписка передаётся из уведомления в активность. */
 object PushExtras {
@@ -36,7 +37,7 @@ object PushExtras {
 }
 
 /** Уведомление о сообщении агента: канал, показ и адрес, куда ведёт тап. */
-@Singleton
+@SingleIn(AppScope::class)
 class PushNotifier @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {

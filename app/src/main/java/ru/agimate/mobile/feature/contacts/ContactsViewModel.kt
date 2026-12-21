@@ -5,7 +5,10 @@ import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +24,6 @@ import ru.agimate.mobile.data.drafts.Draft
 import ru.agimate.mobile.data.drafts.DraftStore
 import ru.agimate.mobile.data.webchat.Contact
 import ru.agimate.mobile.data.webchat.WebchatRepository
-import javax.inject.Inject
 
 data class ContactsUiState(
     val contacts: List<Contact> = emptyList(),
@@ -47,7 +49,8 @@ data class ContactsUiState(
     val isEmpty: Boolean get() = !loading && error == null && contacts.isEmpty()
 }
 
-@HiltViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class)
 class ContactsViewModel @Inject constructor(
     private val repository: WebchatRepository,
     private val realtime: RealtimeClient,

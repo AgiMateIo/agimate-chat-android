@@ -37,7 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
@@ -231,7 +232,7 @@ fun MainGraph(
                 enterTransition = null,
             ) { _ ->
                 val visibilityScope = this
-                val viewModel: ContactsViewModel = hiltViewModel()
+                val viewModel: ContactsViewModel = metroViewModel()
                 val state by viewModel.state.collectAsStateWithLifecycle()
 
                 ContactsScreen(
@@ -299,7 +300,7 @@ fun MainGraph(
                     LaunchedEffect(Unit) { navController.popBackStack() }
                     return@composable
                 }
-                val viewModel: ChatViewModel = hiltViewModel()
+                val viewModel: ChatViewModel = assistedMetroViewModel()
                 val state by viewModel.state.collectAsStateWithLifecycle()
 
                 // Черновик записывается по остановке экрана, а не в `onCleared`: до того дела доходит
@@ -506,7 +507,7 @@ fun MainGraph(
                     optionalArg("agentName"),
                 ),
             ) {
-                val viewModel: ViewsViewModel = hiltViewModel()
+                val viewModel: ViewsViewModel = assistedMetroViewModel()
                 val state by viewModel.state.collectAsStateWithLifecycle()
 
                 ViewsScreen(
@@ -532,7 +533,7 @@ fun MainGraph(
                     navArgument("toolCallId") { type = NavType.StringType },
                 ),
             ) {
-                val viewModel: AgentViewViewModel = hiltViewModel()
+                val viewModel: AgentViewViewModel = assistedMetroViewModel()
                 val state by viewModel.state.collectAsStateWithLifecycle()
 
                 AgentViewScreen(
@@ -545,7 +546,7 @@ fun MainGraph(
             }
 
             composable(Routes.CREATE_AGENT) {
-                val viewModel: CreateAgentViewModel = hiltViewModel()
+                val viewModel: CreateAgentViewModel = metroViewModel()
                 val state by viewModel.state.collectAsStateWithLifecycle()
 
                 CreateAgentScreen(
@@ -571,7 +572,7 @@ fun MainGraph(
             }
 
             composable(Routes.PROFILE) {
-                val viewModel: ProfileViewModel = hiltViewModel()
+                val viewModel: ProfileViewModel = metroViewModel()
                 val state by viewModel.state.collectAsStateWithLifecycle()
 
                 ProfileScreen(
@@ -606,7 +607,7 @@ fun MainGraph(
  * Общий для двух мест, откуда он открывается, — иначе обвязку пришлось бы писать дважды.
  *
  * Область передаётся вызовом, а не берётся из аргументов маршрута: внутри переписки экран
- * открывается по двум разным поводам, а `hiltViewModel` отдаёт им один и тот же [FilesViewModel] —
+ * открывается по двум разным поводам, а `metroViewModel` отдаёт им один и тот же [FilesViewModel] —
  * он привязан к записи маршрута, а не к месту вызова.
  */
 @Composable
@@ -615,7 +616,7 @@ private fun Files(
     onBack: () -> Unit,
     onPick: ((StoredFile) -> Unit)? = null,
 ) {
-    val viewModel: FilesViewModel = hiltViewModel()
+    val viewModel: FilesViewModel = metroViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(viewModel, scope) { viewModel.scope(scope) }
