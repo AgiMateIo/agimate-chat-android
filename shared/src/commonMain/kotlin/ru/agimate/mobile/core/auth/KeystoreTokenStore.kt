@@ -4,6 +4,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,9 +13,13 @@ import ru.agimate.mobile.core.platform.SecretCipher
 import ru.agimate.mobile.core.platform.SettingsStore
 
 /**
- * Токены на диске: шифротекст в обычных `SharedPreferences`, ключ — в Android Keystore и оттуда не
- * выходит. Авто-бэкап выключен в манифесте (`allowBackup="false"` плюс правила извлечения): иначе
- * файл уехал бы в облако и приехал на другое устройство, где ключа нет, — и это в лучшем случае.
+ * Токены на диске: шифротекст в [SettingsStore], ключ — за платформенным [SecretCipher]
+ * (на Android — Keystore, откуда ключ не выходит; на desktop — файл ключа только для владельца).
+ * Авто-бэкап выключен в манифесте (`allowBackup="false"` плюс правила извлечения): иначе файл
+ * уехал бы в облако и приехал на другое устройство, где ключа нет, — и это в лучшем случае.
+ *
+ * Имена файла и ключа, алиас и формат `access|refresh|session|renewAt` — часть формата хранения:
+ * после обновления токены обязаны читаться оттуда же.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -22,6 +28,7 @@ class KeystoreTokenStore @Inject constructor(
     private val cipher: SecretCipher,
 ) : TokenStore {
 
+    private val lock = SynchronizedObject()
     private val state = MutableStateFlow<AuthTokens?>(null)
     private var loaded = false
 
@@ -31,8 +38,7 @@ class KeystoreTokenStore @Inject constructor(
             return state.asStateFlow()
         }
 
-    @Synchronized
-    override fun load(): AuthTokens? {
+    override fun load(): AuthTokens? = synchronized(lock) {
         if (loaded) return state.value
 
         val encoded = settings.getString(FILE, KEY_PAYLOAD)
@@ -60,8 +66,7 @@ class KeystoreTokenStore @Inject constructor(
         return state.value
     }
 
-    @Synchronized
-    override fun save(tokens: AuthTokens) {
+    override fun save(tokens: AuthTokens) = synchronized(lock) {
         val packed = listOf(
             tokens.accessToken,
             tokens.refreshToken,
@@ -76,8 +81,7 @@ class KeystoreTokenStore @Inject constructor(
     }
 
     /** 403 на обновлении — стирать всё разом. */
-    @Synchronized
-    override fun clear() {
+    override fun clear() = synchronized(lock) {
         wipe()
         loaded = true
         state.value = null

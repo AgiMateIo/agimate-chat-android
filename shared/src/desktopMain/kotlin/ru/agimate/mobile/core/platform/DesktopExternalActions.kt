@@ -1,0 +1,181 @@
+package ru.agimate.mobile.core.platform
+
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import ru.agimate.mobile.core.files.DesktopCachedFile
+import java.awt.Desktop
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
+import java.io.File
+import java.net.URI
+import java.nio.file.FileSystems
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermission
+
+/**
+ * Временная desktop-реализация фазы 4: [ExternalActions] на AWT `Desktop` и системном буфере
+ * обмена.
+ *
+ * «Поделиться» пока копирует текст в буфер: системного диалога выбора приложения на desktop в
+ * фазе 4 нет. Сохранённые и закэшированные файлы открываются в системном приложении, но перед
+ * `Desktop.open` файл проверяется: это обычный файл, не симлинк, без executable-бита, с
+ * безопасным расширением и без явного расхождения mime с расширением. Загрузки пишутся с правами
+ * `0600` и без права запуска; sandbox-просмотрщик и системные диалоги придут в фазе 5.
+ */
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class DesktopExternalActions @Inject constructor() : ExternalActions {
+
+    override val clipboardConfirmsItself: Boolean = false
+
+    override suspend fun copyText(text: String) {
+        runCatching {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+        }
+    }
+
+    /** Временная фаза 4: «поделиться» текстом — это копия в буфер обмена. */
+    override suspend fun shareText(text: String) {
+        copyText(text)
+    }
+
+    override suspend fun openUrl(url: String): Boolean {
+        if (!isSafeHttpsUrl(url)) return false
+        return runCatching {
+            Desktop.getDesktop().browse(URI(url))
+        }.isSuccess
+    }
+
+    override suspend fun openFile(file: CachedFile, mime: String?) {
+        val cached = file as? DesktopCachedFile ?: return
+        if (!isSafeToOpen(cached.file, mime)) return
+        runCatching { Desktop.getDesktop().open(cached.file) }
+    }
+
+    override suspend fun shareFile(file: CachedFile, mime: String?) {
+        val cached = file as? DesktopCachedFile ?: return
+        val path = cached.file.toPath()
+        if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return
+        val parent = cached.file.parentFile ?: return
+        runCatching { Desktop.getDesktop().open(parent) }
+    }
+
+    // ---------------------------------------------------------------- проверка файла
+
+    private fun isSafeToOpen(file: File, mime: String?): Boolean {
+        val path = file.toPath()
+        if (Files.isSymbolicLink(path)) return false
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return false
+        if (hasExecutePermission(path, file)) return false
+
+        val extension = file.name.substringAfterLast('.', "").lowercase()
+        if (extension.isNotEmpty() && extension != file.name.lowercase() && extension in DANGEROUS_EXTENSIONS) {
+            return false
+        }
+
+        val expected = mimeFamily(mime) ?: return true
+        val actual = extensionFamilies[extension] ?: return true
+        return actual == expected
+    }
+
+    private fun hasExecutePermission(path: Path, file: File): Boolean {
+        val posix = if (isPosix) {
+            runCatching { Files.getPosixFilePermissions(path, LinkOption.NOFOLLOW_LINKS) }.getOrNull()
+        } else {
+            null
+        }
+        if (posix != null) {
+            return PosixFilePermission.OWNER_EXECUTE in posix ||
+                PosixFilePermission.GROUP_EXECUTE in posix ||
+                PosixFilePermission.OTHERS_EXECUTE in posix
+        }
+        return runCatching { file.canExecute() }.getOrDefault(false)
+    }
+
+    private enum class FileKind { IMAGE, PDF, TEXT, DOCUMENT, AUDIO, VIDEO, ARCHIVE, WEB }
+
+    private fun mimeFamily(mime: String?): FileKind? {
+        val type = mime?.substringBefore(';')?.trim()?.lowercase() ?: return null
+        return when {
+            type.isEmpty() -> null
+            type == "application/pdf" -> FileKind.PDF
+            type == "text/html" || type == "application/xhtml+xml" -> FileKind.WEB
+            type.startsWith("image/") -> FileKind.IMAGE
+            type.startsWith("audio/") -> FileKind.AUDIO
+            type.startsWith("video/") -> FileKind.VIDEO
+            type == "text/rtf" || type == "application/rtf" ||
+                type.contains("msword") || type.contains("ms-excel") || type.contains("ms-powerpoint") ||
+                type.contains("officedocument") || type.contains("opendocument") -> FileKind.DOCUMENT
+            type.startsWith("text/") || type == "application/json" || type == "application/xml" -> FileKind.TEXT
+            type == "application/zip" || type == "application/x-tar" || type == "application/gzip" ||
+                type == "application/x-gzip" || type == "application/x-bzip2" ||
+                type == "application/x-7z-compressed" || type == "application/x-rar-compressed" ||
+                type == "application/vnd.rar" -> FileKind.ARCHIVE
+            else -> null
+        }
+    }
+
+    private val isPosix: Boolean by lazy {
+        runCatching { FileSystems.getDefault().supportedFileAttributeViews().contains("posix") }.getOrDefault(false)
+    }
+
+    private companion object {
+        /** Расширения, которые ОС запускает как код или открывает как исполняемый сценарий. */
+        val DANGEROUS_EXTENSIONS: Set<String> = setOf(
+            // macOS / Unix
+            "app", "command", "sh", "bash", "zsh", "ksh", "csh", "tcsh", "fish",
+            "scpt", "scptd", "applescript", "workflow", "action", "terminal", "tool",
+            "appimage", "run", "desktop", "dmg", "pkg", "mpkg",
+            // Windows
+            "exe", "bat", "cmd", "com", "scr", "pif", "lnk", "url", "reg", "msi", "msp", "mst", "msc",
+            "vbs", "vbe", "vb", "js", "jse", "mjs", "cjs", "ws", "wsf", "wsc", "wsh", "hta", "cpl",
+            "ps1", "ps2", "psm1", "psd1", "ps1xml", "psc1", "pssc", "chm",
+            "gadget", "application", "library-ms", "settingcontent-ms", "search-ms", "scf",
+            "diagcab", "diagcfg", "diagpkg", "theme", "themepack",
+            // Переносимые сценарии и архивы исполняемого кода
+            "jar", "jnlp", "py", "pyw", "pl", "pm", "rb", "php", "lua", "tcl", "kts",
+        )
+
+        /**
+         * Категория файла по расширению: ловит очевидное расхождение с заявленным mime
+         * (например, `image/png` и `.pdf`). Неизвестное расширение не отвергаем — его может
+         * открыть системное приложение; опасные и исполняемые отсеяны отдельно.
+         */
+        val extensionFamilies: Map<String, FileKind> = mapOf(
+            "jpg" to FileKind.IMAGE, "jpeg" to FileKind.IMAGE, "jpe" to FileKind.IMAGE,
+            "png" to FileKind.IMAGE, "gif" to FileKind.IMAGE, "webp" to FileKind.IMAGE,
+            "bmp" to FileKind.IMAGE, "tif" to FileKind.IMAGE, "tiff" to FileKind.IMAGE,
+            "heic" to FileKind.IMAGE, "heif" to FileKind.IMAGE, "avif" to FileKind.IMAGE,
+            "ico" to FileKind.IMAGE, "svg" to FileKind.IMAGE, "jfif" to FileKind.IMAGE,
+            "pdf" to FileKind.PDF,
+            "txt" to FileKind.TEXT, "text" to FileKind.TEXT, "log" to FileKind.TEXT,
+            "md" to FileKind.TEXT, "markdown" to FileKind.TEXT, "csv" to FileKind.TEXT,
+            "tsv" to FileKind.TEXT, "json" to FileKind.TEXT, "xml" to FileKind.TEXT,
+            "yaml" to FileKind.TEXT, "yml" to FileKind.TEXT, "toml" to FileKind.TEXT,
+            "ini" to FileKind.TEXT,
+            "doc" to FileKind.DOCUMENT, "docx" to FileKind.DOCUMENT,
+            "xls" to FileKind.DOCUMENT, "xlsx" to FileKind.DOCUMENT,
+            "ppt" to FileKind.DOCUMENT, "pptx" to FileKind.DOCUMENT,
+            "rtf" to FileKind.DOCUMENT, "odt" to FileKind.DOCUMENT,
+            "ods" to FileKind.DOCUMENT, "odp" to FileKind.DOCUMENT,
+            "pages" to FileKind.DOCUMENT, "numbers" to FileKind.DOCUMENT, "key" to FileKind.DOCUMENT,
+            "mp3" to FileKind.AUDIO, "wav" to FileKind.AUDIO, "ogg" to FileKind.AUDIO,
+            "oga" to FileKind.AUDIO, "flac" to FileKind.AUDIO, "m4a" to FileKind.AUDIO,
+            "aac" to FileKind.AUDIO, "opus" to FileKind.AUDIO, "wma" to FileKind.AUDIO,
+            "aiff" to FileKind.AUDIO, "aif" to FileKind.AUDIO, "mid" to FileKind.AUDIO,
+            "midi" to FileKind.AUDIO,
+            "mp4" to FileKind.VIDEO, "m4v" to FileKind.VIDEO, "mov" to FileKind.VIDEO,
+            "webm" to FileKind.VIDEO, "mkv" to FileKind.VIDEO, "avi" to FileKind.VIDEO,
+            "wmv" to FileKind.VIDEO, "flv" to FileKind.VIDEO, "mpeg" to FileKind.VIDEO,
+            "mpg" to FileKind.VIDEO, "3gp" to FileKind.VIDEO,
+            "zip" to FileKind.ARCHIVE, "tar" to FileKind.ARCHIVE, "gz" to FileKind.ARCHIVE,
+            "tgz" to FileKind.ARCHIVE, "bz2" to FileKind.ARCHIVE, "xz" to FileKind.ARCHIVE,
+            "7z" to FileKind.ARCHIVE, "rar" to FileKind.ARCHIVE,
+            "html" to FileKind.WEB, "htm" to FileKind.WEB, "xhtml" to FileKind.WEB,
+        )
+    }
+}

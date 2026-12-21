@@ -4,12 +4,14 @@ import android.app.Application
 import android.content.Context
 import ru.agimate.mobile.app.AndroidPlatformDeps
 import ru.agimate.mobile.app.AppHost
+import ru.agimate.mobile.app.startAndroid
 import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.ui.locale.AppLanguages
 
 /**
  * Тонкая Android-оболочка: собирает конфигурацию флейвора и платформенные зависимости, всё
- * остальное — граф DI, отладка WebView, видимость и пуши — живёт в [AppHost].
+ * остальное — граф DI, состояние корня и приём событий — живёт в общем [AppHost]; старт Android
+ * (отладка WebView, видимость и пуши) — в его расширении [startAndroid].
  */
 class AgiMateApplication : Application() {
 
@@ -31,7 +33,7 @@ class AgiMateApplication : Application() {
             rustoreProjectId = BuildConfig.RUSTORE_PROJECT_ID,
             appVersionName = BuildConfig.APP_VERSION_NAME,
         )
-        AppHost(config, AndroidPlatformDeps(this, config, MainActivity::class.java))
+        AppHost(AndroidPlatformDeps(this, config, MainActivity::class.java))
     }
 
     /**
@@ -44,6 +46,6 @@ class AgiMateApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        host.start()
+        host.startAndroid()
     }
 }

@@ -13,10 +13,10 @@ import ru.agimate.mobile.core.platform.PlatformCapabilities
  */
 class AndroidPlatformDeps(
     val application: Application,
-    val config: AppConfig,
+    override val config: AppConfig,
     val mainActivityClass: Class<out Activity>,
-) {
-    val capabilities: PlatformCapabilities = PlatformCapabilities.Android.copy(
+) : PlatformDeps {
+    override val capabilities: PlatformCapabilities = PlatformCapabilities.Android.copy(
         blurEffects = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     )
 }

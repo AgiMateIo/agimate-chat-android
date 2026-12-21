@@ -171,5 +171,5 @@ class TimeFormat @Inject constructor(
     }
 }
 
-/** [TimeFormat] из графа: провайдится один раз в корне приложения (на Android — в `MainActivity`). */
+/** [TimeFormat] из графа: провайдится один раз в корне приложения (`App()`). */
 val LocalTimeFormat = staticCompositionLocalOf<TimeFormat> { error("TimeFormat не предоставлен") }

@@ -1,9 +1,5 @@
 package ru.agimate.mobile.navigation
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
@@ -24,13 +20,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -43,10 +39,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.savedstate.read
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import ru.agimate.mobile.core.auth.CustomTabs
+import kotlinx.coroutines.launch
 import ru.agimate.mobile.core.platform.LocalAppConfig
+import ru.agimate.mobile.core.platform.LocalBrowserLauncher
+import ru.agimate.mobile.core.platform.LocalExternalActions
+import ru.agimate.mobile.core.platform.LocalPlatformCapabilities
 import ru.agimate.mobile.core.platform.rememberFilePicker
 import ru.agimate.mobile.core.platform.rememberNotificationPermission
 import ru.agimate.mobile.core.platform.rememberPhotoPicker
@@ -103,10 +103,10 @@ object Routes {
         agentEnabled: Boolean = true,
     ): String {
         val params = buildList {
-            agentId?.takeIf { it.isNotBlank() }?.let { add("agentId=${Uri.encode(it)}") }
-            sessionId?.takeIf { it.isNotBlank() }?.let { add("sessionId=${Uri.encode(it)}") }
+            agentId?.takeIf { it.isNotBlank() }?.let { add("agentId=${encodeRouteArg(it)}") }
+            sessionId?.takeIf { it.isNotBlank() }?.let { add("sessionId=${encodeRouteArg(it)}") }
             if (new) add("new=1")
-            if (agentName.isNotBlank()) add("agentName=${Uri.encode(agentName)}")
+            if (agentName.isNotBlank()) add("agentName=${encodeRouteArg(agentName)}")
             if (!agentEnabled) add("agentEnabled=0")
         }
         return if (params.isEmpty()) "chat" else "chat?" + params.joinToString("&")
@@ -116,41 +116,46 @@ object Routes {
     const val AGENT_VIEWS = "agent-views/{agentId}?agentName={agentName}"
 
     fun agentViews(agentId: String, agentName: String) =
-        "agent-views/$agentId?agentName=${Uri.encode(agentName)}"
+        "agent-views/${encodeRouteArg(agentId)}?agentName=${encodeRouteArg(agentName)}"
 
     /** Одна вью на весь экран. Сегменты кодируются: id приходят с сервера, а не из констант. */
     const val AGENT_VIEW = "agent-view/{agentId}/{sessionId}/{toolCallId}"
 
     fun agentView(agentId: String, sessionId: String, toolCallId: String) =
-        "agent-view/${Uri.encode(agentId)}/${Uri.encode(sessionId)}/${Uri.encode(toolCallId)}"
+        "agent-view/${encodeRouteArg(agentId)}/${encodeRouteArg(sessionId)}/${encodeRouteArg(toolCallId)}"
 }
+
+/**
+ * Процентное кодирование аргумента маршрута по UTF-8 байтам: неразрешёнными остаются только
+ * `A-Z a-z 0-9 - _ . ~`, остальное — `%XX` заглавными.
+ *
+ * Своё, а не платформенное `Uri.encode`: общий код живёт на обеих платформах, а кириллица, пробел
+ * и `/` в идентификаторах не должны дробить сегмент маршрута или добавлять query.
+ */
+internal fun encodeRouteArg(value: String): String {
+    val bytes = value.encodeToByteArray()
+    val out = StringBuilder(bytes.size)
+    for (byte in bytes) {
+        val code = byte.toInt() and 0xFF
+        if (code in 0x41..0x5A || code in 0x61..0x7A || code in 0x30..0x39 ||
+            code == 0x2D || code == 0x5F || code == 0x2E || code == 0x7E
+        ) {
+            out.append(code.toChar())
+        } else {
+            out.append('%')
+            out.append(HEX[code shr 4])
+            out.append(HEX[code and 0x0F])
+        }
+    }
+    return out.toString()
+}
+
+private const val HEX = "0123456789ABCDEF"
 
 private fun optionalArg(name: String) = navArgument(name) {
     type = NavType.StringType
     nullable = true
     defaultValue = null
-}
-
-/**
- * Страница тарифов открывается в Custom Tabs; если браузера нет, остаётся системный `VIEW`.
- * Не смог ни тот, ни другой — нажатие остаётся без последствий, а не роняет чат.
- */
-private fun openPlans(context: Context, url: String, toolbarColor: Int) {
-    val uri = Uri.parse(url)
-    // Обе цветовые схемы Custom Tabs красятся поверхностью текущей темы приложения.
-    val opened = CustomTabs.open(
-        context = context,
-        uri = uri,
-        toolbarColor = toolbarColor,
-        darkToolbarColor = toolbarColor,
-    )
-    if (!opened) {
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-        } catch (_: ActivityNotFoundException) {
-            // Браузера на устройстве нет вовсе — обработать переход нечем.
-        }
-    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -162,6 +167,7 @@ fun MainGraph(
     navController: NavHostController = rememberNavController(),
 ) {
     rememberNotificationPermission()
+    val capabilities = LocalPlatformCapabilities.current
 
     // Тап по уведомлению открывает переписку. `popUpTo` вместо `launchSingleTop`: последний
     // переиспользует запись маршрута вместе с её `ViewModelStore`, и пуш другой переписки при
@@ -284,8 +290,10 @@ fun MainGraph(
                 enterTransition = null,
             ) { entry ->
                 val visibilityScope = this
-                val entryAgentId = entry.arguments?.getString("agentId")?.takeIf { it.isNotBlank() }
-                val entrySessionId = entry.arguments?.getString("sessionId")?.takeIf { it.isNotBlank() }
+                val entryAgentId = entry.arguments?.read { getStringOrNull("agentId") }
+                    ?.takeIf { it.isNotBlank() }
+                val entrySessionId = entry.arguments?.read { getStringOrNull("sessionId") }
+                    ?.takeIf { it.isNotBlank() }
                 // Недостижимый через `Routes.chat` адрес: без агента и переписки решать нечего, а
                 // `new=1` без агента — тот же случай: черновик без агента нечем адресовать.
                 if (entryAgentId == null && entrySessionId == null) {
@@ -311,9 +319,11 @@ fun MainGraph(
                     onPhoto = { source -> viewModel.addAttachments(listOf(source)) },
                 )
 
-                val context = LocalContext.current
                 val siteOrigin = LocalAppConfig.current.siteOrigin
                 val language = LocalAppLocale.current
+                val browserLauncher = LocalBrowserLauncher.current
+                val externalActions = LocalExternalActions.current
+                val plansScope = rememberCoroutineScope()
 
                 // До Android 10 сохранение требует разрешения, и спросить его может только экран.
                 val save = rememberSaveGate(onDenied = viewModel::onSaveDenied)
@@ -411,11 +421,14 @@ fun MainGraph(
                     onReachedBottom = viewModel::onReachedBottom,
                     actions = actions,
                     onOpenPlans = {
-                        openPlans(
-                            context = context,
-                            url = plansUrl(siteOrigin, language),
-                            toolbarColor = plansToolbar,
-                        )
+                        val url = plansUrl(siteOrigin, language)
+                        // Страница тарифов открывается платформенным браузером; если браузера нет,
+                        // остаётся системное открытие ссылки. Не смог ни тот, ни другой — нажатие
+                        // остаётся без последствий, а не роняет чат.
+                        plansScope.launch {
+                            val opened = browserLauncher.open(url, plansToolbar, plansToolbar)
+                            if (!opened) externalActions.openUrl(url)
+                        }
                     },
                     onSelectSession = { session ->
                         val agent = state.agentId
@@ -457,7 +470,9 @@ fun MainGraph(
                         if (state.activeSessionId != null) files = FilesMode.Browse
                     },
                     onOpenViews = { id ->
-                        navController.navigate(Routes.agentViews(id, state.agentName))
+                        if (capabilities.agentViews) {
+                            navController.navigate(Routes.agentViews(id, state.agentName))
+                        }
                     },
                     onPickStored = { files = FilesMode.Pick },
                     onStarter = viewModel::sendStarter,
@@ -471,7 +486,7 @@ fun MainGraph(
                     onOpenFullScreenView = { toolCallId ->
                         val agent = state.agentId
                         val sessionId = state.activeSessionId
-                        if (agent != null && sessionId != null) {
+                        if (capabilities.agentViews && agent != null && sessionId != null) {
                             navController.navigate(Routes.agentView(agent, sessionId, toolCallId))
                         }
                     },
@@ -484,49 +499,52 @@ fun MainGraph(
 
             // Вью агента открываются из переписки, но живут отдельным маршрутом: страница занимает
             // весь экран, и её «назад» не должен трогать стек переписки, пока она открыта.
-            composable(
-                route = Routes.AGENT_VIEWS,
-                arguments = listOf(
-                    navArgument("agentId") { type = NavType.StringType },
-                    optionalArg("agentName"),
-                ),
-            ) {
-                val viewModel: ViewsViewModel = assistedMetroViewModel()
-                val state by viewModel.state.collectAsStateWithLifecycle()
+            // На платформе без вью маршруты не регистрируются вовсе.
+            if (capabilities.agentViews) {
+                composable(
+                    route = Routes.AGENT_VIEWS,
+                    arguments = listOf(
+                        navArgument("agentId") { type = NavType.StringType },
+                        optionalArg("agentName"),
+                    ),
+                ) {
+                    val viewModel: ViewsViewModel = assistedMetroViewModel()
+                    val state by viewModel.state.collectAsStateWithLifecycle()
 
-                ViewsScreen(
-                    state = state,
-                    agentName = viewModel.agentName,
-                    onBack = { navController.popBackStack() },
-                    onOpen = viewModel::open,
-                    onCloseOpened = viewModel::close,
-                    onReload = viewModel::reload,
-                    onRetry = viewModel::load,
-                    onCallTool = viewModel::callTool,
-                    onRendererGone = viewModel::onRendererGone,
-                )
-            }
+                    ViewsScreen(
+                        state = state,
+                        agentName = viewModel.agentName,
+                        onBack = { navController.popBackStack() },
+                        onOpen = viewModel::open,
+                        onCloseOpened = viewModel::close,
+                        onReload = viewModel::reload,
+                        onRetry = viewModel::load,
+                        onCallTool = viewModel::callTool,
+                        onRendererGone = viewModel::onRendererGone,
+                    )
+                }
 
-            // Развёрнутая карточка: тот же хост и те же данные, но на весь экран. Свой экран, а не
-            // оверлей: «назад» из него не должно трогать стек переписки.
-            composable(
-                route = Routes.AGENT_VIEW,
-                arguments = listOf(
-                    navArgument("agentId") { type = NavType.StringType },
-                    navArgument("sessionId") { type = NavType.StringType },
-                    navArgument("toolCallId") { type = NavType.StringType },
-                ),
-            ) {
-                val viewModel: AgentViewViewModel = assistedMetroViewModel()
-                val state by viewModel.state.collectAsStateWithLifecycle()
+                // Развёрнутая карточка: тот же хост и те же данные, но на весь экран. Свой экран, а не
+                // оверлей: «назад» из него не должно трогать стек переписки.
+                composable(
+                    route = Routes.AGENT_VIEW,
+                    arguments = listOf(
+                        navArgument("agentId") { type = NavType.StringType },
+                        navArgument("sessionId") { type = NavType.StringType },
+                        navArgument("toolCallId") { type = NavType.StringType },
+                    ),
+                ) {
+                    val viewModel: AgentViewViewModel = assistedMetroViewModel()
+                    val state by viewModel.state.collectAsStateWithLifecycle()
 
-                AgentViewScreen(
-                    state = state,
-                    onBack = { navController.popBackStack() },
-                    onRetry = viewModel::retry,
-                    onCallTool = viewModel::callTool,
-                    onRendererGone = viewModel::onRendererGone,
-                )
+                    AgentViewScreen(
+                        state = state,
+                        onBack = { navController.popBackStack() },
+                        onRetry = viewModel::retry,
+                        onCallTool = viewModel::callTool,
+                        onRendererGone = viewModel::onRendererGone,
+                    )
+                }
             }
 
             composable(Routes.CREATE_AGENT) {

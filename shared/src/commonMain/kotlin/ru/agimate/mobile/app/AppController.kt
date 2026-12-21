@@ -1,12 +1,10 @@
-package ru.agimate.mobile
+package ru.agimate.mobile.app
 
-import android.net.Uri
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import androidx.compose.ui.graphics.toArgb
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,22 +15,35 @@ import ru.agimate.mobile.core.auth.AuthRepository
 import ru.agimate.mobile.core.auth.PendingLoginLost
 import ru.agimate.mobile.core.auth.ProviderLinking
 import ru.agimate.mobile.core.auth.SessionManager
+import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.onboarding.OnboardingStore
+import ru.agimate.mobile.core.platform.BrowserLauncher
 import ru.agimate.mobile.core.push.PushChatTarget
 import ru.agimate.mobile.core.ui.text.uiText
+import ru.agimate.mobile.core.ui.theme.DarkColors
+import ru.agimate.mobile.core.ui.theme.LightColors
 import ru.agimate.mobile.feature.login.LoginPhase
 import ru.agimate.mobile.feature.login.LoginUiState
 import ru.agimate.mobile.shared.generated.resources.*
 
-@ViewModelKey
-@ContributesIntoMap(AppScope::class)
-class MainViewModel @Inject constructor(
+/**
+ * Логика корня приложения без привязки к платформенному ViewModel: состояние сессии, вход через
+ * браузер и отложенный переход по пушу.
+ *
+ * Живёт в области приложения, а не экрана: возврат из браузера и тап по уведомлению приходят в
+ * Activity, когда нужного экрана может уже не быть. [scope] заменяет `viewModelScope`:
+ * корень не переживает `ViewModelStore`, потому что он один на процесс.
+ */
+@SingleIn(AppScope::class)
+class AppController @Inject constructor(
     private val sessionManager: SessionManager,
     private val authRepository: AuthRepository,
     private val linking: ProviderLinking,
     private val onboarding: OnboardingStore,
-) : ViewModel() {
+    private val browser: BrowserLauncher,
+    @param:ApplicationScope private val scope: CoroutineScope,
+) {
 
     val session = sessionManager.state
 
@@ -52,12 +63,21 @@ class MainViewModel @Inject constructor(
     val pendingChat: StateFlow<PushChatTarget?> = _pendingChat.asStateFlow()
 
     /**
-     * Адрес входа для Custom Tabs. Возвращаем наружу, а не открываем сами: запуск браузера — дело
-     * Activity, у ViewModel нет и не должно быть Context'а.
+     * Начать вход через провайдера: адрес уходит платформенному браузеру, а неудача запуска
+     * возвращает экран входа с объяснением, что браузера нет.
      */
-    fun beginLogin(provider: AuthProvider): Uri {
+    fun beginLogin(provider: AuthProvider) {
         _login.value = LoginUiState(phase = LoginPhase.WaitingForBrowser)
-        return Uri.parse(authRepository.authorizationUri(provider))
+        val url = authRepository.authorizationUri(provider)
+        // Обе цветовые схемы красит фон текущей темы приложения — как прежние Custom Tabs в Activity.
+        scope.launch {
+            val opened = browser.open(
+                url = url,
+                toolbarColor = LightColors.background.toArgb(),
+                darkToolbarColor = DarkColors.background.toArgb(),
+            )
+            if (!opened) onBrowserUnavailable()
+        }
     }
 
     fun onBrowserUnavailable() {
@@ -75,8 +95,8 @@ class MainViewModel @Inject constructor(
      * `?error=` в обоих путях выглядит одинаково, поэтому решает, кто ушёл в браузер последним:
      * привязка знает, что круг за ней, а вход — что за ним.
      */
-    fun onRedirect(uri: Uri?) {
-        when (val redirect = AuthRedirect.parse(uri?.toString())) {
+    fun onRedirect(url: String?) {
+        when (val redirect = AuthRedirect.parse(url)) {
             null -> Unit
             is AuthRedirect.Failed -> {
                 if (linking.awaiting) {
@@ -138,12 +158,12 @@ class MainViewModel @Inject constructor(
     fun signOut() {
         // Снятие подписки на пуши делает сама сессия: порядок «сначала пуши, потом логаут» —
         // её инвариант, а не знание экрана.
-        viewModelScope.launch { sessionManager.signOut() }
+        scope.launch { sessionManager.signOut() }
     }
 
     private fun exchange(code: String) {
         _login.value = LoginUiState(phase = LoginPhase.Exchanging)
-        viewModelScope.launch {
+        scope.launch {
             val result = authRepository.exchangeCode(code)
             result.onSuccess {
                 // Дальше состояние ведёт SessionManager: он подхватит появившиеся токены.

@@ -6,6 +6,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import ru.agimate.mobile.core.auth.CustomTabs
 import ru.agimate.mobile.core.di.ApplicationContext
 
@@ -17,7 +19,9 @@ import ru.agimate.mobile.core.di.ApplicationContext
  * Внешние пользовательские ссылки (`ViewLinkOpener`, `ExternalActions.openUrl`) остаются строже —
  * их проверяет [isSafeHttpsUrl].
  *
- * Сам `CustomTabs` остаётся в androidMain: им пользуется текущий UI до фазы 4.
+ * Контекст здесь — контекст приложения, а зовут лаунчер и из корня (`AppController` на
+ * `Dispatchers.Default`). Поэтому запуск идёт на главном потоке, а `CustomTabs` добавляет
+ * `FLAG_ACTIVITY_NEW_TASK` и сам превращает отказы запуска в `false`.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -27,12 +31,16 @@ class CustomTabsBrowserLauncher @Inject constructor(
 ) : BrowserLauncher {
     override suspend fun open(url: String, toolbarColor: Int, darkToolbarColor: Int): Boolean {
         if (!isSafeWebUrl(url, allowInsecure = config.allowOriginOverride)) return false
-        return try {
-            CustomTabs.open(context, Uri.parse(url), toolbarColor, darkToolbarColor)
-        } catch (_: SecurityException) {
-            // Целевая активность не экспортирована или запрещена политикой устройства: для
-            // вызывающего это такой же отказ запуска, как отсутствие браузера.
-            false
+        return withContext(Dispatchers.Main) {
+            try {
+                CustomTabs.open(context, Uri.parse(url), toolbarColor, darkToolbarColor)
+            } catch (_: SecurityException) {
+                // Целевая активность не экспортирована или запрещена политикой устройства: для
+                // вызывающего это такой же отказ запуска, как отсутствие браузера.
+                false
+            } catch (_: RuntimeException) {
+                false
+            }
         }
     }
 }

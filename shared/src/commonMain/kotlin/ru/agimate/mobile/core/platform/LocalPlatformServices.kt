@@ -4,7 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * Возможности платформы для композаблов; провайдится один раз в корне приложения из
- * `AndroidPlatformDeps.capabilities` (на Android — в `MainActivity`).
+ * `AppHost.capabilities` (`App()`).
  */
 val LocalPlatformCapabilities = staticCompositionLocalOf<PlatformCapabilities> {
     error(
