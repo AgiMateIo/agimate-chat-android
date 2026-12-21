@@ -7,7 +7,7 @@ import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.ChatSession
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
-import java.util.UUID
+import kotlin.uuid.Uuid
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -22,7 +22,7 @@ class ChatSendFlow(
     private val sender: ChatMessageSender,
     private val drafts: DraftGate,
     private val now: () -> Instant = { Clock.System.now() },
-    private val newLocalId: () -> String = { UUID.randomUUID().toString() },
+    private val newLocalId: () -> String = { Uuid.random().toString() },
 ) {
     /**
      * @param text обрезанный текст: пустая строка — `null`, сообщение только из вложений

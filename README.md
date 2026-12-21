@@ -13,7 +13,9 @@ history of changes in [CHANGELOG.md](CHANGELOG.md). Comments in the code and eve
 ```
 ./gradlew assembleDevDebug     # points at a local backend
 ./gradlew assembleProdDebug    # points at https://api.agimate.io
-./gradlew :shared:testAndroidHostTest # unit tests
+./gradlew :shared:verifyCommonPurity  # commonMain must not import platform packages
+./gradlew :shared:desktopTest  # common tests on a JVM without Android
+./gradlew :shared:testAndroidHostTest # common tests + Android-host tests, including translation parity
 ```
 
 You need JDK 17 or newer (21 is what it is developed on) and the Android SDK with platform 37.
@@ -95,10 +97,11 @@ gets no token) and in `/.well-known/assetlinks.json`, once App Links come around
 
 ## Languages
 
-The app speaks Russian and English. The base resources — `shared/src/androidMain/res/values/` — are
-**English**: they are also the fallback for any locale without a folder of its own. Russian lives in
-`values-ru/`. The backend is built the same way: `messages.properties` is English,
-`messages_ru.properties` overrides it.
+The app speaks Russian and English. The base resources —
+`shared/src/commonMain/composeResources/values/` — are **English**: they are also the fallback for
+any locale without a folder of its own. Russian lives in
+`shared/src/commonMain/composeResources/values-ru/`. The backend is built the same way:
+`messages.properties` is English, `messages_ru.properties` overrides it.
 
 The language of the base resources is declared in `androidApp/src/main/res/resources.properties`; AGP
 builds `localeConfig` out of it, and that is what gives a single app its own language setting on
@@ -115,13 +118,14 @@ and the activity — see
 device-protected: ordinary `SharedPreferences` do not open before the first unlock after a reboot,
 and the choice is read on every process start, including one raised by a push on a locked phone.
 
-To add a language: create a `values-<code>/strings.xml` next to the base resources, add the
-code to `localeFilters` and to `AppLanguage`, and extend `TranslationParityTest`. That test,
+To add a language: create `shared/src/commonMain/composeResources/values-<code>/strings.xml` next
+to the base resources, add the code to `localeFilters` and to `AppLanguage`, and extend
+`TranslationParityTest`. That test,
 part of `./gradlew :shared:testAndroidHostTest`, keeps the base resources and `values-ru/` in
 step; `lintDevDebug` only covers the `androidApp` shell.
 
 There are no strings in the code: text meant for a person lives in resources, and models and view
-models carry a [`UiText`](shared/src/androidMain/kotlin/ru/agimate/mobile/core/ui/text/UiText.kt) — an intent to
+models carry a [`UiText`](shared/src/commonMain/kotlin/ru/agimate/mobile/core/ui/text/UiText.kt) — an intent to
 show a string, resolved on the screen, where the locale is already known. The Russian strings left
 in the code are log labels and exception messages, which nobody sees.
 
@@ -133,7 +137,7 @@ language. Our own wording is only for the answers where the server said nothing.
 So that the backend has a chance to answer in the right language, every API request carries
 `Accept-Language`: the chosen language first, the phone's preferences after it by descending weight
 — see
-[`AcceptLanguageInterceptor`](shared/src/androidMain/kotlin/ru/agimate/mobile/core/network/AcceptLanguageInterceptor.kt).
+[`AcceptLanguagePlugin`](shared/src/commonMain/kotlin/ru/agimate/mobile/core/network/AcceptLanguagePlugin.kt).
 The backend does not read it yet — it takes agent notices from `messages*.properties` by the
 `agent.response.language` deployment setting — but without the header the language choice stays half
 a decision. The file client does not send it: behind a presigned link there is file content, not
@@ -239,8 +243,13 @@ without it both requests answer 503, and the app hides both doors until a restar
 
 ## Where things live
 
+Everything that does not need Android lives in `shared/src/commonMain/kotlin`; the Android
+implementations of platform contracts and the Compose UI live in `shared/src/androidMain/kotlin`;
+`androidApp` is the thin shell. The split and the rules for adding code are in
+[docs/kmp-architecture.md](docs/kmp-architecture.md).
+
 ```
-core/network/    Retrofit, the {response}/{error} envelope, a tolerant date parser,
+core/network/    Ktor client and plugins, the {response}/{error} envelope, a tolerant date parser,
                  origin substitution, Authorization, token refresh on 401
 core/auth/       three ways in — a provider with PKCE, a password, a letter; linking
                  a provider to an open account; the token store (Keystore),

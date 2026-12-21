@@ -5,8 +5,8 @@ import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import kotlinx.coroutines.test.runTest
-import org.junit.Before
-import org.junit.Test
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.MockHandler
 import ru.agimate.mobile.core.network.capturedRequests
@@ -22,8 +22,6 @@ import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
 import ru.agimate.mobile.data.webchat.WebchatApi
 import ru.agimate.mobile.data.webchat.WebchatRepository
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -47,7 +45,7 @@ class ChatSendFlowTest {
 
     private var handler: MockHandler = { status(404) }
 
-    @Before
+    @BeforeTest
     fun setUp() {
         client = mockClient({ request -> handler(this, request) })
         repository = WebchatRepository(WebchatApi(client))
@@ -388,9 +386,9 @@ class ChatSendFlowTest {
     )
 
     private class FakeDraftGate : DraftGate {
-        val events = CopyOnWriteArrayList<String>()
-        val restores = CopyOnWriteArrayList<RestoreCall>()
-        private val entries = ConcurrentHashMap<String, Snapshot>()
+        val events = mutableListOf<String>()
+        val restores = mutableListOf<RestoreCall>()
+        private val entries = mutableMapOf<String, Snapshot>()
 
         fun seed(key: String, snapshot: Snapshot) {
             entries[key] = snapshot

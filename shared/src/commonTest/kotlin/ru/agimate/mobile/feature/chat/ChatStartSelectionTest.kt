@@ -1,10 +1,10 @@
 package ru.agimate.mobile.feature.chat
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 import ru.agimate.mobile.data.drafts.Draft
 import ru.agimate.mobile.data.drafts.DraftStore
 import ru.agimate.mobile.data.webchat.ChatSession

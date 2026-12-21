@@ -1,8 +1,8 @@
 package ru.agimate.mobile.feature.chat
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.Test
 
 /**
  * Выбор экрана пустого чата — чистая функция: по нему видно, когда показать героя с подсказками,

@@ -7,10 +7,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 import ru.agimate.mobile.core.realtime.SessionToolCallPayloadDto
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.views.AgentViewContent
@@ -146,7 +146,7 @@ class InlineViewsControllerTest {
 
         controller.onHistory(listOf(historyLine(listOf("c1"))))
         advanceUntilIdle()
-        assertEquals("one request per id", 1, source.refreshes.size)
+        assertEquals(1, source.refreshes.size, "one request per id")
     }
 
     @Test

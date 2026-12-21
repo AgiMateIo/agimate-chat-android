@@ -1,7 +1,7 @@
 package ru.agimate.mobile.feature.chat
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 import ru.agimate.mobile.data.agents.Starter
 
 /** Превью подсказок: шесть карточек, остальные за «Ещё N…», раскрытие показывает все. */

@@ -1,7 +1,7 @@
 package ru.agimate.mobile.feature.chat
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 /**
  * Адрес страницы тарифов: язык приложения нормализуется до `ru`/`en`, а `from` помечает источник.

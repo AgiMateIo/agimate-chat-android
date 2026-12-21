@@ -5,7 +5,7 @@ package ru.agimate.mobile.core.platform
  *
  * Секреты и тела запросов сюда не попадают: маскирование — обязанность вызывающего.
  *
- * Временная Android-реализация — `LogcatLogger` (`android.util.Log`).
+ * Временная Android-реализация — `LogcatLogger` (системный лог Android).
  */
 interface Logger {
     fun debug(tag: String, message: String)

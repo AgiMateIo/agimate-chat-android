@@ -5,11 +5,9 @@ import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertThrows
-import org.junit.Before
-import org.junit.Test
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.MockHandler
 import ru.agimate.mobile.core.network.bodyText
@@ -22,18 +20,18 @@ import ru.agimate.mobile.data.files.PendingAttachment
 import ru.agimate.mobile.data.webchat.ChatSession
 import ru.agimate.mobile.data.webchat.WebchatApi
 import ru.agimate.mobile.data.webchat.WebchatRepository
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
  * Отправка сообщения и ленивое создание сессии.
  *
- * Ответы приходят только с потоков OkHttp: `advanceUntilIdle` их не дождётся, поэтому тело теста
- * само ждёт `send`, а порядок «черновик/сессия/запрос» фиксируется в диспетчере защёлками и общим
- * журналом событий.
+ * Сеть — `MockEngine` с `Dispatchers.Unconfined` (см. `mockClient`), поэтому ответ приходит в том
+ * же диспетчере, что и тест; порядок «черновик/сессия/запрос» фиксируется защёлками и общим
+ * журналом событий, а созданная сессия отдаётся через `CompletableDeferred`.
  */
 class ChatMessageSenderTest {
 
@@ -44,7 +42,7 @@ class ChatMessageSenderTest {
 
     private var handler: MockHandler = { status(404) }
 
-    @Before
+    @BeforeTest
     fun setUp() {
         client = mockClient({ request -> handler(this, request) })
         repository = WebchatRepository(WebchatApi(client))
@@ -229,22 +227,19 @@ class ChatMessageSenderTest {
     }
 
     @Test
-    fun `missing agentId with no active session fails before any network call`() {
-        val error = assertThrows(IllegalStateException::class.java) {
-            runBlocking {
-                sender.send(
-                    activeSessionId = null,
-                    agentId = null,
-                    draftKey = NEW_DRAFT_KEY,
-                    text = "hello",
-                    attachments = emptyList(),
-                    fromComposer = true,
-                    onSessionCreated = { },
-                )
-            }
+    fun `missing agentId with no active session fails before any network call`() = runTest {
+        assertFailsWith<IllegalStateException> {
+            sender.send(
+                activeSessionId = null,
+                agentId = null,
+                draftKey = NEW_DRAFT_KEY,
+                text = "hello",
+                attachments = emptyList(),
+                fromComposer = true,
+                onSessionCreated = { },
+            )
         }
 
-        assertTrue(error is IllegalStateException)
         assertEquals(0, capturedRequests(client).size)
         assertTrue(drafts.events.isEmpty(), "ошибка вызова не стирает черновик")
     }
@@ -299,7 +294,7 @@ class ChatMessageSenderTest {
     )
 
     private class RecordingDraftGate : DraftGate {
-        val events = CopyOnWriteArrayList<String>()
+        val events = mutableListOf<String>()
 
         override fun clear(key: String) {
             events += "clear:$key"

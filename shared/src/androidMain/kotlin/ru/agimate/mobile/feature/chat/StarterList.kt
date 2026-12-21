@@ -38,22 +38,8 @@ import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.data.agents.Starter
 
-private const val STARTERS_PREVIEW = 6
 private val STARTER_CARD_RADIUS = 12.dp
 private val STARTER_HIDE_SIZE = 28.dp
-
-/** Что показать из списка подсказок: первые [shown] и сколько осталось за «Ещё N…». */
-data class StarterPreview(val shown: List<Starter>, val rest: Int)
-
-fun starterPreview(
-    items: List<Starter>,
-    expanded: Boolean,
-    preview: Int = STARTERS_PREVIEW,
-): StarterPreview {
-    if (expanded) return StarterPreview(shown = items, rest = 0)
-    val shown = items.take(preview.coerceAtLeast(0))
-    return StarterPreview(shown = shown, rest = items.size - shown.size)
-}
 
 /**
  * Подсказки пустого чата вертикальным списком: первые шесть карточек, остальные — по раскрытию.

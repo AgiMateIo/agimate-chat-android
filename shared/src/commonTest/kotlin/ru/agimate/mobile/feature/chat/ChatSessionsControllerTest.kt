@@ -5,9 +5,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import ru.agimate.mobile.core.network.MockHandler
 import ru.agimate.mobile.core.network.capturedRequests
 import ru.agimate.mobile.core.network.jsonResponse
@@ -42,13 +42,13 @@ class ChatSessionsControllerTest {
     private var handler: MockHandler = { status(404) }
     private val releases = mutableListOf<CompletableDeferred<Unit>>()
 
-    @Before
+    @BeforeTest
     fun setUp() {
         client = mockClient({ request -> handler(this, request) })
         repository = WebchatRepository(WebchatApi(client))
     }
 
-    @After
+    @AfterTest
     fun tearDown() {
         releases.forEach { it.complete(Unit) }
     }

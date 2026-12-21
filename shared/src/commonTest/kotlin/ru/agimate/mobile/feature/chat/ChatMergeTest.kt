@@ -1,10 +1,10 @@
 package ru.agimate.mobile.feature.chat
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 import ru.agimate.mobile.data.webchat.Attachment
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageDirection
@@ -67,7 +67,7 @@ class ChatMergeTest {
 
         val result = mergeLiveMessage(existing, agent("m1", "готово"))
 
-        assertFalse("доставка at-least-once — дубль не должен попадать в ленту", result.applied)
+        assertFalse(result.applied, "доставка at-least-once — дубль не должен попадать в ленту")
         assertEquals(1, result.messages.size)
     }
 
@@ -78,7 +78,7 @@ class ChatMergeTest {
         val result = mergeLiveMessage(existing, echo("m-42", "посчитай расходы"))
 
         assertTrue(result.applied)
-        assertEquals("сообщение не должно раздвоиться", 1, result.messages.size)
+        assertEquals(1, result.messages.size, "сообщение не должно раздвоиться")
         val merged = result.messages.single()
         assertEquals("m-42", merged.messageId)
         assertEquals("local-1", merged.localId)
@@ -186,7 +186,7 @@ class ChatMergeTest {
 
         val merged = mergeHistoryPage(live, page)
 
-        assertEquals("сообщение не должно раздвоиться", 2, merged.size)
+        assertEquals(2, merged.size, "сообщение не должно раздвоиться")
         assertEquals("row-2", merged.first().rowId)
     }
 
@@ -226,9 +226,9 @@ class ChatMergeTest {
         val merged = appendOlderPage(loaded, older)
 
         assertEquals(
-            "повторившийся ключ роняет список, а не портит кадр",
             listOf("row-50", "row-51", "row-52"),
             merged.map { it.rowId },
+            "повторившийся ключ роняет список, а не портит кадр",
         )
     }
 

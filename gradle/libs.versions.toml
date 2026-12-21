@@ -12,8 +12,9 @@ coreKtx = "1.20.0"
 activityCompose = "1.13.0"
 lifecycle = "2.11.1"
 composeBom = "2026.12.00"
-# Compose Multiplatform: рантайм для desktop-цели. На Android его не подключаем — там
-# androidx.compose.runtime приходит из BOM, и смешивать версии рано (фаза 4).
+# Compose Multiplatform: рантайм и components-resources для commonMain и desktop-цели. CMP
+# 1.13.0 выровнен с AndroidX BOM 2026.12.00 — на Android рантайм резолвится в
+# androidx.compose.runtime 1.13.1 из BOM, а components-resources лежит в commonMain.
 composeMultiplatform = "1.13.0"
 navigationCompose = "2.10.2"
 browser = "1.10.0"
@@ -25,11 +26,12 @@ coroutines = "1.11.0"
 ktor = "3.6.3"
 datetime = "0.9.0"
 okio = "3.18.2"
+# Транзитивно приходит из ktor-client-core 3.6.3 и okio; версия закреплена на уже
+# резолвящейся, чтобы общий код объявлял kotlinx.io явно и не ловил другое значение из графа.
+kotlinxIo = "0.9.3"
 atomicfu = "0.33.0"
 serialization = "1.13.0"
 okhttp = "5.5.1"
-retrofit = "2.12.0"
-retrofitSerialization = "1.0.0"
 centrifuge = "0.8.1"
 coil = "3.6.3"
 markdown = "0.46.0"
@@ -48,7 +50,6 @@ junit = "4.13.2"
 androidxTestJunit = "1.3.0"
 androidxTestCore = "1.7.0"
 espresso = "3.7.0"
-turbine = "1.2.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -76,15 +77,11 @@ kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
 kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "datetime" }
 okio = { group = "com.squareup.okio", name = "okio", version.ref = "okio" }
+kotlinx-io-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core", version.ref = "kotlinxIo" }
 kotlinx-atomicfu = { group = "org.jetbrains.kotlinx", name = "atomicfu", version.ref = "atomicfu" }
 ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
 ktor-client-okhttp = { group = "io.ktor", name = "ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref = "ktor" }
-
-okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
-okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
-retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
-retrofit-serialization = { group = "com.jakewharton.retrofit", name = "retrofit2-kotlinx-serialization-converter", version.ref = "retrofitSerialization" }
 
 centrifuge = { group = "io.github.centrifugal", name = "centrifuge-java", version.ref = "centrifuge" }
 
@@ -107,7 +104,6 @@ metro-viewmodel-compose = { group = "dev.zacsweers.metro", name = "metrox-viewmo
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3-junit4", version.ref = "okhttp" }
-turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 androidx-test-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestJunit" }
 androidx-test-core = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTestCore" }
 androidx-test-espresso = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }

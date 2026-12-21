@@ -39,6 +39,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.datetime)
             implementation(libs.okio)
+            implementation(libs.kotlinx.io.core)
             implementation(libs.ktor.client.core)
             implementation(libs.kotlinx.atomicfu)
             implementation(libs.metro.runtime)
@@ -61,10 +62,6 @@ kotlin {
             implementation(libs.metro.viewmodel.compose)
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.kotlinx.serialization.json)
-            implementation(libs.okhttp)
-            implementation(libs.okhttp.logging)
-            implementation(libs.retrofit)
-            implementation(libs.retrofit.serialization)
             implementation(libs.centrifuge)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.coil.compose)
@@ -83,13 +80,10 @@ kotlin {
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
             implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.okhttp.mockwebserver)
-            implementation(libs.turbine)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.turbine)
             implementation(libs.ktor.client.mock)
         }
     }

@@ -10,9 +10,15 @@ on). The build needs the Android SDK with platform 37 and targets `minSdk 26`.
 ```bash
 ./gradlew assembleDevDebug     # points at a local backend
 ./gradlew assembleProdDebug    # points at https://api.agimate.io
-./gradlew :shared:testAndroidHostTest # unit tests, including translation parity
+./gradlew :shared:verifyCommonPurity  # commonMain must not import platform packages
+./gradlew :shared:desktopTest  # common tests on a JVM without Android
+./gradlew :shared:testAndroidHostTest # common tests + Android-host tests, including translation parity
 ./gradlew lintDevDebug         # lint on the androidApp shell
 ```
+
+The `:shared` module keeps platform-independent logic in `commonMain` and Android implementations
+and UI in `androidMain`. Read [docs/kmp-architecture.md](docs/kmp-architecture.md) before adding a
+platform contract, a string, or logic to an already migrated layer.
 
 The app is a client: it needs a running AgiMate backend
 ([agimate-backend](https://github.com/AgiMateIo/agimate-backend)) to talk to. The `dev`
@@ -53,12 +59,12 @@ lives next to the code, written in the language it was thought in, while everyth
 person meets on the way in — the front page, the history, the contract with contributors —
 stays readable to anyone who lands here from outside.
 
-User-facing text never goes in the code. It lives in `shared/src/androidMain/res/values/`
-(English, also the fallback for any locale without its own folder) and
-`shared/src/androidMain/res/values-ru/` — except `app_name`, which stays in
-`androidApp/src/main/res/values/`; models and view models carry a `UiText` instead of a
-string. `TranslationParityTest` in `:shared:testAndroidHostTest` keeps the two languages in
-step; `MissingTranslation` in `lintDevDebug` covers only the `androidApp` shell.
+User-facing text never goes in the code. It lives in
+`shared/src/commonMain/composeResources/values/` (English, also the fallback for any locale
+without its own folder) and `shared/src/commonMain/composeResources/values-ru/` — except
+`app_name`, which stays in `androidApp/src/main/res/values/`; models and view models carry a
+`UiText` instead of a string. `TranslationParityTest` in `:shared:testAndroidHostTest` keeps the
+two languages in step; `MissingTranslation` in `lintDevDebug` covers only the `androidApp` shell.
 
 ## Commits
 

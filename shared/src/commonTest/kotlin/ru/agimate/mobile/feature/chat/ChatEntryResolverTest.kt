@@ -1,8 +1,8 @@
 package ru.agimate.mobile.feature.chat
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.Test
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.drafts.Draft
 import ru.agimate.mobile.data.drafts.DraftStore
@@ -61,8 +61,8 @@ class ChatEntryResolverTest {
             resolver.decide(loaded(session("s1")), emptyMap(), "a1", now),
         )
         assertNull(
-            "повторное решение не должно перетирать уже открытый разговор",
             resolver.decide(loaded(session("s2"), session("s1")), emptyMap(), "a1", now),
+            "повторное решение не должно перетирать уже открытый разговор",
         )
     }
 

@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.format.TimeFormat
 import ru.agimate.mobile.core.ui.theme.AgiTheme
-import java.util.Locale
 
 /**
  * Локализованный текст известной ошибки. Неизвестные коды сюда не попадают — их показывает
@@ -85,20 +84,6 @@ private fun quotaHeading(quota: MessageErrorContent.Quota): String {
         QuotaHeadline.CAP_TOOL -> stringResource(res, quota.tool.orEmpty())
         else -> stringResource(res)
     }
-}
-
-/**
- * Канонические значения `purpose` — имена enum бэкенда (`CHAT`, `AUDIO_IN`, …), но строчные
- * алиасы тоже принимаем: дескриптор могут прислать старый сервер или тест.
- */
-internal fun quotaPurposeRes(purpose: String?): StringResource? = when (purpose?.uppercase(Locale.ROOT)) {
-    "CHAT" -> Res.string.chat_error_quota_purpose_chat
-    "ROUTINE" -> Res.string.chat_error_quota_purpose_routine
-    "IMAGE" -> Res.string.chat_error_quota_purpose_image
-    "VISION" -> Res.string.chat_error_quota_purpose_vision
-    "AUDIO_IN" -> Res.string.chat_error_quota_purpose_audio_in
-    "AUDIO_OUT" -> Res.string.chat_error_quota_purpose_audio_out
-    else -> null
 }
 
 @Composable

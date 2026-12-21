@@ -196,7 +196,7 @@ Content-Type: application/json
 | разбор payload и правило «показывать или нет» | `core/push/PushMessage.kt` |
 | дедупликация по `messageId` | `core/push/PushDedup.kt` |
 | канал, построение уведомления, адрес тапа | `core/push/PushNotifier.kt` |
-| приложение на экране или свёрнуто | `core/push/AppVisibility.kt` |
+| приложение на экране или свёрнуто | `core/platform/AppVisibility.kt` |
 | запрос разрешения (Android 13+) | `core/push/PushPermission.kt` |
 | проверка «уведомления работают» и её лечение | `core/push/PushHealth.kt`, `PushSubscriptions.health()` / `.repair()` |
 | экран «мои устройства» | `feature/profile/ProfileScreen.kt` |
