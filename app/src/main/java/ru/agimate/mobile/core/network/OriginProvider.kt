@@ -2,16 +2,16 @@ package ru.agimate.mobile.core.network
 
 import android.content.Context
 import androidx.core.content.edit
-import ru.agimate.mobile.core.di.ApplicationContext
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import ru.agimate.mobile.BuildConfig
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
+import ru.agimate.mobile.core.di.ApplicationContext
 
 /**
  * Адрес бэкенда. В prod он один и зашит в сборку; в dev его меняют руками — с эмулятора это

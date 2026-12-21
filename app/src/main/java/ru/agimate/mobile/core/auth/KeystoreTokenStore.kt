@@ -2,14 +2,14 @@ package ru.agimate.mobile.core.auth
 
 import android.content.Context
 import androidx.core.content.edit
-import ru.agimate.mobile.core.di.ApplicationContext
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.SingleIn
+import ru.agimate.mobile.core.di.ApplicationContext
 
 /**
  * Токены на диске: шифротекст в обычных `SharedPreferences`, ключ — в Android Keystore и оттуда не

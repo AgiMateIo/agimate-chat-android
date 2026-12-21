@@ -1,15 +1,15 @@
 package ru.agimate.mobile.data.views
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.ui.text.UiText
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.SingleIn
 
 /** Что удалось получить для вызова: страницу, данные или причину отказа. */
 sealed interface ToolCallView {

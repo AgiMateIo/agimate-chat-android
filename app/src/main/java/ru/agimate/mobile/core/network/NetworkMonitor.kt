@@ -3,14 +3,14 @@ package ru.agimate.mobile.core.network
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
-import ru.agimate.mobile.core.di.ApplicationContext
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
+import ru.agimate.mobile.core.di.ApplicationContext
 
 /**
  * Когда сеть появилась снова.

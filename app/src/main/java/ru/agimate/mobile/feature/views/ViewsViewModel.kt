@@ -2,8 +2,8 @@ package ru.agimate.mobile.feature.views
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -24,8 +24,8 @@ import ru.agimate.mobile.R
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
-import ru.agimate.mobile.data.views.AgentView
 import ru.agimate.mobile.core.views.ViewExternalDomains
+import ru.agimate.mobile.data.views.AgentView
 import ru.agimate.mobile.data.views.ViewsRepository
 
 /**

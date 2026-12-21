@@ -1,5 +1,8 @@
 package ru.agimate.mobile.core.auth
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -8,21 +11,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ru.agimate.mobile.core.di.ApplicationScope
-import ru.agimate.mobile.core.realtime.RealtimeClient
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.network.unwrap
 import ru.agimate.mobile.core.push.PushNotifier
 import ru.agimate.mobile.core.push.PushSubscriptions
+import ru.agimate.mobile.core.realtime.RealtimeClient
 import ru.agimate.mobile.core.share.FileStore
+import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.data.drafts.DraftStore
 import ru.agimate.mobile.data.user.UserApi
 import ru.agimate.mobile.data.user.UserProfile
-import dev.zacsweers.metro.Inject
-import ru.agimate.mobile.core.ui.text.UiText
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /** С чем приложение имеет дело прямо сейчас. */
 sealed interface AppSession {

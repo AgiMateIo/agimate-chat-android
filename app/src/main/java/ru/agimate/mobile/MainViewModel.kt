@@ -17,9 +17,9 @@ import ru.agimate.mobile.core.auth.AuthRepository
 import ru.agimate.mobile.core.auth.PendingLoginLost
 import ru.agimate.mobile.core.auth.ProviderLinking
 import ru.agimate.mobile.core.auth.SessionManager
+import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.onboarding.OnboardingStore
 import ru.agimate.mobile.core.push.PushChatTarget
-import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 

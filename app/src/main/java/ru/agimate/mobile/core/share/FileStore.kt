@@ -11,20 +11,20 @@ import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import coil3.SingletonImageLoader
-import ru.agimate.mobile.core.di.ApplicationContext
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import ru.agimate.mobile.R
+import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.FileClient
 import ru.agimate.mobile.core.ui.text.uiText
 import java.io.File
 import java.io.InputStream
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /** Файл вложения так, как его видит скачивание: готовый адрес, имя и тип. */
 data class RemoteFile(

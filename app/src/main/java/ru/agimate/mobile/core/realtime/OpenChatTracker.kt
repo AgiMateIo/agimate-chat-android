@@ -1,9 +1,9 @@
 package ru.agimate.mobile.core.realtime
 
-import java.util.concurrent.atomic.AtomicReference
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Какая переписка открыта прямо сейчас.

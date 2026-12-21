@@ -1,11 +1,11 @@
 package ru.agimate.mobile.core.push
 
 import android.util.Log
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import ru.agimate.mobile.BuildConfig
 import ru.agimate.mobile.core.realtime.OpenChatTracker
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /**
  * Пуш-уведомления как целое: подъём транспорта и показ пришедшего.

@@ -3,10 +3,10 @@ package ru.agimate.mobile.core.push
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
-import java.util.concurrent.atomic.AtomicInteger
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Видит ли человек приложение прямо сейчас.

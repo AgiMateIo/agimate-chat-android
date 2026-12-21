@@ -1,11 +1,11 @@
 package ru.agimate.mobile.data.webchat
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import ru.agimate.mobile.core.network.PageEnvelope
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.unwrap
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /** Одна страница чего-либо плюс признак «дальше ничего нет». */
 data class Paged<T>(val items: List<T>, val isLast: Boolean, val totalElements: Long)

@@ -1,12 +1,12 @@
 package ru.agimate.mobile.core.network
 
 import android.os.LocaleList
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.util.Locale
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /**
  * `Accept-Language` на каждый запрос к API.

@@ -1,5 +1,8 @@
 package ru.agimate.mobile.data.files
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -8,9 +11,6 @@ import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.unwrap
 import ru.agimate.mobile.data.webchat.Paged
 import java.time.Instant
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /** Файл пользователя так, как его показывает список. */
 data class StoredFile(

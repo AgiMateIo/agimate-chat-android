@@ -1,14 +1,14 @@
 package ru.agimate.mobile.core.network
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.runBlocking
 import okhttp3.Authenticator
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.Route
 import ru.agimate.mobile.core.auth.TokenRefresher
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /**
  * 401 → обновиться и повторить запрос. Само обновление однопоточное и живёт в [TokenRefresher];

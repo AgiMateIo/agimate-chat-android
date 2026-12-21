@@ -7,11 +7,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.annotation.StringRes
-import ru.agimate.mobile.core.di.ApplicationContext
-import ru.agimate.mobile.R
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import ru.agimate.mobile.R
+import ru.agimate.mobile.core.di.ApplicationContext
 
 /**
  * Всё, чем приложение отдаёт содержимое наружу: буфер обмена и чужие приложения.

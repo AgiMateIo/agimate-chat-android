@@ -27,12 +27,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ru.agimate.mobile.R
 import ru.agimate.mobile.core.auth.AuthProvider
 import ru.agimate.mobile.core.auth.CustomTabs
@@ -44,7 +45,6 @@ import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.DarkColors
 import ru.agimate.mobile.core.ui.theme.LightColors
 import ru.agimate.mobile.core.ui.theme.backdrop
-import androidx.compose.ui.graphics.toArgb
 
 /**
  * Способы попасть в этот аккаунт — и добавление ещё одного.

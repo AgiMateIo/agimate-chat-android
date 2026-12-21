@@ -3,13 +3,16 @@ package ru.agimate.mobile.core.auth
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
-import ru.agimate.mobile.core.di.ApplicationContext
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ru.agimate.mobile.R
+import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.apiCall
@@ -18,9 +21,6 @@ import ru.agimate.mobile.core.network.unwrap
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import java.util.concurrent.atomic.AtomicReference
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /** Чем кончилась привязка. Четыре исхода приходят с кодом 200, включая два отказа по существу. */
 enum class LinkOutcome {

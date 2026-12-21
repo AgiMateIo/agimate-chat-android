@@ -3,23 +3,23 @@ package ru.agimate.mobile.core.push
 import android.app.Application
 import android.content.Context
 import android.util.Log
-import ru.agimate.mobile.core.di.ApplicationContext
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.agimate.mobile.BuildConfig
+import ru.agimate.mobile.core.di.ApplicationContext
 import ru.rustore.sdk.pushclient.common.logger.DefaultLogger
 import ru.rustore.sdk.universalpush.RuStoreUniversalPushClient
+import ru.rustore.sdk.universalpush.domain.model.UniversalRemoteMessage
+import ru.rustore.sdk.universalpush.firebase.provides.FirebasePushProvider
 import ru.rustore.sdk.universalpush.listener.OnMessageReceivedListener
 import ru.rustore.sdk.universalpush.listener.OnNewTokenListener
 import ru.rustore.sdk.universalpush.listener.OnPushClientErrorListener
-import ru.rustore.sdk.universalpush.domain.model.UniversalRemoteMessage
-import ru.rustore.sdk.universalpush.firebase.provides.FirebasePushProvider
 import ru.rustore.sdk.universalpush.rustore.providers.RuStorePushProvider
 import java.util.concurrent.atomic.AtomicBoolean
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.SingleIn
 
 /**
  * Пуш-транспорты. Сейчас один — RuStore; FCM и HMS добавляются здесь же, своими провайдерами в

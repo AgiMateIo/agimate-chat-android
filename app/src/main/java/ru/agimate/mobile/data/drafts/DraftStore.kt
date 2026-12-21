@@ -2,7 +2,9 @@ package ru.agimate.mobile.data.drafts
 
 import android.content.Context
 import androidx.core.content.edit
-import ru.agimate.mobile.core.di.ApplicationContext
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -12,13 +14,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.agimate.mobile.core.auth.KeystoreCipher
+import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.data.files.AttachmentUploader
 import ru.agimate.mobile.data.files.PendingAttachment
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /**
  * Черновики переписок — то, что набрано, но не отправлено.

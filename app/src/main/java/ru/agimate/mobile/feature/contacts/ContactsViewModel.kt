@@ -1,8 +1,5 @@
 package ru.agimate.mobile.feature.contacts
 
-import ru.agimate.mobile.R
-import ru.agimate.mobile.core.ui.text.UiText
-import ru.agimate.mobile.core.ui.text.uiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -15,11 +12,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.agimate.mobile.R
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.realtime.RealtimeClient
 import ru.agimate.mobile.core.realtime.RealtimeEvent
 import ru.agimate.mobile.core.realtime.RealtimeStatus
 import ru.agimate.mobile.core.realtime.upsertByActivity
+import ru.agimate.mobile.core.ui.text.UiText
+import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.drafts.Draft
 import ru.agimate.mobile.data.drafts.DraftStore
 import ru.agimate.mobile.data.webchat.Contact

@@ -1,6 +1,10 @@
 package ru.agimate.mobile.core.realtime
 
 import android.util.Log
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.github.centrifugal.centrifuge.Client
 import io.github.centrifugal.centrifuge.ConnectedEvent
 import io.github.centrifugal.centrifuge.ConnectingEvent
@@ -46,10 +50,6 @@ import ru.agimate.mobile.data.webchat.WebchatContactDto
 import ru.agimate.mobile.data.webchat.WebchatRepository
 import ru.agimate.mobile.data.webchat.WebchatSessionDto
 import java.util.concurrent.atomic.AtomicInteger
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.SingleIn
 
 /**
  * Real-time поверх Centrifugo.

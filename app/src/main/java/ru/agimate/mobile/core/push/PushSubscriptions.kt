@@ -1,6 +1,9 @@
 package ru.agimate.mobile.core.push
 
 import android.util.Log
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -20,9 +23,6 @@ import ru.agimate.mobile.data.push.PushSubscriptionRequest
 import ru.agimate.mobile.data.push.PushUnsubscribeRequest
 import ru.agimate.mobile.data.user.PushSubscriptionDto
 import java.util.concurrent.atomic.AtomicBoolean
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /**
  * Что сервер знает про уведомления на это устройство — и единственный, кто это меняет.

@@ -3,17 +3,17 @@ package ru.agimate.mobile.data.files
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import ru.agimate.mobile.core.di.ApplicationContext
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import ru.agimate.mobile.R
+import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /** Выбранный файл, ещё не отправленный. */
 data class PendingAttachment(

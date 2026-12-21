@@ -1,8 +1,5 @@
 package ru.agimate.mobile.feature.profile
 
-import ru.agimate.mobile.R
-import ru.agimate.mobile.core.ui.text.UiText
-import ru.agimate.mobile.core.ui.text.uiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -15,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.agimate.mobile.R
 import ru.agimate.mobile.core.auth.AppSession
 import ru.agimate.mobile.core.auth.SessionManager
 import ru.agimate.mobile.core.network.ApiException
@@ -23,6 +21,8 @@ import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.network.unwrap
 import ru.agimate.mobile.core.push.PushHealth
 import ru.agimate.mobile.core.push.PushSubscriptions
+import ru.agimate.mobile.core.ui.text.UiText
+import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.user.DeviceSessionDto
 import ru.agimate.mobile.data.user.UserApi
 

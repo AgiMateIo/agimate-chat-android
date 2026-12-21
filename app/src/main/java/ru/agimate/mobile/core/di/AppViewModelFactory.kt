@@ -10,6 +10,11 @@ import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import kotlin.reflect.KClass
 
+/**
+ * Фабрика ViewModel'ей для Metro: `MetroViewModelFactory` требует три карты параметров.
+ * `viewModelProviders` и `assistedFactoryProviders` приходят из сгенерированных карт ViewModel'ей,
+ * а `manualAssistedFactoryProviders` намеренно пуста — ручных assisted-фабрик пока нет.
+ */
 @Inject
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)

@@ -1,7 +1,7 @@
 package ru.agimate.mobile.core.push
 
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
 /**

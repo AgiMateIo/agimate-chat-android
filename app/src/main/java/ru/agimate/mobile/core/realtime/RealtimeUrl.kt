@@ -1,11 +1,11 @@
 package ru.agimate.mobile.core.realtime
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import ru.agimate.mobile.BuildConfig
 import ru.agimate.mobile.core.network.OriginProvider
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /**
  * Адрес WebSocket берётся из ответа сервера — зашивать его нельзя.

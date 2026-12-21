@@ -1,14 +1,14 @@
 package ru.agimate.mobile.data.views
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.unwrap
 import ru.agimate.mobile.core.views.ViewExternalDomains
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /** Вью агента глазами списка: чья привязка, какая страница и какие тулы она умеет вызывать. */
 data class AgentView(

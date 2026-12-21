@@ -2,14 +2,14 @@ package ru.agimate.mobile.core.push
 
 import android.content.Context
 import androidx.core.content.edit
-import ru.agimate.mobile.core.di.ApplicationContext
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.SingleIn
+import ru.agimate.mobile.core.di.ApplicationContext
 
 /**
  * Что именно подтверждено серверу и когда.

@@ -2,13 +2,13 @@ package ru.agimate.mobile.core.auth
 
 import android.net.Uri
 import android.os.Build
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.unwrap
 import java.util.concurrent.atomic.AtomicReference
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /**
  * Три пути внутрь: провайдер через браузер, пароль и письмо, заводящее пароль.

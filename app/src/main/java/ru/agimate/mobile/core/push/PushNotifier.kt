@@ -12,12 +12,12 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import ru.agimate.mobile.core.di.ApplicationContext
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import ru.agimate.mobile.MainActivity
 import ru.agimate.mobile.R
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
+import ru.agimate.mobile.core.di.ApplicationContext
 
 /** Ключи, которыми переписка передаётся из уведомления в активность. */
 object PushExtras {

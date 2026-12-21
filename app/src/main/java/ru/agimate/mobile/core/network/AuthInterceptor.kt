@@ -1,11 +1,11 @@
 package ru.agimate.mobile.core.network
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import okhttp3.Interceptor
 import okhttp3.Response
 import ru.agimate.mobile.core.auth.TokenStore
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
 /**
  * `Authorization: Bearer <accessToken>` к обоим сервисам — токен один и тот же.
