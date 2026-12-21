@@ -20,16 +20,10 @@ import ru.agimate.mobile.core.auth.SessionManager
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.onboarding.OnboardingStore
 import ru.agimate.mobile.core.push.PushChatTarget
-import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
+import ru.agimate.mobile.feature.login.LoginPhase
+import ru.agimate.mobile.feature.login.LoginUiState
 import ru.agimate.mobile.shared.generated.resources.*
-
-enum class LoginPhase { Idle, WaitingForBrowser, Exchanging }
-
-data class LoginUiState(
-    val phase: LoginPhase = LoginPhase.Idle,
-    val message: UiText? = null,
-)
 
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)

@@ -25,8 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,23 +32,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
-import ru.agimate.mobile.core.auth.AuthProvider
-import ru.agimate.mobile.core.auth.CustomTabs
 import ru.agimate.mobile.core.ui.components.SecondaryButton
 import ru.agimate.mobile.core.ui.components.Skeleton
 import ru.agimate.mobile.core.ui.format.LocalTimeFormat
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
-import ru.agimate.mobile.core.ui.theme.DarkColors
-import ru.agimate.mobile.core.ui.theme.LightColors
 import ru.agimate.mobile.core.ui.theme.backdrop
 
 /**
  * Способы попасть в этот аккаунт — и добавление ещё одного.
  *
- * Круг к провайдеру открывается прямо отсюда, а не через корневую развилку, как вход: вход
- * начинается там, где ViewModel'и ещё нет, а привязка — на живом экране, и тащить её через весь
- * граф ради одного вызова браузера значило бы протянуть Custom Tabs сквозь четыре чужих экрана.
+ * Круг к провайдеру начинается отсюда, а не из корневой развилки, как вход: вход начинается там,
+ * где ViewModel'и ещё нет, а привязка — на живом экране. Браузер открывает ViewModel через
+ * платформенный контракт: системный браузер обязателен, у WebView нет его сессии и Google в нём
+ * отказывает.
  *
  * Экран открыт и аккаунту в ожидании одобрения: отозвать чужую дверь ему нужно не меньше, чем
  * одобренному, а ждать администратора ради этого — плохой ответ.
@@ -60,7 +55,6 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
     val colors = AgiTheme.colors
     val viewModel: AuthMethodsViewModel = metroViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
 
     var changing by remember { mutableStateOf(false) }
 
@@ -198,7 +192,7 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
                             stringResource(provider.title),
                         ),
                         enabled = !state.linking,
-                        onClick = { open(context, viewModel, provider) },
+                        onClick = { viewModel.link(provider) },
                     )
                 }
 
@@ -235,21 +229,6 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(AgiTheme.spacing.xxl))
         }
     }
-}
-
-/** Круг к провайдеру — только системный браузер: у WebView нет его сессии, и Google в нём отказывает. */
-private fun open(
-    context: android.content.Context,
-    viewModel: AuthMethodsViewModel,
-    provider: AuthProvider,
-) {
-    val opened = CustomTabs.open(
-        context = context,
-        uri = viewModel.beginLink(provider),
-        toolbarColor = LightColors.background.toArgb(),
-        darkToolbarColor = DarkColors.background.toArgb(),
-    )
-    if (!opened) viewModel.onBrowserUnavailable()
 }
 
 @Composable

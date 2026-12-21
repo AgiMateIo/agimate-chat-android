@@ -9,15 +9,15 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
 import ru.agimate.mobile.core.network.bodyText
 import ru.agimate.mobile.core.network.capturedRequests
 import ru.agimate.mobile.core.network.jsonResponse
 import ru.agimate.mobile.core.network.mockClient
 import ru.agimate.mobile.core.network.status
 import ru.agimate.mobile.data.agents.AgentsApi
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -41,7 +41,7 @@ class CreateAgentViewModelTest {
 
     private var taxonomyFails = false
 
-    @Before
+    @BeforeTest
     fun setUp() {
         client = mockClient({ request ->
             val path = request.url.encodedPath
@@ -64,7 +64,7 @@ class CreateAgentViewModelTest {
         api = AgentsApi(client)
     }
 
-    @After
+    @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()
     }

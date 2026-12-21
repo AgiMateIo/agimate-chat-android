@@ -135,6 +135,9 @@ class PushNotifier @Inject constructor(
         NotificationManagerCompat.from(context).cancelAll()
     }
 
+    override fun areNotificationsEnabled(): Boolean =
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
+
     /**
      * На Android 13+ уведомления без выданного разрешения молча отбрасываются. Проверяем сами,
      * чтобы это было видно в коде, а не выглядело как потерянный пуш.

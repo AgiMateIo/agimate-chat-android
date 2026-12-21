@@ -228,6 +228,8 @@ private class RecordingPresenter : NotificationPresenter {
     override fun cancelAll() {
         cancelAllCalls++
     }
+
+    override fun areNotificationsEnabled(): Boolean = true
 }
 
 private class FakeFileCache : FileCache {

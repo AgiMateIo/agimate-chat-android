@@ -246,6 +246,8 @@ private class RecordingNotifier(
     override fun cancel(sessionId: String) = Unit
 
     override fun cancelAll() = Unit
+
+    override fun areNotificationsEnabled(): Boolean = true
 }
 
 private class FakeVisibility(override var visible: Boolean) : AppVisibility

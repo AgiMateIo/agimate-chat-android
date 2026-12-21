@@ -19,12 +19,14 @@ import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.network.unwrap
+import ru.agimate.mobile.core.push.NotificationPresenter
 import ru.agimate.mobile.core.push.PushHealth
 import ru.agimate.mobile.core.push.PushSubscriptions
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.user.DeviceSessionDto
 import ru.agimate.mobile.data.user.UserApi
+import kotlin.time.Clock
 
 data class DeviceRow(
     val id: String,
@@ -47,6 +49,10 @@ data class ProfileUiState(
     val loading: Boolean = true,
     /** Своя строка: `Unknown` — транспорта нет, показывать про уведомления нечего. */
     val pushHealth: PushHealth = PushHealth.Unknown,
+    /**
+     * Разрешены ли уведомления приложения в системе: выключаются и без нас, из настроек телефона.
+     */
+    val systemNotificationsAllowed: Boolean = true,
     val error: UiText? = null,
 )
 
@@ -56,6 +62,7 @@ class ProfileViewModel @Inject constructor(
     private val userApi: UserApi,
     private val sessionManager: SessionManager,
     private val subscriptions: PushSubscriptions,
+    private val notifications: NotificationPresenter,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProfileUiState())
@@ -85,12 +92,21 @@ class ProfileViewModel @Inject constructor(
     /** @param quiet перечитывание после действия: список уже на экране, скелетоны ни к чему. */
     fun loadDevices(quiet: Boolean = false) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = !quiet && it.devices.isEmpty(), error = null) }
+            // Системное разрешение читается на каждую загрузку: его снимают из настроек телефона,
+            // а не из приложения, и без перечитывания строка врала бы до перезапуска.
+            val systemAllowed = notifications.areNotificationsEnabled()
+            _state.update {
+                it.copy(
+                    loading = !quiet && it.devices.isEmpty(),
+                    error = null,
+                    systemNotificationsAllowed = systemAllowed,
+                )
+            }
             try {
                 val current = sessionManager.currentSessionId
                 // Отметка до запроса: всё, что подпиской подтвердится позже, в этом ответе ещё не
                 // могло оказаться, и чинить по нему такое подтверждение нельзя.
-                val observedAt = System.currentTimeMillis()
+                val observedAt = Clock.System.now().toEpochMilliseconds()
                 val sessions = apiCall { userApi.sessions() }.unwrap("список устройств")
                 // Своя строка узнаётся по sessionId, сохранённому вместе с токенами: отдельного
                 // флага «это устройство» в ответе нет.
@@ -101,7 +117,14 @@ class ProfileViewModel @Inject constructor(
                     .map { it.toRow(current, health) }
                     // Своё устройство наверх: его человек ищет первым.
                     .sortedByDescending { it.isThisDevice }
-                _state.update { it.copy(devices = devices, loading = false, pushHealth = health) }
+                _state.update {
+                    it.copy(
+                        devices = devices,
+                        loading = false,
+                        pushHealth = health,
+                        systemNotificationsAllowed = systemAllowed,
+                    )
+                }
                 repairPush(health, observedAt)
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e

@@ -12,7 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import ru.agimate.mobile.LoginUiState
 import ru.agimate.mobile.core.auth.AppSession
 import ru.agimate.mobile.core.auth.AuthProvider
 import ru.agimate.mobile.core.push.PushChatTarget
@@ -25,6 +24,7 @@ import ru.agimate.mobile.core.ui.theme.backdrop
 import ru.agimate.mobile.feature.authmethods.AuthMethodsScreen
 import ru.agimate.mobile.feature.login.LetterMode
 import ru.agimate.mobile.feature.login.LetterScreen
+import ru.agimate.mobile.feature.login.LoginUiState
 import ru.agimate.mobile.feature.login.LoginScreen
 import ru.agimate.mobile.feature.login.LoginViewModel
 import ru.agimate.mobile.feature.onboarding.OnboardingScreen

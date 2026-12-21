@@ -1,6 +1,6 @@
 package ru.agimate.mobile.feature.authmethods
 
-import android.net.Uri
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -28,8 +28,11 @@ import ru.agimate.mobile.core.auth.SessionManager
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.network.unwrap
+import ru.agimate.mobile.core.platform.BrowserLauncher
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
+import ru.agimate.mobile.core.ui.theme.DarkColors
+import ru.agimate.mobile.core.ui.theme.LightColors
 import kotlin.time.Instant
 
 /**
@@ -84,6 +87,7 @@ class AuthMethodsViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val linking: ProviderLinking,
     private val sessionManager: SessionManager,
+    private val browser: BrowserLauncher,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AuthMethodsUiState())
@@ -164,8 +168,20 @@ class AuthMethodsViewModel @Inject constructor(
         }
     }
 
-    /** Круг к провайдеру. Адрес возвращаем наружу: браузер запускает экран, а не ViewModel. */
-    fun beginLink(provider: AuthProvider): Uri = Uri.parse(linking.begin(provider))
+    /**
+     * Круг к провайдеру: браузер открывается через платформенный контракт, без Android-контекста
+     * в экране. Не открылся — экран должен показать отказ, а не молчать.
+     */
+    fun link(provider: AuthProvider) {
+        viewModelScope.launch {
+            val opened = browser.open(
+                url = linking.begin(provider),
+                toolbarColor = LightColors.background.toArgb(),
+                darkToolbarColor = DarkColors.background.toArgb(),
+            )
+            if (!opened) onBrowserUnavailable()
+        }
+    }
 
     fun onBrowserUnavailable() {
         linking.abandon()

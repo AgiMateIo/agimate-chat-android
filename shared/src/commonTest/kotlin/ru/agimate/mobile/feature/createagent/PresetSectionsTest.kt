@@ -1,7 +1,7 @@
 package ru.agimate.mobile.feature.createagent
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import ru.agimate.mobile.data.agents.AgentPresetDto
 import ru.agimate.mobile.data.agents.TaxonomyItemDto
 

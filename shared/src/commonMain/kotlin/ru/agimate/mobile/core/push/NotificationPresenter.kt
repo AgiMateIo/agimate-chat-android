@@ -11,4 +11,7 @@ interface NotificationPresenter {
     suspend fun show(message: PushMessage)
     fun cancel(sessionId: String)
     fun cancelAll()
+
+    /** Разрешены ли уведомления приложения в системе: человек может выключить их в настройках. */
+    fun areNotificationsEnabled(): Boolean
 }

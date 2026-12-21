@@ -22,17 +22,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
+import ru.agimate.mobile.core.platform.LocalPlatformCapabilities
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.push.PushHealth
@@ -57,10 +52,8 @@ fun ProfileScreen(
 ) {
     val colors = AgiTheme.colors
 
-    // Подписка на сервере может быть в полном порядке, а уведомления при этом никто не увидит:
-    // разрешение системы снимается и без нас, из настроек телефона.
-    val context = LocalContext.current
-    val systemAllowed = remember { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+    // На платформе без пушей (`push = false`) строки про них были бы обещанием того, чего нет.
+    val pushAvailable = LocalPlatformCapabilities.current.push
 
     Column(
         modifier = Modifier
@@ -161,7 +154,11 @@ fun ProfileScreen(
                     state.devices.forEach { device ->
                         DeviceRowView(
                             device = device,
-                            pushNote = pushNote(device, state.pushHealth, systemAllowed),
+                            pushNote = if (pushAvailable) {
+                                pushNote(device, state.pushHealth, state.systemNotificationsAllowed)
+                            } else {
+                                null
+                            },
                             onRevoke = { onRevoke(device.id) },
                         )
                     }
