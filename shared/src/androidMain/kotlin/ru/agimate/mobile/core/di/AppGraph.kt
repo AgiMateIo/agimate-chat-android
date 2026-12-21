@@ -5,7 +5,7 @@ import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import ru.agimate.mobile.app.AndroidPlatformDeps
-import ru.agimate.mobile.core.push.AppVisibility
+import ru.agimate.mobile.core.push.AndroidAppVisibility
 import ru.agimate.mobile.core.push.PushSync
 
 /**
@@ -16,7 +16,7 @@ import ru.agimate.mobile.core.push.PushSync
  */
 @DependencyGraph(AppScope::class)
 interface AppGraph : ViewModelGraph {
-    val visibility: AppVisibility
+    val visibility: AndroidAppVisibility
     val pushSync: () -> PushSync
 
     @DependencyGraph.Factory

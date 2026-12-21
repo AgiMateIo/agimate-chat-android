@@ -6,8 +6,11 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
 import ru.agimate.mobile.app.AndroidPlatformDeps
 import ru.agimate.mobile.core.platform.AppConfig
+import ru.agimate.mobile.core.platform.AppVisibility
+import ru.agimate.mobile.core.push.AndroidAppVisibility
 
 /**
  * Связывает вход графа [AndroidPlatformDeps], который шелл передаёт в `AppHost`, а тот — в фабрику, с
@@ -25,4 +28,10 @@ object AndroidBindings {
 
     @Provides
     fun mainActivityClass(deps: AndroidPlatformDeps): Class<out Activity> = deps.mainActivityClass
+
+    // Явно, а не через @ContributesBinding: у AndroidAppVisibility два супертипа, а Metro 1.5.2 не
+    // умеет выбирать привязываемый тип без boundType.
+    @Provides
+    @SingleIn(AppScope::class)
+    fun appVisibility(impl: AndroidAppVisibility): AppVisibility = impl
 }

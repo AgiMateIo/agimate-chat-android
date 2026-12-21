@@ -7,23 +7,24 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.util.concurrent.atomic.AtomicInteger
+import ru.agimate.mobile.core.platform.AppVisibility
 
 /**
- * Видит ли человек приложение прямо сейчас.
- *
- * Нужно уведомлениям: `OpenChatTracker` знает, какая переписка открыта, но переживает свёртывание
- * приложения — экран чата остаётся в стеке вместе со своей ViewModel. Без этого признака свёрнутое
- * приложение с открытым чатом молчало бы на все сообщения этой переписки.
+ * Временная Android-реализация [AppVisibility] на колбэках жизненного цикла Activity.
  *
  * Считаем по started, а не по resumed: у приложения поверх диалога или в разделённом экране
  * уведомление тоже лишнее.
+ *
+ * `@ContributesBinding` не ставим намеренно: у класса два супертипа (интерфейс контракта и
+ * `Application.ActivityLifecycleCallbacks`), а Metro 1.5.2 не умеет выбирать привязываемый тип без
+ * `boundType`. Поэтому интерфейс привязан явным `@Provides` в `AndroidBindings`.
  */
 @SingleIn(AppScope::class)
-class AppVisibility @Inject constructor() : Application.ActivityLifecycleCallbacks {
+class AndroidAppVisibility @Inject constructor() : Application.ActivityLifecycleCallbacks, AppVisibility {
 
     private val started = AtomicInteger(0)
 
-    val visible: Boolean get() = started.get() > 0
+    override val visible: Boolean get() = started.get() > 0
 
     override fun onActivityStarted(activity: Activity) {
         started.incrementAndGet()

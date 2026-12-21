@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.platform.AppConfig
+import ru.agimate.mobile.core.platform.AppVisibility
 import ru.agimate.mobile.core.realtime.OpenChatTracker
 
 /**

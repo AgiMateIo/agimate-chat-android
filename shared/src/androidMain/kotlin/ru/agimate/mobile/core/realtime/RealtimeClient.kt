@@ -44,8 +44,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.network.ApiJson
-import ru.agimate.mobile.core.network.NetworkMonitor
 import ru.agimate.mobile.core.platform.AppConfig
+import ru.agimate.mobile.core.platform.NetworkMonitor
 import ru.agimate.mobile.data.webchat.WebchatContactDto
 import ru.agimate.mobile.data.webchat.WebchatRepository
 import ru.agimate.mobile.data.webchat.WebchatSessionDto
