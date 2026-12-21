@@ -1,33 +1,29 @@
 package ru.agimate.mobile.feature.chat
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okhttp3.MediaType.Companion.toMediaType
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.MockHandler
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
+import ru.agimate.mobile.core.network.status
 import ru.agimate.mobile.core.realtime.RealtimeEvent
 import ru.agimate.mobile.data.webchat.ChatSession
 import ru.agimate.mobile.data.webchat.WebchatApi
 import ru.agimate.mobile.data.webchat.WebchatRepository
 import ru.agimate.mobile.data.webchat.WebchatSessionDto
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
-import java.util.concurrent.TimeUnit
 
 /**
  * Список переписок агента: страницы, живые строки и локальные правки поверх снимка сервера.
@@ -36,53 +32,38 @@ import java.util.concurrent.TimeUnit
  * раньше живых событий и локальных переименований/закрытий, поэтому поверх него всегда
  * накладывается оверлей; созданная строка не теряется, даже если страница её ещё не знает;
  * чужие строки (другой агент, другой коннектор, субагент) не попадают в список.
- *
- * Ответы, которые надо удержать, приходят только с потоков OkHttp: `advanceUntilIdle` их не
- * дождётся. Поэтому запрос держится защёлкой в диспетчере, а тест ждёт `StateFlow`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatSessionsControllerTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var repository: WebchatRepository
 
-    private var handler: (RecordedRequest) -> MockResponse = { MockResponse(code = 404) }
+    private var handler: MockHandler = { status(404) }
     private val releases = mutableListOf<CompletableDeferred<Unit>>()
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = handler(request)
-        }
-        server.start()
-        val retrofit = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-            .build()
-        repository = WebchatRepository(retrofit.create(WebchatApi::class.java))
+        client = mockClient({ request -> handler(this, request) })
+        repository = WebchatRepository(WebchatApi(client))
     }
 
     @After
     fun tearDown() {
         releases.forEach { it.complete(Unit) }
-        server.close()
     }
 
-    private fun ok(body: String) = MockResponse(code = 200, body = body)
+    private fun requests() = capturedRequests(client)
 
-    private fun requests(): List<RecordedRequest> =
-        generateSequence { server.takeRequest(100, TimeUnit.MILLISECONDS) }.toList()
-
-    /** Удержать следующий ответ в диспетчере до [release]. */
+    /** Удержать следующий ответ в обработчике до [release]. */
     private fun hold(): Pair<CompletableDeferred<Unit>, CompletableDeferred<Unit>> {
         val arrived = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         releases += release
         handler = {
             arrived.complete(Unit)
-            runBlocking { release.await() }
-            ok(PAGE_ONE)
+            release.await()
+            jsonResponse(PAGE_ONE)
         }
         return arrived to release
     }
@@ -90,7 +71,7 @@ class ChatSessionsControllerTest {
     private fun pages(vararg bodies: String) {
         var index = 0
         handler = {
-            ok(bodies[index++])
+            jsonResponse(bodies[index++])
         }
     }
 
@@ -111,10 +92,10 @@ class ChatSessionsControllerTest {
         assertEquals(listOf("First", "Second"), state.sessions.map { it.title })
 
         val request = requests().single()
-        assertEquals(AGENT, request.url.queryParameter("agentId"))
-        assertEquals(WebchatRepository.CONNECTOR_WEBCHAT, request.url.queryParameter("connectorCode"))
-        assertEquals("0", request.url.queryParameter("page"))
-        assertEquals(WebchatRepository.PAGE_SIZE.toString(), request.url.queryParameter("size"))
+        assertEquals(AGENT, request.url.parameters["agentId"])
+        assertEquals(WebchatRepository.CONNECTOR_WEBCHAT, request.url.parameters["connectorCode"])
+        assertEquals("0", request.url.parameters["page"])
+        assertEquals(WebchatRepository.PAGE_SIZE.toString(), request.url.parameters["size"])
     }
 
     @Test
@@ -132,23 +113,23 @@ class ChatSessionsControllerTest {
         assertTrue(state.endReached)
         assertNull(state.error)
 
-        val second = requests().first { it.url.queryParameter("page") == "1" }
-        assertEquals(AGENT, second.url.queryParameter("agentId"))
-        assertEquals(WebchatRepository.CONNECTOR_WEBCHAT, second.url.queryParameter("connectorCode"))
+        val second = requests().first { it.url.parameters["page"] == "1" }
+        assertEquals(AGENT, second.url.parameters["agentId"])
+        assertEquals(WebchatRepository.CONNECTOR_WEBCHAT, second.url.parameters["connectorCode"])
     }
 
     @Test
     fun `loadMore error keeps rows and retries the same page`() = runTest {
         var moreRequests = 0
         handler = { request ->
-            when (request.url.queryParameter("page")) {
-                "0" -> ok(PAGE_ONE)
+            when (request.url.parameters["page"]) {
+                "0" -> jsonResponse(PAGE_ONE)
                 "1" -> if (moreRequests++ == 0) {
-                    MockResponse(code = 500)
+                    status(500)
                 } else {
-                    ok(PAGE_TWO_WITH_OVERLAP)
+                    jsonResponse(PAGE_TWO_WITH_OVERLAP)
                 }
-                else -> MockResponse(code = 404)
+                else -> status(404)
             }
         }
         val controller = ChatSessionsController(AGENT, repository, this)
@@ -228,7 +209,7 @@ class ChatSessionsControllerTest {
         assertEquals("Third", state.sessions.single { it.sessionId == "s3" }.title)
         assertEquals(
             listOf("0", "0"),
-            requests().map { it.url.queryParameter("page") },
+            requests().map { it.url.parameters["page"] },
         )
     }
 
@@ -256,11 +237,11 @@ class ChatSessionsControllerTest {
         releases += release
         handler = {
             if (fail) {
-                MockResponse(code = 500)
+                status(500)
             } else {
                 arrived.complete(Unit)
-                runBlocking { release.await() }
-                ok(PAGE_ONE)
+                release.await()
+                jsonResponse(PAGE_ONE)
             }
         }
         val controller = ChatSessionsController(AGENT, repository, this)
@@ -277,8 +258,8 @@ class ChatSessionsControllerTest {
         controller.load()
         arrived.await()
         val retrying = controller.state.value
-        assertNull("повтор должен снять прежнюю ошибку", retrying.error)
-        assertTrue("на пустом списке повтор показывает загрузку", retrying.loading)
+        assertNull(retrying.error, "повтор должен снять прежнюю ошибку")
+        assertTrue(retrying.loading, "на пустом списке повтор показывает загрузку")
         assertFalse(retrying.loaded)
 
         release.complete(Unit)

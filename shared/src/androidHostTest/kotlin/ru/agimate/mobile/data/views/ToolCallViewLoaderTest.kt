@@ -1,22 +1,17 @@
 package ru.agimate.mobile.data.views
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okhttp3.MediaType.Companion.toMediaType
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
 import ru.agimate.mobile.core.ui.text.uiText
-import java.util.concurrent.TimeUnit
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Один загрузчик на две поверхности: карточка грузит вызов и страницу параллельно (дескриптор уже
@@ -25,7 +20,7 @@ import java.util.concurrent.TimeUnit
  */
 class ToolCallViewLoaderTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var loader: ToolCallViewLoader
 
     private var callStatus = 200
@@ -42,37 +37,24 @@ class ToolCallViewLoaderTest {
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                val path = request.url.encodedPath
-                return when {
-                    path.contains("/tool-calls/") -> MockResponse(code = callStatus, body = callBody)
-                    path.endsWith("/views/content") ->
-                        MockResponse(code = contentStatus, body = contentBody)
-                    else -> MockResponse(code = 404)
-                }
+        client = mockClient({ request ->
+            val path = request.url.encodedPath
+            when {
+                path.contains("/tool-calls/") ->
+                    jsonResponse(callBody, HttpStatusCode.fromValue(callStatus))
+                path.endsWith("/views/content") ->
+                    jsonResponse(contentBody, HttpStatusCode.fromValue(contentStatus))
+                else -> jsonResponse("", HttpStatusCode.NotFound)
             }
-        }
-        server.start()
-        val api = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(ViewsApi::class.java)
-        loader = ToolCallViewLoader(ViewsRepository(api))
-    }
-
-    @After
-    fun tearDown() {
-        server.close()
+        })
+        loader = ToolCallViewLoader(ViewsRepository(ViewsApi(client)))
     }
 
     @Test
     fun `descriptor load requests the call and the page`() = runTest {
         val result = loader.load("a1", "s1", descriptor)
 
-        assertTrue("expected Ready, got $result", result is ToolCallView.Ready)
+        assertTrue(result is ToolCallView.Ready, "expected Ready, got $result")
         result as ToolCallView.Ready
         assertEquals("show_memory", result.call.name)
         assertEquals("<html>view</html>", result.content.html)
@@ -144,7 +126,7 @@ class ToolCallViewLoaderTest {
     fun `the sequential overload fetches the call before the page`() = runTest {
         val result = loader.load("a1", "s1", "c2")
 
-        assertTrue("expected Ready, got $result", result is ToolCallView.Ready)
+        assertTrue(result is ToolCallView.Ready, "expected Ready, got $result")
         val paths = requests().map { it.url.encodedPath }
         assertEquals(
             listOf(
@@ -162,14 +144,13 @@ class ToolCallViewLoaderTest {
 
         callStatus = 200
         val updated = loader.refreshCall("s1", "c2")
-        assertTrue("expected Updated, got $updated", updated is ToolCallRefresh.Updated)
+        assertTrue(updated is ToolCallRefresh.Updated, "expected Updated, got $updated")
 
         callStatus = 500
         assertEquals(ToolCallRefresh.Failed, loader.refreshCall("s1", "c2"))
     }
 
-    private fun requests(): List<RecordedRequest> =
-        generateSequence { server.takeRequest(100, TimeUnit.MILLISECONDS) }.toList()
+    private fun requests() = capturedRequests(client)
 
     private companion object {
         const val READY_CALL =

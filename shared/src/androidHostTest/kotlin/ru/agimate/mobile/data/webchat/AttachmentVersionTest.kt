@@ -1,19 +1,14 @@
 package ru.agimate.mobile.data.webchat
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.test.runTest
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okhttp3.MediaType.Companion.toMediaType
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * Агент переписывает файл, не меняя `agf_`: два сообщения с одним id показывают разные версии.
@@ -22,7 +17,7 @@ import ru.agimate.mobile.core.network.ApiJson
  */
 class AttachmentVersionTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var repository: WebchatRepository
 
     /** Страницы истории, от новых к старым. */
@@ -30,24 +25,11 @@ class AttachmentVersionTest {
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                val page = request.url.queryParameter("page")!!.toInt()
-                return MockResponse(code = 200, body = pages[page])
-            }
-        }
-        server.start()
-        val retrofit = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-            .build()
-        repository = WebchatRepository(retrofit.create(WebchatApi::class.java))
-    }
-
-    @After
-    fun tearDown() {
-        server.close()
+        client = mockClient({ request ->
+            val page = request.url.parameters["page"]!!.toInt()
+            jsonResponse(pages[page])
+        })
+        repository = WebchatRepository(WebchatApi(client))
     }
 
     private fun page(number: Int, total: Int, vararg parts: String) = """
@@ -85,6 +67,6 @@ class AttachmentVersionTest {
         )
 
         assertNull(repository.freshAttachmentUrl("s-1", "agf_1", 1, pages = 2))
-        assertEquals(2, server.requestCount)
+        assertEquals(2, capturedRequests(client).size)
     }
 }

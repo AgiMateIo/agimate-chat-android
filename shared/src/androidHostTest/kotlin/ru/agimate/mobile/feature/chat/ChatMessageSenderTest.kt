@@ -1,32 +1,32 @@
 package ru.agimate.mobile.feature.chat
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okhttp3.MediaType.Companion.toMediaType
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
 import ru.agimate.mobile.core.network.ApiException
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.MockHandler
+import ru.agimate.mobile.core.network.bodyText
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
+import ru.agimate.mobile.core.network.status
 import ru.agimate.mobile.data.drafts.DraftGate
 import ru.agimate.mobile.data.files.PendingAttachment
 import ru.agimate.mobile.data.webchat.ChatSession
 import ru.agimate.mobile.data.webchat.WebchatApi
 import ru.agimate.mobile.data.webchat.WebchatRepository
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.TimeUnit
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Отправка сообщения и ленивое создание сессии.
@@ -37,32 +37,19 @@ import java.util.concurrent.TimeUnit
  */
 class ChatMessageSenderTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var repository: WebchatRepository
     private lateinit var drafts: RecordingDraftGate
     private lateinit var sender: ChatMessageSender
 
-    private var handler: (RecordedRequest) -> MockResponse = { MockResponse(code = 404) }
+    private var handler: MockHandler = { status(404) }
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = handler(request)
-        }
-        server.start()
-        val retrofit = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-            .build()
-        repository = WebchatRepository(retrofit.create(WebchatApi::class.java))
+        client = mockClient({ request -> handler(this, request) })
+        repository = WebchatRepository(WebchatApi(client))
         drafts = RecordingDraftGate()
         sender = ChatMessageSender(repository, drafts)
-    }
-
-    @After
-    fun tearDown() {
-        server.close()
     }
 
     @Test
@@ -71,7 +58,7 @@ class ChatMessageSenderTest {
         handler = route(
             send = {
                 clearedBeforeRequest = "clear:$SESSION_KEY" in drafts.events
-                ok("""{"response":{"sessionId":"$EXISTING","messageId":"m1"}}""")
+                jsonResponse("""{"response":{"sessionId":"$EXISTING","messageId":"m1"}}""")
             },
         )
         var created: ChatSession? = null
@@ -88,11 +75,11 @@ class ChatMessageSenderTest {
 
         assertEquals(SendOutcome.Sent(session = null, messageId = "m1"), outcome)
         assertNull(created)
-        assertTrue("черновик очищается до запроса", clearedBeforeRequest)
+        assertTrue(clearedBeforeRequest, "черновик очищается до запроса")
         assertEquals(listOf("clear:$SESSION_KEY"), drafts.events.toList())
         val request = requests().single()
         assertEquals("/control/manage/webchat/sessions/$EXISTING/messages", request.url.encodedPath)
-        assertEquals("""{"text":"hello"}""", request.body?.utf8())
+        assertEquals("""{"text":"hello"}""", request.bodyText())
     }
 
     @Test
@@ -125,11 +112,11 @@ class ChatMessageSenderTest {
         handler = route(
             create = {
                 clearedBeforeCreate = "clear:$NEW_DRAFT_KEY" in drafts.events
-                ok("""{"response":{"id":"$CREATED_ID","agentId":"$AGENT"}}""")
+                jsonResponse("""{"response":{"id":"$CREATED_ID","agentId":"$AGENT"}}""")
             },
             send = {
                 createdBeforeSend = created.isCompleted
-                ok("""{"response":{"sessionId":"$CREATED_ID","messageId":"m2"}}""")
+                jsonResponse("""{"response":{"sessionId":"$CREATED_ID","messageId":"m2"}}""")
             },
         )
 
@@ -147,9 +134,9 @@ class ChatMessageSenderTest {
         assertEquals(CREATED_ID, session.sessionId)
         assertEquals(AGENT, session.agentId)
         assertEquals(SendOutcome.Sent(session = session, messageId = "m2"), outcome)
-        assertTrue("черновик очищается до создания сессии", clearedBeforeCreate)
-        assertTrue("onSessionCreated до отправки сообщения", createdBeforeSend)
-        assertFalse("композер не переносит черновик", drafts.events.any { it.startsWith("move:") })
+        assertTrue(clearedBeforeCreate, "черновик очищается до создания сессии")
+        assertTrue(createdBeforeSend, "onSessionCreated до отправки сообщения")
+        assertFalse(drafts.events.any { it.startsWith("move:") }, "композер не переносит черновик")
         assertEquals(listOf("clear:$NEW_DRAFT_KEY"), drafts.events.toList())
         assertEquals(
             listOf(CREATE_PATH, "/control/manage/webchat/sessions/$CREATED_ID/messages"),
@@ -162,7 +149,7 @@ class ChatMessageSenderTest {
         val created = CompletableDeferred<ChatSession>()
         var eventsAtCallback: List<String>? = null
         handler = route(
-            send = { ok("""{"response":{"sessionId":"$CREATED_ID","messageId":"m3"}}""") },
+            send = { jsonResponse("""{"response":{"sessionId":"$CREATED_ID","messageId":"m3"}}""") },
         )
 
         val outcome = sender.send(
@@ -180,10 +167,10 @@ class ChatMessageSenderTest {
 
         val session = created.await()
         assertEquals(SendOutcome.Sent(session = session, messageId = "m3"), outcome)
-        assertFalse("подсказка не очищает композер", drafts.events.any { it.startsWith("clear:") })
+        assertFalse(drafts.events.any { it.startsWith("clear:") }, "подсказка не очищает композер")
         val moved = listOf("move:$NEW_DRAFT_KEY->$CREATED_ID")
         assertEquals(moved, drafts.events.toList())
-        assertEquals("перенос до onSessionCreated", moved, eventsAtCallback)
+        assertEquals(moved, eventsAtCallback, "перенос до onSessionCreated")
         assertEquals(
             listOf(CREATE_PATH, "/control/manage/webchat/sessions/$CREATED_ID/messages"),
             requests().map { it.url.encodedPath },
@@ -192,7 +179,7 @@ class ChatMessageSenderTest {
 
     @Test
     fun `failure creating a session fails with the draft key and never sends`() = runTest {
-        handler = route(create = { MockResponse(code = 500) })
+        handler = route(create = { status(500) })
         var created: ChatSession? = null
 
         val outcome = sender.send(
@@ -217,7 +204,7 @@ class ChatMessageSenderTest {
 
     @Test
     fun `failure sending after creation reports the created session and its id`() = runTest {
-        handler = route(send = { MockResponse(code = 400) })
+        handler = route(send = { status(400) })
         var created: ChatSession? = null
 
         val outcome = sender.send(
@@ -258,8 +245,8 @@ class ChatMessageSenderTest {
         }
 
         assertTrue(error is IllegalStateException)
-        assertEquals(0, server.requestCount)
-        assertTrue("ошибка вызова не стирает черновик", drafts.events.isEmpty())
+        assertEquals(0, capturedRequests(client).size)
+        assertTrue(drafts.events.isEmpty(), "ошибка вызова не стирает черновик")
     }
 
     @Test
@@ -280,29 +267,26 @@ class ChatMessageSenderTest {
         )
 
         assertTrue(outcome is SendOutcome.Sent)
-        val body = requests().single().body?.utf8()
+        val body = requests().single().bodyText()
         assertEquals("""{"parts":[{"fileId":"f1"},{"fileId":"f2"}]}""", body)
     }
 
-    private fun ok(body: String) = MockResponse(code = 200, body = body)
-
     private fun route(
-        create: () -> MockResponse = {
-            ok("""{"response":{"id":"$CREATED_ID","agentId":"$AGENT"}}""")
+        create: MockRequestHandleScope.() -> HttpResponseData = {
+            jsonResponse("""{"response":{"id":"$CREATED_ID","agentId":"$AGENT"}}""")
         },
-        send: () -> MockResponse = {
-            ok("""{"response":{"sessionId":"$EXISTING","messageId":"m1"}}""")
+        send: MockRequestHandleScope.() -> HttpResponseData = {
+            jsonResponse("""{"response":{"sessionId":"$EXISTING","messageId":"m1"}}""")
         },
-    ): (RecordedRequest) -> MockResponse = { request ->
+    ): MockHandler = { request ->
         when {
-            request.method == "POST" && request.url.encodedPath == CREATE_PATH -> create()
-            request.method == "POST" && request.url.encodedPath.endsWith("/messages") -> send()
-            else -> MockResponse(code = 404)
+            request.method.value == "POST" && request.url.encodedPath == CREATE_PATH -> create()
+            request.method.value == "POST" && request.url.encodedPath.endsWith("/messages") -> send()
+            else -> status(404)
         }
     }
 
-    private fun requests(): List<RecordedRequest> =
-        generateSequence { server.takeRequest(100, TimeUnit.MILLISECONDS) }.toList()
+    private fun requests(): List<HttpRequestData> = capturedRequests(client)
 
     private fun pending(localId: String, fileId: String?) = PendingAttachment(
         localId = localId,

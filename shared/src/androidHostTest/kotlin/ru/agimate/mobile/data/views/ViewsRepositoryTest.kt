@@ -1,24 +1,24 @@
 package ru.agimate.mobile.data.views
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import okhttp3.MediaType.Companion.toMediaType
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
 import ru.agimate.mobile.core.network.ApiException
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.MockHandler
+import ru.agimate.mobile.core.network.bodyText
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
+import ru.agimate.mobile.core.network.status
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Слэш на конце `GET .../views/` значим — без него 404. У `tools/call` имя тула и аргументы
@@ -27,44 +27,36 @@ import ru.agimate.mobile.core.network.ApiJson
  */
 class ViewsRepositoryTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var repository: ViewsRepository
+    private var response: MockHandler = { status(404) }
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.start()
-        repository = ViewsRepository(
-            Retrofit.Builder()
-                .baseUrl(server.url("/"))
-                .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-                .build()
-                .create(ViewsApi::class.java),
-        )
+        client = mockClient({ request -> response(this, request) })
+        repository = ViewsRepository(ViewsApi(client))
     }
 
-    @After
-    fun tearDown() {
-        server.close()
+    private fun ok(body: String) {
+        response = { jsonResponse(body) }
     }
-
-    private fun ok(body: String) = MockResponse(code = 200, body = body)
 
     @Test
     fun `list parses views and titles an unnamed connection by its connector code`() = runTest {
-        server.enqueue(
-            ok(
-                """{"response":[
-                    {"connectionId":"c1","connectorCode":"weather","connectionName":"Weather",
-                     "uri":"ui://s/weather","tools":["get_weather"]},
-                    {"connectionId":"c2","connectorCode":"persist-memory",
-                     "uri":"ui://s/memory","tools":["remember","recall"]}]}""",
-            ),
+        ok(
+            """{"response":[
+                {"connectionId":"c1","connectorCode":"weather","connectionName":"Weather",
+                 "uri":"ui://s/weather","tools":["get_weather"]},
+                {"connectionId":"c2","connectorCode":"persist-memory",
+                 "uri":"ui://s/memory","tools":["remember","recall"]}]}""",
         )
 
         val views = repository.list("a1")
 
-        assertEquals("/control/manage/agents/a1/views/", server.takeRequest().target)
+        assertEquals(
+            "/control/manage/agents/a1/views/",
+            capturedRequests(client).single().url.encodedPath,
+        )
         assertEquals(listOf("Weather", "persist-memory"), views.map { it.title })
         assertEquals(listOf("get_weather"), views[0].tools)
         assertEquals(listOf("remember", "recall"), views[1].tools)
@@ -74,26 +66,28 @@ class ViewsRepositoryTest {
 
     @Test
     fun `content sends uri as an encoded query parameter`() = runTest {
-        server.enqueue(
-            ok(
-                """{"response":{"uri":"ui://s/weather","mimeType":"text/html;profile=mcp-app",
-                    "html":"<html>sun</html>"}}""",
-            ),
+        ok(
+            """{"response":{"uri":"ui://s/weather","mimeType":"text/html;profile=mcp-app",
+                "html":"<html>sun</html>"}}""",
         )
 
         val content = repository.content("a1", "c1", "ui://s/weather")
 
-        val request = server.takeRequest()
+        val request = capturedRequests(client).single()
         assertEquals("/control/manage/agents/a1/views/content", request.url.encodedPath)
-        assertEquals("c1", request.url.queryParameter("connectionId"))
-        assertEquals("ui://s/weather", request.url.queryParameter("uri"))
+        assertEquals("c1", request.url.parameters["connectionId"])
+        assertEquals("ui://s/weather", request.url.parameters["uri"])
+        assertTrue(
+            request.url.encodedQuery.contains("uri=ui%3A%2F%2Fs%2Fweather"),
+            request.url.encodedQuery,
+        )
         assertEquals("<html>sun</html>", content.html)
         assertEquals("text/html;profile=mcp-app", content.mimeType)
     }
 
     @Test
     fun `callTool sends the connection at the top level`() = runTest {
-        server.enqueue(ok("""{"response":{"content":[{"type":"text","text":"ok"}],"isError":false}}"""))
+        ok("""{"response":{"content":[{"type":"text","text":"ok"}],"isError":false}}""")
 
         repository.callTool(
             agentId = "a1",
@@ -105,22 +99,20 @@ class ViewsRepositoryTest {
             },
         )
 
-        val request = server.takeRequest()
-        assertEquals("/control/manage/agents/a1/views/tools/call", request.target)
-        assertEquals("POST", request.method)
+        val request = capturedRequests(client).single()
+        assertEquals("/control/manage/agents/a1/views/tools/call", request.url.encodedPath)
+        assertEquals("POST", request.method.value)
         assertEquals(
             """{"connectionId":"c1","name":"get_weather","arguments":{"city":"Moscow","connectionId":"evil"}}""",
-            request.body?.utf8(),
+            request.bodyText(),
         )
     }
 
     @Test
     fun `callTool keeps the mcp result verbatim`() = runTest {
-        server.enqueue(
-            ok(
-                """{"response":{"content":[{"type":"text","text":"ok"}],
-                    "structuredContent":{"temp":21},"isError":true}}""",
-            ),
+        ok(
+            """{"response":{"content":[{"type":"text","text":"ok"}],
+                "structuredContent":{"temp":21},"isError":true}}""",
         )
 
         val result = repository.callTool(
@@ -135,7 +127,7 @@ class ViewsRepositoryTest {
         assertEquals(buildJsonObject { put("temp", 21) }, result["structuredContent"])
 
         // Без structuredContent ключа быть не должно: страница отличает «нет данных» от пустого объекта.
-        server.enqueue(ok("""{"response":{"content":[{"type":"text","text":"ok"}],"isError":false}}"""))
+        ok("""{"response":{"content":[{"type":"text","text":"ok"}],"isError":false}}""")
 
         val withoutStructured = repository.callTool(
             "a1",
@@ -150,15 +142,13 @@ class ViewsRepositoryTest {
 
     @Test
     fun `a 502 keeps the server message`() = runTest {
-        server.enqueue(
-            MockResponse(code = 502, body = """{"error":{"message":"server did not answer"}}"""),
-        )
+        response = { status(502, """{"error":{"message":"server did not answer"}}""") }
 
         val error = runCatching {
             repository.callTool("a1", "c1", "get_weather", buildJsonObject { })
         }.exceptionOrNull()
 
-        assertTrue("expected ApiException.Server, got $error", error is ApiException.Server)
+        assertTrue(error is ApiException.Server, "expected ApiException.Server, got $error")
         error as ApiException.Server
         assertEquals(502, error.code)
         assertTrue(error.message.orEmpty().contains("server did not answer"))
@@ -166,19 +156,20 @@ class ViewsRepositoryTest {
 
     @Test
     fun `toolCall parses the view, input and result`() = runTest {
-        server.enqueue(
-            ok(
-                """{"response":{
-                    "toolCallId":"c2","name":"show_memory","connectionId":"k1",
-                    "viewUri":"ui://persist-memory/memory",
-                    "input":{"query":"all"},
-                    "result":{"content":[{"type":"text","text":"ok"}],"isError":false}}}""",
-            ),
+        ok(
+            """{"response":{
+                "toolCallId":"c2","name":"show_memory","connectionId":"k1",
+                "viewUri":"ui://persist-memory/memory",
+                "input":{"query":"all"},
+                "result":{"content":[{"type":"text","text":"ok"}],"isError":false}}}""",
         )
 
         val call = repository.toolCall("s1", "c2")
 
-        assertEquals("/control/manage/sessions/s1/tool-calls/c2", server.takeRequest().target)
+        assertEquals(
+            "/control/manage/sessions/s1/tool-calls/c2",
+            capturedRequests(client).single().url.encodedPath,
+        )
         assertEquals("c2", call.toolCallId)
         assertEquals("show_memory", call.name)
         assertEquals("k1", call.connectionId)
@@ -194,7 +185,7 @@ class ViewsRepositoryTest {
      */
     @Test
     fun `toolCall without input gives an empty object and a null result`() = runTest {
-        server.enqueue(ok("""{"response":{"toolCallId":"c1","name":"get_memory"}}"""))
+        ok("""{"response":{"toolCallId":"c1","name":"get_memory"}}""")
 
         val call = repository.toolCall("s1", "c1")
 
@@ -206,12 +197,10 @@ class ViewsRepositoryTest {
 
     @Test
     fun `content carries the granted csp`() = runTest {
-        server.enqueue(
-            ok(
-                """{"response":{"uri":"ui://x","mimeType":"text/html","html":"<html></html>",
-                    "csp":{"resourceDomains":["https://esm.sh"],
-                           "connectDomains":["https://api.example.com"]}}}""",
-            ),
+        ok(
+            """{"response":{"uri":"ui://x","mimeType":"text/html","html":"<html></html>",
+                "csp":{"resourceDomains":["https://esm.sh"],
+                       "connectDomains":["https://api.example.com"]}}}""",
         )
 
         val content = repository.content("a1", "c1", "ui://x")
@@ -222,9 +211,7 @@ class ViewsRepositoryTest {
 
     @Test
     fun `content without csp has no external domains`() = runTest {
-        server.enqueue(
-            ok("""{"response":{"uri":"ui://x","mimeType":"text/html","html":"<html></html>"}}"""),
-        )
+        ok("""{"response":{"uri":"ui://x","mimeType":"text/html","html":"<html></html>"}}""")
 
         assertNull(repository.content("a1", "c1", "ui://x").externalDomains)
     }

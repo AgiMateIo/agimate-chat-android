@@ -1,6 +1,6 @@
 package ru.agimate.mobile.feature.createagent
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -9,21 +9,18 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okhttp3.MediaType.Companion.toMediaType
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.bodyText
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
+import ru.agimate.mobile.core.network.status
 import ru.agimate.mobile.data.agents.AgentsApi
-import java.util.concurrent.TimeUnit
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * Мастер обязан не только создать агента с навыками пресета, но и открыть их коннекторы: привязка
@@ -34,7 +31,7 @@ import java.util.concurrent.TimeUnit
 @OptIn(ExperimentalCoroutinesApi::class)
 class CreateAgentViewModelTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var api: AgentsApi
 
     /** Сколько первых открытий коннектора уронить: так проверяется повтор после ошибки. */
@@ -46,45 +43,33 @@ class CreateAgentViewModelTest {
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                val path = request.url.encodedPath
-                return when {
-                    path.endsWith("/agent-presets/") -> ok(presets)
-                    path.endsWith("/taxonomy/") -> if (taxonomyFails) {
-                        MockResponse(code = 500)
-                    } else {
-                        ok(TAXONOMY)
-                    }
-                    path.endsWith("/connections/") -> if (bindFailures-- > 0) {
-                        MockResponse(code = 503)
-                    } else {
-                        ok("""{"response":{"id":"binding-1"}}""")
-                    }
-                    path.endsWith("/agents/") -> ok(CREATED)
-                    else -> MockResponse(code = 404)
+        client = mockClient({ request ->
+            val path = request.url.encodedPath
+            when {
+                path.endsWith("/agent-presets/") -> jsonResponse(presets)
+                path.endsWith("/taxonomy/") -> if (taxonomyFails) {
+                    status(500)
+                } else {
+                    jsonResponse(TAXONOMY)
                 }
+                path.endsWith("/connections/") -> if (bindFailures-- > 0) {
+                    status(503)
+                } else {
+                    jsonResponse("""{"response":{"id":"binding-1"}}""")
+                }
+                path.endsWith("/agents/") -> jsonResponse(CREATED)
+                else -> status(404)
             }
-        }
-        server.start()
-        val retrofit = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-            .build()
-        api = retrofit.create(AgentsApi::class.java)
+        })
+        api = AgentsApi(client)
     }
 
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-        server.close()
     }
 
-    private fun ok(body: String) = MockResponse(code = 200, body = body)
-
-    private fun requests(): List<RecordedRequest> =
-        generateSequence { server.takeRequest(100, TimeUnit.MILLISECONDS) }.toList()
+    private fun requests() = capturedRequests(client)
 
     private suspend fun readyViewModel(): CreateAgentViewModel {
         val vm = CreateAgentViewModel(api)
@@ -108,7 +93,6 @@ class CreateAgentViewModelTest {
         // Словарь грузится параллельно с галереей, и место его запроса в очереди не определено.
         val calls = requests().filterNot { it.url.encodedPath.endsWith("/taxonomy/") }
         assertEquals(
-            "сессию создаёт сам чат лениво, а не мастер",
             listOf(
                 "/control/manage/agent-presets/",
                 "/control/manage/agents/",
@@ -116,17 +100,18 @@ class CreateAgentViewModelTest {
                 "/control/manage/agents/agent-1/connections/",
             ),
             calls.map { it.url.encodedPath },
+            "сессию создаёт сам чат лениво, а не мастер",
         )
 
-        val create = calls[1].body?.utf8().orEmpty()
-        assertTrue(create, create.contains(""""skillIds":["s-time","s-memory"]"""))
-        assertTrue(create, create.contains(""""presetName":"personal-assistant""""))
-        assertTrue(create, create.contains(""""type":"GENERIC""""))
+        val create = calls[1].bodyText()
+        assertTrue(create.contains(""""skillIds":["s-time","s-memory"]"""), create)
+        assertTrue(create.contains(""""presetName":"personal-assistant""""), create)
+        assertTrue(create.contains(""""type":"GENERIC""""), create)
 
         // Коннектор открывается по коду: инстанс внутреннего один на пользователя, и до первой
         // привязки id у него ещё нет — его подставляет сервер.
-        assertEquals("""{"connectorCode":"time"}""", calls[2].body?.utf8())
-        assertEquals("""{"connectorCode":"persist-memory"}""", calls[3].body?.utf8())
+        assertEquals("""{"connectorCode":"time"}""", calls[2].bodyText())
+        assertEquals("""{"connectorCode":"persist-memory"}""", calls[3].bodyText())
     }
 
     @Test

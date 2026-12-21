@@ -1,5 +1,6 @@
 package ru.agimate.mobile.core.push
 
+import io.ktor.http.HttpMethod
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -9,12 +10,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.agimate.mobile.core.auth.AuthTokens
 import ru.agimate.mobile.core.auth.CurrentSession
-import ru.agimate.mobile.core.auth.FakeTokenStore
-import ru.agimate.mobile.core.network.ApiEnvelope
+import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.bodyText
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
 import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.data.push.PushApi
 import ru.agimate.mobile.data.push.PushSubscriptionRequest
 import ru.agimate.mobile.data.push.PushUnsubscribeRequest
+import ru.agimate.mobile.testing.FakeTokenStore
 
 private const val PROVIDER = "rustore"
 
@@ -34,7 +38,7 @@ class PushSubscriptionsTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val transport = FakeTransport(token = "T1")
-        val subscriptions = subscriptions(transport, api, store)
+        val subscriptions = subscriptions(transport, api.api, store)
 
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
@@ -47,7 +51,7 @@ class PushSubscriptionsTest {
     fun `тот же токен ещё раз — сервер не трогаем`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
-        val subscriptions = subscriptions(FakeTransport(token = "T1"), api, store)
+        val subscriptions = subscriptions(FakeTransport(token = "T1"), api.api, store)
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
 
@@ -62,7 +66,7 @@ class PushSubscriptionsTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val transport = FakeTransport(token = "T1", afterDrop = "T2")
-        subscriptions(transport, api, store)
+        subscriptions(transport, api.api, store)
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
 
@@ -80,7 +84,7 @@ class PushSubscriptionsTest {
     fun `выход не регистрирует токен, выданный взамен отозванного`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
-        val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T2"), api, store)
+        val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T2"), api.api, store)
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
 
@@ -104,7 +108,7 @@ class PushSubscriptionsTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         // SDK держится за отозванное значение: отдаёт его и колбэком, и на запрос.
-        val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T1"), api, store)
+        val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T1"), api.api, store)
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
 
@@ -124,7 +128,7 @@ class PushSubscriptionsTest {
     fun `после выхода свежий токен регистрируется без задержки`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
-        val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T2"), api, store)
+        val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T2"), api.api, store)
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
 
@@ -147,7 +151,7 @@ class PushSubscriptionsTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val transport = FakeTransport(token = "T1", others = mapOf("firebase" to "F1"))
-        val subscriptions = subscriptions(transport, api, store)
+        val subscriptions = subscriptions(transport, api.api, store)
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
         assertEquals(1, api.subscribed.count { it.token == "F1" })
@@ -170,7 +174,7 @@ class PushSubscriptionsTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val transport = FakeTransport(token = null)
-        subscriptions(transport, api, store)
+        subscriptions(transport, api.api, store)
 
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
@@ -187,7 +191,7 @@ class PushSubscriptionsTest {
     fun `починка отправляет заново, если сервер видел старое состояние`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
-        val subscriptions = subscriptions(FakeTransport(token = "T1"), api, store)
+        val subscriptions = subscriptions(FakeTransport(token = "T1"), api.api, store)
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
 
@@ -202,7 +206,7 @@ class PushSubscriptionsTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val observedAt = System.currentTimeMillis() - 1_000
-        val subscriptions = subscriptions(FakeTransport(token = "T1"), api, store)
+        val subscriptions = subscriptions(FakeTransport(token = "T1"), api.api, store)
 
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
@@ -217,7 +221,7 @@ class PushSubscriptionsTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val transport = FakeTransport(token = "T1")
-        val subscriptions = subscriptions(transport, api, store)
+        val subscriptions = subscriptions(transport, api.api, store)
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
 
@@ -237,7 +241,7 @@ class PushSubscriptionsTest {
     fun `отозванная сессия ставит тот же карантин, что и выход по кнопке`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
-        val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T1"), api, store)
+        val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T1"), api.api, store)
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
 
@@ -255,7 +259,7 @@ class PushSubscriptionsTest {
     fun `после отозванной сессии свежий токен регистрируется`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
-        val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T2"), api, store)
+        val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T2"), api.api, store)
         store.save(AuthTokens("access", "refresh", "s1"))
         runCurrent()
 
@@ -340,20 +344,27 @@ private class FakeTransport(
     }
 }
 
-private class RecordingPushApi : PushApi {
+/** Настоящий [PushApi] на MockEngine с записью разобранных тел запросов. */
+private class RecordingPushApi {
 
     val subscribed = mutableListOf<PushSubscriptionRequest>()
     val unsubscribed = mutableListOf<PushUnsubscribeRequest>()
 
-    override suspend fun subscribe(body: PushSubscriptionRequest): ApiEnvelope<String> {
-        subscribed += body
-        return ApiEnvelope("ok")
-    }
-
-    override suspend fun unsubscribe(body: PushUnsubscribeRequest): ApiEnvelope<String> {
-        unsubscribed += body
-        return ApiEnvelope("ok")
-    }
+    val api: PushApi = PushApi(
+        mockClient({ request ->
+            when (request.method) {
+                HttpMethod.Put -> subscribed += ApiJson.decodeFromString(
+                    PushSubscriptionRequest.serializer(),
+                    request.bodyText(),
+                )
+                HttpMethod.Delete -> unsubscribed += ApiJson.decodeFromString(
+                    PushUnsubscribeRequest.serializer(),
+                    request.bodyText(),
+                )
+            }
+            jsonResponse("""{"response":"ok"}""")
+        }),
+    )
 }
 
 private class InMemoryRegistrationLog : PushRegistrationLog {

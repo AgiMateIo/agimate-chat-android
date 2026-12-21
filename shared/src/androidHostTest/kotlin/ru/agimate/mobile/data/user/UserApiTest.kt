@@ -1,18 +1,17 @@
 package ru.agimate.mobile.data.user
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.test.runTest
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import okhttp3.MediaType.Companion.toMediaType
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.MockHandler
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
+import ru.agimate.mobile.core.network.status
 import ru.agimate.mobile.core.network.unwrap
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Слэш на конце `GET /user/sessions/` значим — без него 404, и 404 легко списать на «нет данных».
@@ -21,48 +20,40 @@ import ru.agimate.mobile.core.network.unwrap
  */
 class UserApiTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var api: UserApi
+    private var response: MockHandler = { status(404) }
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.start()
-        api = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(UserApi::class.java)
+        client = mockClient({ request -> response(this, request) })
+        api = UserApi(client)
     }
 
-    @After
-    fun tearDown() {
-        server.close()
+    private fun ok(body: String) {
+        response = { jsonResponse(body) }
     }
-
-    private fun ok(body: String) = MockResponse(code = 200, body = body)
 
     @Test
     fun `sessions listing keeps its trailing slash`() = runTest {
-        server.enqueue(ok("""{"response":[]}"""))
+        ok("""{"response":[]}""")
         api.sessions()
-        assertEquals("/user/sessions/", server.takeRequest().target)
+        assertEquals("/user/sessions/", capturedRequests(client).single().url.encodedPath)
     }
 
     @Test
     fun `revoking a session goes to the row id`() = runTest {
-        server.enqueue(ok("""{"response":"success"}"""))
+        ok("""{"response":"success"}""")
         api.revokeSession("01a00699-8e6e-752e-a6b3-62e110f6f237")
-        val request = server.takeRequest()
-        assertEquals("DELETE", request.method)
-        assertEquals("/user/sessions/01a00699-8e6e-752e-a6b3-62e110f6f237", request.target)
+        val request = capturedRequests(client).single()
+        assertEquals("DELETE", request.method.value)
+        assertEquals("/user/sessions/01a00699-8e6e-752e-a6b3-62e110f6f237", request.url.encodedPath)
     }
 
     @Test
     fun `a row carries its push subscriptions`() = runTest {
-        server.enqueue(
-            ok(
-                """
+        ok(
+            """
                 {"response":[
                   {"id":"01a00699-8e6e-752e-a6b3-62e110f6f237",
                    "client":"NATIVE",
@@ -73,8 +64,7 @@ class UserApiTest {
                      {"provider":"RUSTORE",
                       "maskedToken":"cV8kQz1p…",
                       "lastSeenAt":"2026-08-19T08:41:03.554120"}]}]}
-                """.trimIndent()
-            )
+                """.trimIndent(),
         )
 
         val row = api.sessions().unwrap("список устройств").single()
@@ -89,7 +79,7 @@ class UserApiTest {
     /** Браузерный вход приходит в том же списке, и подписок у него нет. */
     @Test
     fun `a row without push parses as no notifications`() = runTest {
-        server.enqueue(ok("""{"response":[{"id":"s-1","client":"WEB"}]}"""))
+        ok("""{"response":[{"id":"s-1","client":"WEB"}]}""")
 
         val row = api.sessions().unwrap("список устройств").single()
 

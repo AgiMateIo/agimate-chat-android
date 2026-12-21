@@ -1,7 +1,7 @@
 package ru.agimate.mobile.feature.views
 
 import androidx.lifecycle.SavedStateHandle
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -11,27 +11,24 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okhttp3.MediaType.Companion.toMediaType
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
-import ru.agimate.mobile.shared.generated.resources.*
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.bodyText
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
+import ru.agimate.mobile.core.network.status
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.core.views.ViewExternalDomains
 import ru.agimate.mobile.data.views.AgentView
 import ru.agimate.mobile.data.views.ViewsApi
 import ru.agimate.mobile.data.views.ViewsRepository
-import java.util.concurrent.TimeUnit
+import ru.agimate.mobile.shared.generated.resources.*
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /**
  * Состояние экрана вью: список, открытая страница и её перезагрузка.
@@ -44,7 +41,7 @@ import java.util.concurrent.TimeUnit
 @OptIn(ExperimentalCoroutinesApi::class)
 class ViewsViewModelTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var repository: ViewsRepository
 
     private var listFails = false
@@ -53,40 +50,26 @@ class ViewsViewModelTest {
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                val path = request.url.encodedPath
-                return when {
-                    path.endsWith("/views/") ->
-                        if (listFails) MockResponse(code = 500) else ok(VIEWS)
-                    path.endsWith("/views/content") ->
-                        if (contentStatus == 200) ok(contentBody) else MockResponse(code = contentStatus)
-                    path.endsWith("/views/tools/call") -> ok(TOOL_RESULT)
-                    else -> MockResponse(code = 404)
-                }
+        client = mockClient({ request ->
+            val path = request.url.encodedPath
+            when {
+                path.endsWith("/views/") ->
+                    if (listFails) status(500) else jsonResponse(VIEWS)
+                path.endsWith("/views/content") ->
+                    if (contentStatus == 200) jsonResponse(contentBody) else status(contentStatus)
+                path.endsWith("/views/tools/call") -> jsonResponse(TOOL_RESULT)
+                else -> status(404)
             }
-        }
-        server.start()
-        repository = ViewsRepository(
-            Retrofit.Builder()
-                .baseUrl(server.url("/"))
-                .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-                .build()
-                .create(ViewsApi::class.java),
-        )
+        })
+        repository = ViewsRepository(ViewsApi(client))
     }
 
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-        server.close()
     }
 
-    private fun ok(body: String) = MockResponse(code = 200, body = body)
-
-    private fun requests(): List<RecordedRequest> =
-        generateSequence { server.takeRequest(100, TimeUnit.MILLISECONDS) }.toList()
+    private fun requests() = capturedRequests(client)
 
     private fun viewModel() = ViewsViewModel(
         repository,
@@ -142,8 +125,8 @@ class ViewsViewModelTest {
         assertNull(opened.csp)
 
         val request = requests().first { it.url.encodedPath.endsWith("/views/content") }
-        assertEquals("c1", request.url.queryParameter("connectionId"))
-        assertEquals("ui://s/weather", request.url.queryParameter("uri"))
+        assertEquals("c1", request.url.parameters["connectionId"])
+        assertEquals("ui://s/weather", request.url.parameters["uri"])
     }
 
     @Test
@@ -225,13 +208,13 @@ class ViewsViewModelTest {
         )
 
         val call = requests().last { it.url.encodedPath.endsWith("/views/tools/call") }
-        assertEquals("POST", call.method)
+        assertEquals("POST", call.method.value)
         // connectionId наверху — из привязки открытой вью; одноимённое поле в arguments остаётся
         // аргументом тула и связь не подменяет.
         assertEquals(
             """{"connectionId":"c1","name":"save_memory",""" +
                 """"arguments":{"connectionId":"evil","agentId":"evil-agent","text":"hello"}}""",
-            call.body?.utf8(),
+            call.bodyText(),
         )
     }
 

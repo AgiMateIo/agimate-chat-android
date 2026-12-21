@@ -3,9 +3,6 @@ package ru.agimate.mobile.data.files
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import ru.agimate.mobile.core.network.PageEnvelope
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.unwrap
@@ -79,13 +76,10 @@ class FilesRepository @Inject constructor(
     ): StoredFile = StoredFile.from(
         apiCall {
             api.upload(
-                // Имя части — ровно `file`.
-                file = MultipartBody.Part.createFormData(
-                    "file",
-                    fileName,
-                    bytes.toRequestBody(mime?.toMediaTypeOrNull()),
-                ),
-                origin = MultipartBody.Part.createFormData("origin", origin),
+                fileName = fileName,
+                mime = mime,
+                bytes = bytes,
+                origin = origin,
             )
         }.unwrap("загрузка файла")
     )

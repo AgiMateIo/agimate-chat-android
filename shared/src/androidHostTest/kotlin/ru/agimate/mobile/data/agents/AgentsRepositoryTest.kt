@@ -1,22 +1,22 @@
 package ru.agimate.mobile.data.agents
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okhttp3.MediaType.Companion.toMediaType
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.bodyText
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
+import ru.agimate.mobile.core.network.status
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Слэш на конце `GET .../starters/` значим — без него 404. Подсказки агента и карточка с его типом
@@ -24,7 +24,7 @@ import ru.agimate.mobile.core.network.ApiJson
  */
 class AgentsRepositoryTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var repository: AgentsRepository
     private val names = AgentNames()
     private var agentType = "GENERIC"
@@ -32,38 +32,26 @@ class AgentsRepositoryTest {
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = when (request.target) {
-                "/control/manage/agents/a1" -> if (request.method == "PATCH") {
-                    ok("""{"response":{"id":"a1","name":"Луна","type":"$agentType"}}""")
-                } else {
-                    ok("""{"response":{"id":"a1","name":"Селена","type":"$agentType"}}""")
-                }
-                "/control/manage/agents/a1/starters/" -> ok(STARTERS)
-                "/control/manage/agents/a1/starters/hidden" ->
-                    if (hideCode == 200) ok("""{"response":null}""")
-                    else MockResponse(code = hideCode, body = """{"error":{"message":"gone"}}""")
-                else -> MockResponse(code = 404)
+        client = mockClient({ request -> route(request) })
+        repository = AgentsRepository(AgentsApi(client), names)
+    }
+
+    private suspend fun MockRequestHandleScope.route(request: HttpRequestData): HttpResponseData =
+        when (request.url.encodedPath) {
+            "/control/manage/agents/a1" -> if (request.method.value == "PATCH") {
+                jsonResponse("""{"response":{"id":"a1","name":"Луна","type":"$agentType"}}""")
+            } else {
+                jsonResponse("""{"response":{"id":"a1","name":"Селена","type":"$agentType"}}""")
             }
+            "/control/manage/agents/a1/starters/" -> jsonResponse(STARTERS)
+            "/control/manage/agents/a1/starters/hidden" ->
+                if (hideCode == 200) {
+                    jsonResponse("""{"response":null}""")
+                } else {
+                    status(hideCode, """{"error":{"message":"gone"}}""")
+                }
+            else -> status(404)
         }
-        server.start()
-        repository = AgentsRepository(
-            Retrofit.Builder()
-                .baseUrl(server.url("/"))
-                .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-                .build()
-                .create(AgentsApi::class.java),
-            names,
-        )
-    }
-
-    @After
-    fun tearDown() {
-        server.close()
-    }
-
-    private fun ok(body: String) = MockResponse(code = 200, body = body)
 
     @Test
     fun `a chat agent gets its greeting and the starters in server order`() = runTest {
@@ -90,12 +78,12 @@ class AgentsRepositoryTest {
     fun `hiding addresses the starter by its binding and text`() = runTest {
         repository.hide("a1", Starter("Построй мою натальную карту", "s1", "Астрология"))
 
-        val request = generateSequence { server.takeRequest() }
-            .first { it.target == "/control/manage/agents/a1/starters/hidden" }
-        assertEquals("POST", request.method)
+        val request = capturedRequests(client)
+            .first { it.url.encodedPath == "/control/manage/agents/a1/starters/hidden" }
+        assertEquals("POST", request.method.value)
         assertEquals(
             """{"agentSkillId":"s1","text":"Построй мою натальную карту"}""",
-            request.body?.utf8(),
+            request.bodyText(),
         )
     }
 
@@ -103,9 +91,9 @@ class AgentsRepositoryTest {
     fun `renaming patches only the name`() = runTest {
         repository.rename("a1", "Луна")
 
-        val request = generateSequence { server.takeRequest() }.first { it.method == "PATCH" }
-        assertEquals("/control/manage/agents/a1", request.target)
-        assertEquals("""{"name":"Луна"}""", request.body?.utf8())
+        val request = capturedRequests(client).first { it.method.value == "PATCH" }
+        assertEquals("/control/manage/agents/a1", request.url.encodedPath)
+        assertEquals("""{"name":"Луна"}""", request.bodyText())
     }
 
     @Test

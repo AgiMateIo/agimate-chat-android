@@ -1,23 +1,18 @@
 package ru.agimate.mobile.feature.chat
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import kotlinx.coroutines.test.runTest
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okhttp3.MediaType.Companion.toMediaType
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
 import ru.agimate.mobile.core.network.ApiException
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.MockHandler
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
+import ru.agimate.mobile.core.network.status
 import ru.agimate.mobile.data.drafts.DraftGate
 import ru.agimate.mobile.data.files.PendingAttachment
 import ru.agimate.mobile.data.webchat.Attachment
@@ -27,39 +22,35 @@ import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
 import ru.agimate.mobile.data.webchat.WebchatApi
 import ru.agimate.mobile.data.webchat.WebchatRepository
-import kotlin.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.TimeUnit
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlin.time.Instant
 
 /**
  * Сквозная транзакция отправки: подготовка оптимистичного сообщения, ленивое создание сессии,
  * доставка и возврат черновика под финальным ключом.
  *
- * Цепочка настоящая — MockWebServer, [WebchatRepository], [ChatMessageSender] — фейковым остаётся
+ * Цепочка настоящая — MockEngine, [WebchatRepository], [ChatMessageSender] — фейковым остаётся
  * только [DraftGate], чтобы проверять записи в хранилище без Keystore и Android.
  */
 class ChatSendFlowTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var repository: WebchatRepository
     private lateinit var drafts: FakeDraftGate
     private lateinit var flow: ChatSendFlow
 
-    private var handler: (RecordedRequest) -> MockResponse = { MockResponse(code = 404) }
+    private var handler: MockHandler = { status(404) }
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = handler(request)
-        }
-        server.start()
-        val retrofit = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-            .build()
-        repository = WebchatRepository(retrofit.create(WebchatApi::class.java))
+        client = mockClient({ request -> handler(this, request) })
+        repository = WebchatRepository(WebchatApi(client))
         drafts = FakeDraftGate()
         val sender = ChatMessageSender(repository, drafts)
         flow = ChatSendFlow(
@@ -68,11 +59,6 @@ class ChatSendFlowTest {
             now = { T10 },
             newLocalId = { LOCAL_ID },
         )
-    }
-
-    @After
-    fun tearDown() {
-        server.close()
     }
 
     @Test
@@ -106,7 +92,7 @@ class ChatSendFlowTest {
         assertEquals(DRAFT_KEY, prepared.draftKey)
         assertEquals(AGENT, prepared.agentId)
         assertTrue(prepared.fromComposer)
-        assertTrue("prepare без побочных эффектов", drafts.events.isEmpty())
+        assertTrue(drafts.events.isEmpty(), "prepare без побочных эффектов")
     }
 
     @Test
@@ -136,9 +122,9 @@ class ChatSendFlowTest {
         handler = route(
             create = {
                 clearedBeforeCreate = "clear:$DRAFT_KEY" in drafts.events
-                ok("""{"response":{"id":"$CREATED_ID","agentId":"$AGENT"}}""")
+                jsonResponse("""{"response":{"id":"$CREATED_ID","agentId":"$AGENT"}}""")
             },
-            send = { ok("""{"response":{"sessionId":"$CREATED_ID","messageId":"m1"}}""") },
+            send = { jsonResponse("""{"response":{"sessionId":"$CREATED_ID","messageId":"m1"}}""") },
         )
         val prepared = flow.prepare(
             activeSessionId = null,
@@ -162,7 +148,7 @@ class ChatSendFlowTest {
         assertEquals("m1", sent.messageId)
         assertTrue(completion.delivered)
         assertEquals(CREATED_ID, created.single().sessionId)
-        assertEquals("тот же localId — тред не сбрасывается", LOCAL_ID, prepared.optimistic.localId)
+        assertEquals(LOCAL_ID, prepared.optimistic.localId, "тот же localId — тред не сбрасывается")
         assertTrue(clearedBeforeCreate)
         assertEquals(listOf("clear:$DRAFT_KEY"), drafts.events.toList())
         assertNull(drafts.get(DRAFT_KEY))
@@ -175,7 +161,7 @@ class ChatSendFlowTest {
 
     @Test
     fun `create failure restores the text and attachments under the draft key`() = runTest {
-        handler = route(create = { MockResponse(code = 500) })
+        handler = route(create = { status(500) })
         val attachment = pending("l1", fileId = "f1", uploading = false)
         val prepared = flow.prepare(
             activeSessionId = null,
@@ -211,7 +197,7 @@ class ChatSendFlowTest {
 
     @Test
     fun `starter create failure leaves the composer draft untouched and restore is a no-op`() = runTest {
-        handler = route(create = { MockResponse(code = 500) })
+        handler = route(create = { status(500) })
         val composerAttachment = pending("c1", fileId = "cf1", uploading = false)
         drafts.seed(DRAFT_KEY, Snapshot(AGENT, "composer text", listOf(composerAttachment)))
         val prepared = flow.prepare(
@@ -246,7 +232,7 @@ class ChatSendFlowTest {
 
     @Test
     fun `send failure after creation restores under the created session id`() = runTest {
-        handler = route(send = { MockResponse(code = 500) })
+        handler = route(send = { status(500) })
         val attachment = pending("l1", fileId = "f1", uploading = false)
         var created: ChatSession? = null
         val prepared = flow.prepare(
@@ -280,7 +266,7 @@ class ChatSendFlowTest {
 
     @Test
     fun `echo before a failed send counts as delivered so the caller skips restore`() = runTest {
-        handler = route(send = { MockResponse(code = 500) })
+        handler = route(send = { status(500) })
         val prepared = flow.prepare(
             activeSessionId = null,
             agentId = AGENT,
@@ -302,14 +288,14 @@ class ChatSendFlowTest {
         )
 
         assertTrue(completion.outcome is SendOutcome.Failed)
-        assertTrue("эхо до ошибки считается доставкой", completion.delivered)
+        assertTrue(completion.delivered, "эхо до ошибки считается доставкой")
         assertEquals(listOf(LOCAL_ID), seenLocalIds)
 
         // То же условие, что в VM: восстанавливаем только недоставленную ошибку.
         val failed = completion.outcome as SendOutcome.Failed
         if (!completion.delivered) flow.restore(prepared, failed.finalKey)
 
-        assertTrue("доставленное эхо черновик не возвращает", drafts.restores.isEmpty())
+        assertTrue(drafts.restores.isEmpty(), "доставленное эхо черновик не возвращает")
         assertNull(drafts.get(CREATED_ID))
         assertNull(drafts.get(DRAFT_KEY))
     }
@@ -319,7 +305,7 @@ class ChatSendFlowTest {
         val composerAttachment = pending("c1", fileId = "cf1", uploading = false)
         drafts.seed(DRAFT_KEY, Snapshot(AGENT, "composer text", listOf(composerAttachment)))
         handler = route(
-            send = { ok("""{"response":{"sessionId":"$CREATED_ID","messageId":"m2"}}""") },
+            send = { jsonResponse("""{"response":{"sessionId":"$CREATED_ID","messageId":"m2"}}""") },
         )
         var created: ChatSession? = null
         val prepared = flow.prepare(
@@ -357,25 +343,22 @@ class ChatSendFlowTest {
         )
     }
 
-    private fun ok(body: String) = MockResponse(code = 200, body = body)
-
     private fun route(
-        create: () -> MockResponse = {
-            ok("""{"response":{"id":"$CREATED_ID","agentId":"$AGENT"}}""")
+        create: MockRequestHandleScope.() -> HttpResponseData = {
+            jsonResponse("""{"response":{"id":"$CREATED_ID","agentId":"$AGENT"}}""")
         },
-        send: () -> MockResponse = {
-            ok("""{"response":{"sessionId":"$CREATED_ID","messageId":"m1"}}""")
+        send: MockRequestHandleScope.() -> HttpResponseData = {
+            jsonResponse("""{"response":{"sessionId":"$CREATED_ID","messageId":"m1"}}""")
         },
-    ): (RecordedRequest) -> MockResponse = { request ->
+    ): MockHandler = { request ->
         when {
-            request.method == "POST" && request.url.encodedPath == CREATE_PATH -> create()
-            request.method == "POST" && request.url.encodedPath.endsWith("/messages") -> send()
-            else -> MockResponse(code = 404)
+            request.method.value == "POST" && request.url.encodedPath == CREATE_PATH -> create()
+            request.method.value == "POST" && request.url.encodedPath.endsWith("/messages") -> send()
+            else -> status(404)
         }
     }
 
-    private fun requests(): List<RecordedRequest> =
-        generateSequence { server.takeRequest(100, TimeUnit.MILLISECONDS) }.toList()
+    private fun requests(): List<HttpRequestData> = capturedRequests(client)
 
     private fun pending(
         localId: String,

@@ -16,16 +16,15 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import okio.buffer
+import okio.sink
 import org.jetbrains.compose.resources.getString
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.di.ApplicationContext
+import ru.agimate.mobile.core.files.FileDownloader
 import ru.agimate.mobile.core.network.ApiException
-import ru.agimate.mobile.core.network.FileClient
 import ru.agimate.mobile.core.ui.text.uiText
 import java.io.File
-import java.io.InputStream
 
 /** Файл вложения так, как его видит скачивание: готовый адрес, имя и тип. */
 data class RemoteFile(
@@ -56,7 +55,7 @@ enum class SavedTo { GALLERY, DOWNLOADS }
 @SingleIn(AppScope::class)
 class FileStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    @param:FileClient private val client: OkHttpClient,
+    private val downloader: FileDownloader,
 ) {
 
     /**
@@ -82,7 +81,9 @@ class FileStore @Inject constructor(
             // при следующей попытке был бы принят за готовый файл.
             val part = File(slot, PART_FILE)
             try {
-                download(file) { input -> part.outputStream().use(input::copyTo) }
+                part.outputStream().sink().buffer().use { sink ->
+                    downloader.download(file.url, sink)
+                }
                 if (!part.renameTo(target)) {
                     throw ApiException.Malformed(uiText(Res.string.error_file_save), "rename failed")
                 }
@@ -116,7 +117,7 @@ class FileStore @Inject constructor(
      * наполовину скачанную картинку.
      */
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun saveThroughMediaStore(file: RemoteFile, name: String, where: SavedTo) {
+    private suspend fun saveThroughMediaStore(file: RemoteFile, name: String, where: SavedTo) {
         val collection = when (where) {
             SavedTo.GALLERY -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             SavedTo.DOWNLOADS -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -132,11 +133,9 @@ class FileStore @Inject constructor(
         val uri = resolver.insert(collection, row)
             ?: throw ApiException.Malformed(uiText(Res.string.error_file_create), "insert returned null")
         try {
-            download(file) { input ->
-                val output = resolver.openOutputStream(uri)
-                    ?: throw ApiException.Malformed(uiText(Res.string.error_file_write), "no output stream")
-                output.use(input::copyTo)
-            }
+            val output = resolver.openOutputStream(uri)
+                ?: throw ApiException.Malformed(uiText(Res.string.error_file_write), "no output stream")
+            output.sink().buffer().use { sink -> downloader.download(file.url, sink) }
             resolver.update(
                 uri,
                 ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
@@ -155,7 +154,7 @@ class FileStore @Inject constructor(
      * его спрашивает [rememberSaveGate] до вызова. Одинаковые имена здесь тоже наша забота:
      * `File` молча перезапишет прежний файл.
      */
-    private fun saveIntoPublicDir(file: RemoteFile, name: String, where: SavedTo) {
+    private suspend fun saveIntoPublicDir(file: RemoteFile, name: String, where: SavedTo) {
         @Suppress("DEPRECATION")
         val root = Environment.getExternalStoragePublicDirectory(publicDir(where))
         val dir = File(root, FOLDER)
@@ -165,7 +164,7 @@ class FileStore @Inject constructor(
 
         val target = File(dir, uniqueFileName(name) { File(dir, it).exists() })
         try {
-            download(file) { input -> target.outputStream().use(input::copyTo) }
+            target.outputStream().sink().buffer().use { sink -> downloader.download(file.url, sink) }
         } catch (e: Throwable) {
             target.delete()
             throw e
@@ -177,26 +176,6 @@ class FileStore @Inject constructor(
             arrayOf(file.mime),
             null,
         )
-    }
-
-    // ---------------------------------------------------------------- закачка
-
-    private fun <T> download(file: RemoteFile, sink: (InputStream) -> T): T {
-        val request = Request.Builder().url(file.url).build()
-        return client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw refusal(response.code)
-            sink(response.body.byteStream())
-        }
-    }
-
-    /**
-     * Ссылка на файл подписана и живёт пятнадцать минут, так что отказ здесь почти всегда означает
-     * не «нельзя», а «чат открыт давно». Говорить про доступ в этом случае — врать.
-     */
-    private fun refusal(code: Int): ApiException = when (code) {
-        401, 403 -> ApiException.Forbidden(uiText(Res.string.error_file_link_expired), "file link $code")
-        404 -> ApiException.NotFound(uiText(Res.string.error_file_gone), "file gone")
-        else -> ApiException.of(code, null)
     }
 
     // ---------------------------------------------------------------- мелочи

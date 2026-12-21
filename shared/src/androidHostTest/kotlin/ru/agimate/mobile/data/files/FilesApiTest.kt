@@ -1,18 +1,18 @@
 package ru.agimate.mobile.data.files
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.test.runTest
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import okhttp3.MediaType.Companion.toMediaType
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.MockHandler
+import ru.agimate.mobile.core.network.bodyText
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
+import ru.agimate.mobile.core.network.status
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /**
@@ -22,46 +22,44 @@ import kotlin.time.Instant
  */
 class FilesApiTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var repository: FilesRepository
+    private var response: MockHandler = { status(404) }
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.start()
-        val api = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(FilesApi::class.java)
-        repository = FilesRepository(api)
+        client = mockClient({ request -> response(this, request) })
+        repository = FilesRepository(FilesApi(client))
     }
 
-    @After
-    fun tearDown() {
-        server.close()
+    private fun ok(body: String, code: Int = 200) {
+        response = { if (code == 200) jsonResponse(body) else status(code, body) }
     }
 
-    private fun emptyPage() = MockResponse(
-        code = 200,
-        body = """{"response":{"content":[],"number":0,"size":30,"totalElements":0,"totalPages":0}}""",
-    )
+    private fun target(): String {
+        val request = capturedRequests(client).last()
+        val query = request.url.encodedQuery
+        return request.url.encodedPath + if (query.isEmpty()) "" else "?$query"
+    }
+
+    private fun emptyPage() =
+        """{"response":{"content":[],"number":0,"size":30,"totalElements":0,"totalPages":0}}"""
 
     @Test
     fun `listing keeps its trailing slash and drops empty filters`() = runTest {
-        server.enqueue(emptyPage())
+        ok(emptyPage())
         repository.files(sessionId = "", name = "   ", page = 0, size = 30)
-        assertEquals("/control/manage/files/?page=0&size=30", server.takeRequest().target)
+        assertEquals("/control/manage/files/?page=0&size=30", target())
     }
 
     /** Фильтр по переписке — готовая панель вложений: и присланное, и произведённое в ней. */
     @Test
     fun `filters travel as query parameters`() = runTest {
-        server.enqueue(emptyPage())
+        ok(emptyPage())
         repository.files(sessionId = "s-1", name = "report", page = 2, size = 30)
         assertEquals(
             "/control/manage/files/?sessionId=s-1&name=report&page=2&size=30",
-            server.takeRequest().target,
+            target(),
         )
     }
 
@@ -71,43 +69,59 @@ class FilesApiTest {
      */
     @Test
     fun `upload goes to the shared files endpoint without a trailing slash`() = runTest {
-        server.enqueue(
-            MockResponse(
-                code = 200,
-                body = """{"response":{"id":"agf_1","name":"чек.png","type":"image",
-                    "mime":"image/png","size":3,"url":"/files/agf_1?exp=1&sig=x"}}"""
-                    .trimIndent().replace("\n", ""),
-            )
+        ok(
+            """{"response":{"id":"agf_1","name":"чек.png","type":"image",
+                "mime":"image/png","size":3,"url":"/files/agf_1?exp=1&sig=x"}}"""
+                .trimIndent().replace("\n", ""),
         )
 
         val file = repository.upload("чек.png", "image/png", byteArrayOf(1, 2, 3))
 
-        val request = server.takeRequest()
-        assertEquals("/control/manage/files", request.target)
-        assertEquals("POST", request.method)
+        val request = capturedRequests(client).single()
+        assertEquals("/control/manage/files", target())
+        assertEquals("POST", request.method.value)
         // Ключ ответа — `id`; `fileId` остался только внутри `parts` сообщения.
         assertEquals("agf_1", file.id)
     }
 
     @Test
     fun `upload names its parts file and origin`() = runTest {
-        server.enqueue(MockResponse(code = 200, body = """{"response":{"id":"agf_1"}}"""))
+        ok("""{"response":{"id":"agf_1"}}""")
         repository.upload("чек.png", "image/png", byteArrayOf(1, 2, 3), origin = "chat")
 
-        val body = server.takeRequest().body?.utf8().orEmpty()
-        assertTrue(body.contains("""name="file""""))
-        assertTrue(body.contains("""name="origin""""))
+        val body = capturedRequests(client).single().bodyText()
+        assertTrue(body.contains("""name="file""""), body)
+        assertTrue(body.contains("""name="origin""""), body)
         // Метка уезжает голой: префикс `user:` приставляет сервер.
-        assertTrue(body.contains("chat"))
+        assertTrue(body.contains("chat"), body)
+    }
+
+    @Test
+    fun `upload carries the file name and content type`() = runTest {
+        ok("""{"response":{"id":"agf_1"}}""")
+        repository.upload("чек.png", "image/png", byteArrayOf(1, 2, 3))
+
+        val body = capturedRequests(client).single().bodyText()
+        assertTrue(body.contains("""filename="чек.png""""), body)
+        assertTrue(body.contains("Content-Type: image/png"), body)
+    }
+
+    @Test
+    fun `upload without a mime type falls back to octet stream`() = runTest {
+        ok("""{"response":{"id":"agf_1"}}""")
+        repository.upload("file.bin", null, byteArrayOf(1))
+
+        val body = capturedRequests(client).single().bodyText()
+        assertTrue(body.contains("Content-Type: application/octet-stream"), body)
     }
 
     @Test
     fun `deleting addresses one file`() = runTest {
-        server.enqueue(MockResponse(code = 200, body = """{"response":null}"""))
+        ok("""{"response":null}""")
         repository.delete("agf_1")
-        val request = server.takeRequest()
-        assertEquals("/control/manage/files/agf_1", request.target)
-        assertEquals("DELETE", request.method)
+        val request = capturedRequests(client).single()
+        assertEquals("/control/manage/files/agf_1", target())
+        assertEquals("DELETE", request.method.value)
     }
 
     /**
@@ -116,15 +130,12 @@ class FilesApiTest {
      */
     @Test
     fun `a fresh link is looked up in the listing`() = runTest {
-        server.enqueue(
-            MockResponse(
-                code = 200,
-                body = """{"response":{"content":[
-                    {"id":"agf_other","url":"/files/agf_other?exp=2&sig=b"},
-                    {"id":"agf_1","url":"/files/agf_1?exp=2&sig=a"}],
-                    "number":0,"size":100,"totalElements":2,"totalPages":1}}"""
-                    .trimIndent().replace("\n", ""),
-            )
+        ok(
+            """{"response":{"content":[
+                {"id":"agf_other","url":"/files/agf_other?exp=2&sig=b"},
+                {"id":"agf_1","url":"/files/agf_1?exp=2&sig=a"}],
+                "number":0,"size":100,"totalElements":2,"totalPages":1}}"""
+                .trimIndent().replace("\n", ""),
         )
 
         val url = repository.freshUrl("agf_1", sessionId = "s-1", name = "чек.png")
@@ -132,23 +143,23 @@ class FilesApiTest {
         assertEquals("/files/agf_1?exp=2&sig=a", url)
         assertEquals(
             "/control/manage/files/?sessionId=s-1&name=%D1%87%D0%B5%D0%BA.png&page=0&size=100",
-            server.takeRequest().target,
+            target(),
         )
     }
 
     /** Файла нет и в листинге — вот это уже не подпись, а ушедший по сроку файл. */
     @Test
     fun `a file missing from the listing has no fresh link`() = runTest {
-        server.enqueue(emptyPage())
+        ok(emptyPage())
         assertNull(repository.freshUrl("agf_1", sessionId = "s-1"))
         // Пустая страница — последняя, и дальше листать нечего.
-        assertEquals(1, server.requestCount)
+        assertEquals(1, capturedRequests(client).size)
     }
 
     /** Дочитанный до конца листинг — единственное, что даёт право сказать «файла точно нет». */
     @Test
     fun `an exhausted listing without the file means missing`() = runTest {
-        server.enqueue(emptyPage())
+        ok(emptyPage())
         assertEquals(FilesRepository.Lookup.Missing, repository.locate("agf_1"))
     }
 
@@ -158,36 +169,34 @@ class FilesApiTest {
      */
     @Test
     fun `a search that hits the page cap says unknown, not missing`() = runTest {
+        val responses = ArrayDeque<MockHandler>()
         repeat(5) { page ->
-            server.enqueue(
-                MockResponse(
-                    code = 200,
-                    body = """{"response":{"content":[{"id":"agf_other","url":"/files/x"}],
+            responses += {
+                jsonResponse(
+                    """{"response":{"content":[{"id":"agf_other","url":"/files/x"}],
                         "number":$page,"size":100,"totalElements":600,"totalPages":6}}"""
                         .trimIndent().replace("\n", ""),
                 )
-            )
+            }
         }
+        response = { request -> responses.removeFirst()(this, request) }
 
         assertEquals(FilesRepository.Lookup.Unknown, repository.locate("agf_1"))
         // Ровно потолок запросов: сдаться надо после него, а не до и не бесконечно позже.
-        assertEquals(5, server.requestCount)
+        assertEquals(5, capturedRequests(client).size)
     }
 
     @Test
     fun `a row without a name and without a zone in dates still parses`() = runTest {
-        server.enqueue(
-            MockResponse(
-                code = 200,
-                body = """
-                    {"response":{"content":[{"id":"agf_1","name":null,"type":"image",
-                    "mime":"image/png","size":2048,"agentId":null,"origin":"tool",
-                    "createdAt":"2026-08-15T16:44:13.310006",
-                    "expiresAt":"2026-08-22T16:44:13.310006",
-                    "url":"/files/agf_1?exp=1&sig=x"}],
-                    "number":0,"size":30,"totalElements":1,"totalPages":1}}
-                """.trimIndent().replace("\n", ""),
-            )
+        ok(
+            """
+                {"response":{"content":[{"id":"agf_1","name":null,"type":"image",
+                "mime":"image/png","size":2048,"agentId":null,"origin":"tool",
+                "createdAt":"2026-08-15T16:44:13.310006",
+                "expiresAt":"2026-08-22T16:44:13.310006",
+                "url":"/files/agf_1?exp=1&sig=x"}],
+                "number":0,"size":30,"totalElements":1,"totalPages":1}}
+            """.trimIndent().replace("\n", ""),
         )
 
         val page = repository.files(sessionId = null, name = null, page = 0)

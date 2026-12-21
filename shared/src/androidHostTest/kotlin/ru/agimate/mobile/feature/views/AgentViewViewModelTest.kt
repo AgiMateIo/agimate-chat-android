@@ -1,7 +1,7 @@
 package ru.agimate.mobile.feature.views
 
 import androidx.lifecycle.SavedStateHandle
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,18 +14,13 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import okhttp3.MediaType.Companion.toMediaType
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Retrofit
-import ru.agimate.mobile.core.network.ApiJson
+import ru.agimate.mobile.core.network.bodyText
+import ru.agimate.mobile.core.network.capturedRequests
+import ru.agimate.mobile.core.network.jsonResponse
+import ru.agimate.mobile.core.network.mockClient
 import ru.agimate.mobile.core.realtime.RealtimeEvent
 import ru.agimate.mobile.core.realtime.RealtimeEventsSource
 import ru.agimate.mobile.core.realtime.SessionToolCallPayloadDto
@@ -38,6 +33,10 @@ import ru.agimate.mobile.data.views.ToolCallView
 import ru.agimate.mobile.data.views.ToolCallViewSource
 import ru.agimate.mobile.data.views.ViewsApi
 import ru.agimate.mobile.data.views.ViewsRepository
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * Полный экран вью: тот же загрузчик, что у карточки, но маршрут несёт только id — вызов и
@@ -46,7 +45,7 @@ import ru.agimate.mobile.data.views.ViewsRepository
 @OptIn(ExperimentalCoroutinesApi::class)
 class AgentViewViewModelTest {
 
-    private lateinit var server: MockWebServer
+    private lateinit var client: HttpClient
     private lateinit var views: ViewsRepository
     private val content = AgentViewContent(html = "<html>view</html>", mimeType = "text/html")
     private val call = SessionToolCall(
@@ -94,21 +93,13 @@ class AgentViewViewModelTest {
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.start()
-        views = ViewsRepository(
-            Retrofit.Builder()
-                .baseUrl(server.url("/"))
-                .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
-                .build()
-                .create(ViewsApi::class.java),
-        )
+        client = mockClient({ jsonResponse(TOOL_RESULT) })
+        views = ViewsRepository(ViewsApi(client))
     }
 
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-        server.close()
     }
 
     private fun viewModel(
@@ -214,12 +205,6 @@ class AgentViewViewModelTest {
     @Test
     fun `callTool uses the agent and connection from native state`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        server.enqueue(
-            MockResponse(
-                code = 200,
-                body = """{"response":{"content":[{"type":"text","text":"ok"}],"isError":false}}""",
-            ),
-        )
         val source = FakeSource()
         val vm = viewModel(source)
         source.next.complete(ToolCallView.Ready(call, content))
@@ -227,9 +212,14 @@ class AgentViewViewModelTest {
 
         val result = vm.callTool("show_memory", buildJsonObject { put("query", "all") })
 
-        val request = server.takeRequest()
-        assertEquals("/control/manage/agents/a1/views/tools/call", request.target)
-        assertTrue(request.body?.utf8().orEmpty().contains("\"connectionId\":\"k1\""))
+        val request = capturedRequests(client).single()
+        assertEquals("/control/manage/agents/a1/views/tools/call", request.url.encodedPath)
+        assertEquals("POST", request.method.value)
+        assertTrue(request.bodyText().contains("\"connectionId\":\"k1\""))
         assertNotNull(result["isError"])
+    }
+
+    private companion object {
+        const val TOOL_RESULT = """{"response":{"content":[{"type":"text","text":"ok"}],"isError":false}}"""
     }
 }
