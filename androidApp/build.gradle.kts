@@ -5,7 +5,6 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.metro)
     // Требует androidApp/google-services.json: без файла сборка падает осознанно, а не выдаёт
     // приложение, молча оставшееся без второго канала уведомлений.
     alias(libs.plugins.google.services)

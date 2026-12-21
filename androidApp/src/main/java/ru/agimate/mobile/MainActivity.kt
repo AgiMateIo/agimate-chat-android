@@ -15,8 +15,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
+import ru.agimate.mobile.app.AppHost
 import ru.agimate.mobile.core.auth.CustomTabs
-import ru.agimate.mobile.core.di.AppGraph
 import ru.agimate.mobile.core.platform.LocalAppConfig
 import ru.agimate.mobile.core.push.PushExtras
 import ru.agimate.mobile.core.ui.locale.AppLanguages
@@ -28,8 +28,8 @@ import ru.agimate.mobile.navigation.AppRoot
 
 class MainActivity : ComponentActivity() {
 
-    private val graph: AppGraph get() = (application as AgiMateApplication).graph
-    private val viewModel: MainViewModel by viewModels { graph.metroViewModelFactory }
+    private val host: AppHost get() = (application as AgiMateApplication).host
+    private val viewModel: MainViewModel by viewModels { host.graph.metroViewModelFactory }
 
     // Язык и тема подменяют конфигурацию у одного и того же контекста, поэтому идут цепочкой.
     override fun attachBaseContext(newBase: Context) {
@@ -53,8 +53,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CompositionLocalProvider(
-                LocalMetroViewModelFactory provides graph.metroViewModelFactory,
-                LocalAppConfig provides (application as AgiMateApplication).config,
+                LocalMetroViewModelFactory provides host.graph.metroViewModelFactory,
+                LocalAppConfig provides host.config,
             ) {
                 AgiMateTheme {
                     val session by viewModel.session.collectAsStateWithLifecycle()

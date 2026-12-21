@@ -10,7 +10,7 @@ import ru.agimate.mobile.app.AndroidPlatformDeps
 import ru.agimate.mobile.core.platform.AppConfig
 
 /**
- * Связывает вход графа [AndroidPlatformDeps], который `AgiMateApplication` передаёт в фабрику, с
+ * Связывает вход графа [AndroidPlatformDeps], который шелл передаёт в `AppHost`, а тот — в фабрику, с
  * тем, что нужно потребителям: `Context`, конфигурацией сборки и классом активности для уведомлений.
  */
 @ContributesTo(AppScope::class)

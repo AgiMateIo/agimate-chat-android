@@ -9,7 +9,7 @@ import ru.agimate.mobile.core.push.AppVisibility
 import ru.agimate.mobile.core.push.PushSync
 
 /**
- * Граф зависимостей на всё приложение, собирается лениво в `AgiMateApplication`. [visibility] и
+ * Граф зависимостей на всё приложение, собирается лениво в `AppHost`. [visibility] и
  * [pushSync] отданы наружу для жизни активности и подъёма пушей; [pushSync] — фабрика, а не значение,
  * чтобы граф не тянул токены входа при создании. Платформенные зависимости приходят входом
  * фабрики через `@Provides` и раскладываются по провайдерам в [AndroidBindings].
