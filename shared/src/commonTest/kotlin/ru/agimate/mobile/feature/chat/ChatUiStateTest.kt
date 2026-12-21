@@ -1,10 +1,10 @@
 package ru.agimate.mobile.feature.chat
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
@@ -57,10 +57,10 @@ class ChatUiStateTest {
             attachments = listOf(attachment(), attachment(fileId = "f2")),
         )
 
-        assertFalse("загрузка ещё идёт", uploading.canSend)
-        assertFalse("загрузка упала", errored.canSend)
-        assertFalse("файл ещё не на сервере", noFileId.canSend)
-        assertTrue("текст не нужен, если вложения готовы", allReady.canSend)
+        assertFalse(uploading.canSend, "загрузка ещё идёт")
+        assertFalse(errored.canSend, "загрузка упала")
+        assertFalse(noFileId.canSend, "файл ещё не на сервере")
+        assertTrue(allReady.canSend, "текст не нужен, если вложения готовы")
     }
 
     @Test
@@ -158,7 +158,7 @@ class ChatUiStateTest {
 
         val progress = waiting.onLiveStream(MessageStream.PROGRESS)
         assertTrue(progress.isRunning)
-        assertTrue("ожидание остановки не снимает долгий поток", progress.stopping)
+        assertTrue(progress.stopping, "ожидание остановки не снимает долгий поток")
 
         val answer = waiting.onLiveStream(MessageStream.ANSWER)
         assertFalse(answer.isRunning)

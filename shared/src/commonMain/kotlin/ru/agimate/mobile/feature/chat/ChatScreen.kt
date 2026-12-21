@@ -73,7 +73,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.StringResource
@@ -88,9 +87,14 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.json.JsonObject
+import kotlin.math.roundToInt
+import ru.agimate.mobile.core.platform.LocalPlatformCapabilities
 import ru.agimate.mobile.core.ui.AgiBackHandler
 import ru.agimate.mobile.core.ui.icons.AgiIcons
+import ru.agimate.mobile.core.ui.windowSizeDp
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.realtime.RealtimeStatus
 import ru.agimate.mobile.core.ui.components.AgentAvatar
@@ -260,10 +264,14 @@ fun ChatScreen(
 ) {
     val colors = AgiTheme.colors
     val listState = rememberLazyListState()
+    val capabilities = LocalPlatformCapabilities.current
 
     // Группы разворачиваются в карточки: карточка — отдельный элемент перевёрнутого списка.
-    val rows = remember(state.items, state.inlineViews, state.agentId) {
-        buildChatRows(state.items, state.inlineViews, state.agentId)
+    // Платформа без inline-вью карточек не рисует — остаются строки прогресса, по которым
+    // видно, чем занят агент.
+    val rows = remember(state.items, state.inlineViews, state.agentId, capabilities.inlineViews) {
+        val built = buildChatRows(state.items, state.inlineViews, state.agentId)
+        if (capabilities.inlineViews) built else built.filterNot { it is ChatRow.Card }
     }
     val openLink = rememberViewLinkOpener()
     val locale = LocalAppLocale.current
@@ -769,7 +777,7 @@ private fun InlineViewCard(
     val colors = AgiTheme.colors
     val phase = state?.phase ?: InlineViewPhase.Collapsed
     val expanded = phase != InlineViewPhase.Collapsed
-    val screenHeight = LocalConfiguration.current.screenHeightDp
+    val screenHeight = windowSizeDp().height.value.roundToInt()
     var height by remember(ref.toolCallId, state?.revision) {
         mutableIntStateOf(INLINE_VIEW_MIN_DP)
     }
@@ -948,6 +956,7 @@ private fun ChatHeader(
 ) {
     val colors = AgiTheme.colors
     val timeFormat = LocalTimeFormat.current
+    val capabilities = LocalPlatformCapabilities.current
     var menuOpen by remember { mutableStateOf(false) }
 
     val closedAt = state.closedAt
@@ -1101,9 +1110,9 @@ private fun ChatHeader(
                         onClick = { menuOpen = false; onOpenFiles() },
                     )
                     // Только у известного агента: у переписки, открытой по пушу без id, вью
-                    // спросить не у кого.
+                    // спросить не у кого. Платформа без вью-пространства пункт не показывает.
                     val agentId = state.agentId
-                    if (agentId != null) {
+                    if (agentId != null && capabilities.agentViews) {
                         DropdownMenuItem(
                             text = {
                                 Text(
@@ -1189,7 +1198,7 @@ private fun MessageBubble(
     }
     val shape = bubbleShape(own && !isError)
     val bubbleStyle = bubbleTextStyle()
-    val wide = LocalConfiguration.current.screenWidthDp >= WIDE_LAYOUT_DP
+    val wide = windowSizeDp().width >= WIDE_LAYOUT_DP.dp
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         // Пузырь занимает не больше 85% строки на телефоне и 80% на широком экране: длинный
@@ -1332,16 +1341,28 @@ private object ImageRatios {
 
     private const val MAX = 128
 
-    private val ratios = object : LinkedHashMap<String, Float>(MAX, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>) = size > MAX
-    }
+    private val lock = SynchronizedObject()
 
-    operator fun get(fileId: String?): Float? =
-        fileId?.let { synchronized(ratios) { ratios[it] } }
+    /** Порядок недавности: прочитанный или записанный ключ переезжает в конец. */
+    private val ratios = LinkedHashMap<String, Float>()
+
+    operator fun get(fileId: String?): Float? = synchronized(lock) {
+        fileId?.let { key ->
+            val ratio = ratios.remove(key)
+            if (ratio != null) ratios[key] = ratio
+            ratio
+        }
+    }
 
     operator fun set(fileId: String?, ratio: Float) {
         fileId ?: return
-        synchronized(ratios) { ratios[fileId] = ratio }
+        synchronized(lock) {
+            ratios.remove(fileId)
+            ratios[fileId] = ratio
+            if (ratios.size > MAX) {
+                ratios.keys.firstOrNull()?.let { ratios.remove(it) }
+            }
+        }
     }
 }
 
@@ -1648,6 +1669,7 @@ private fun Composer(
     modifier: Modifier = Modifier,
 ) {
     val colors = AgiTheme.colors
+    val capabilities = LocalPlatformCapabilities.current
     val blocked = state.composerBlockedReason
     val cardShape = RoundedCornerShape(COMPOSER_RADIUS)
 
@@ -1811,16 +1833,22 @@ private fun Composer(
                             onDismissRequest = { attachMenu = false },
                         ) {
                             // Снимать может быть нечем — тогда пункта нет вовсе, а не «нажми и узнай».
-                            onTakePhoto?.let { take ->
-                                AttachAction(
-                                    textRes = Res.string.chat_attach_photo,
-                                    enabled = !state.sending,
-                                ) { attachMenu = false; take() }
+                            if (capabilities.photoCapture) {
+                                onTakePhoto?.let { take ->
+                                    AttachAction(
+                                        textRes = Res.string.chat_attach_photo,
+                                        enabled = !state.sending,
+                                    ) { attachMenu = false; take() }
+                                }
                             }
-                            AttachAction(
-                                textRes = Res.string.chat_attach_file,
-                                enabled = !state.sending,
-                            ) { attachMenu = false; onAttachFile() }
+                            // Без системного пикера файл с устройства не выбрать; свои файлы
+                            // на сервере остаются доступны через «из хранилища».
+                            if (capabilities.filePicker) {
+                                AttachAction(
+                                    textRes = Res.string.chat_attach_file,
+                                    enabled = !state.sending,
+                                ) { attachMenu = false; onAttachFile() }
+                            }
                             AttachAction(
                                 textRes = Res.string.chat_attach_stored,
                                 enabled = !state.sending,

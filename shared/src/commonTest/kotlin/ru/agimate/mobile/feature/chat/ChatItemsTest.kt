@@ -1,9 +1,9 @@
 package ru.agimate.mobile.feature.chat
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.datetime.TimeZone
 import ru.agimate.mobile.core.ui.format.TimeFormat
 import ru.agimate.mobile.data.views.ToolCallDescriptor
@@ -56,7 +56,7 @@ class ChatItemsTest {
         val items = buildChatItems(feed, timeFormat, zone)
 
         val progress = items.filterIsInstance<ChatItem.Progress>()
-        assertEquals("каждая строка прогресса — свой элемент", listOf("p3", "p2", "p1"), progress.map { it.message.messageId })
+        assertEquals(listOf("p3", "p2", "p1"), progress.map { it.message.messageId }, "каждая строка прогресса — свой элемент")
         assertEquals(listOf("p:p3", "p:p2", "p:p1"), progress.map { it.key })
 
         val bubbles = items.filterIsInstance<ChatItem.Bubble>()
@@ -141,7 +141,7 @@ class ChatItemsTest {
 
         val keys = buildChatItems(feed, timeFormat, zone).map { it.key }
 
-        assertEquals("на повторившемся ключе LazyColumn падает", keys.size, keys.distinct().size)
+        assertEquals(keys.size, keys.distinct().size, "на повторившемся ключе LazyColumn падает")
     }
 
     @Test
@@ -284,7 +284,7 @@ class ChatItemsTest {
 
         assertEquals(listOf("v:c1", "p:p2", "p:p1", "d:p1"), rows.map { it.key })
         assertEquals(2, rowTopGapDp(rows[0], isOldest = false))
-        assertEquals("зазор между блоками — над строкой прогресса", 2, rowTopGapDp(rows[1], isOldest = false))
+        assertEquals(2, rowTopGapDp(rows[1], isOldest = false), "зазор между блоками — над строкой прогресса")
         assertEquals(12, rowTopGapDp(rows[2], isOldest = false))
         assertEquals(0, rowTopGapDp(rows[3], isOldest = true))
     }
