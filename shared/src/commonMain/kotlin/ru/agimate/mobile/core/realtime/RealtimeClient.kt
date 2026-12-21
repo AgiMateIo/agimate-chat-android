@@ -1,29 +1,13 @@
 package ru.agimate.mobile.core.realtime
 
-import android.util.Log
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import io.github.centrifugal.centrifuge.Client
-import io.github.centrifugal.centrifuge.ConnectedEvent
-import io.github.centrifugal.centrifuge.ConnectingEvent
-import io.github.centrifugal.centrifuge.ConnectionTokenEvent
-import io.github.centrifugal.centrifuge.ConnectionTokenGetter
-import io.github.centrifugal.centrifuge.DisconnectedEvent
-import io.github.centrifugal.centrifuge.EventListener
-import io.github.centrifugal.centrifuge.Options
-import io.github.centrifugal.centrifuge.PublicationEvent
-import io.github.centrifugal.centrifuge.SubscribedEvent
-import io.github.centrifugal.centrifuge.SubscribingEvent
-import io.github.centrifugal.centrifuge.Subscription
-import io.github.centrifugal.centrifuge.SubscriptionErrorEvent
-import io.github.centrifugal.centrifuge.SubscriptionEventListener
-import io.github.centrifugal.centrifuge.SubscriptionOptions
-import io.github.centrifugal.centrifuge.SubscriptionTokenEvent
-import io.github.centrifugal.centrifuge.SubscriptionTokenGetter
-import io.github.centrifugal.centrifuge.TokenCallback
-import io.github.centrifugal.centrifuge.UnsubscribedEvent
+import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.fetchAndIncrement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -45,11 +29,9 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.network.ApiJson
 import ru.agimate.mobile.core.platform.AppConfig
+import ru.agimate.mobile.core.platform.Logger
 import ru.agimate.mobile.core.platform.NetworkMonitor
-import ru.agimate.mobile.data.webchat.WebchatContactDto
 import ru.agimate.mobile.data.webchat.WebchatRepository
-import ru.agimate.mobile.data.webchat.WebchatSessionDto
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Real-time поверх Centrifugo.
@@ -65,14 +47,17 @@ import java.util.concurrent.atomic.AtomicInteger
  * Имя канала приходит из ответа на запрос токенов и на клиенте не собирается: токен — это грант
  * ровно на тот канал, что назвал сервер, и разойдись имена, Centrifugo молча ответит «нет прав».
  */
+@OptIn(ExperimentalAtomicApi::class)
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class RealtimeClient @Inject constructor(
     private val repository: WebchatRepository,
     private val urls: RealtimeUrl,
     private val network: NetworkMonitor,
+    private val transportFactory: RealtimeTransportFactory,
     @param:ApplicationScope private val scope: CoroutineScope,
     private val config: AppConfig,
+    private val logger: Logger,
 ) : RealtimeEventsSource {
     private val connectionStatus = MutableStateFlow(RealtimeStatus.Idle)
     private val subscriptionStatus = MutableStateFlow(RealtimeStatus.Idle)
@@ -99,27 +84,27 @@ class RealtimeClient @Inject constructor(
     private val lock = Mutex()
 
     /**
-     * Текущий клиент.
+     * Текущий транспорт.
      *
-     * `@Volatile`, потому что с ним сверяются слушатели библиотеки со своих потоков: выброшенный
-     * клиент досылает свои события уже после замены, и его `onDisconnected` иначе затирал бы
+     * `@Volatile`, потому что с ним сверяются слушатели транспорта со своих потоков: выброшенный
+     * транспорт досылает свои события уже после замены, и его `onDisconnected` иначе затирал бы
      * статус живого соединения.
      */
     @Volatile
-    private var client: Client? = null
+    private var transport: RealtimeTransport? = null
 
-    /** Подписка на личный канал. С ней сверяются так же, как с [client], и по той же причине. */
+    /** Подписка на личный канал. С ней сверяются так же, как с [transport], и по той же причине. */
     @Volatile
-    private var userSubscription: Subscription? = null
+    private var userSubscription: RealtimeSubscription? = null
 
     @Volatile
     private var userChannel: String? = null
 
     /**
      * Сколько раз подряд подписка не поднялась — от этого растёт пауза перед повтором. Атомарный:
-     * растёт на потоке библиотеки, а обнуляется и там, и в корутинах.
+     * растёт на потоке транспорта, а обнуляется и там, и в корутинах.
      */
-    private val failedAttempts = AtomicInteger(0)
+    private val failedAttempts = AtomicInt(0)
 
     @Volatile
     private var connectJob: Job? = null
@@ -147,17 +132,17 @@ class RealtimeClient @Inject constructor(
             lock.withLock {
                 userSubscription = null
                 userChannel = null
-                failedAttempts.set(0)
+                failedAttempts.store(0)
 
-                val dying = client
+                val dying = transport
                 // Обнулить до close: слушатель сверяется с этим полем, и события умирающего
-                // клиента должны отсеяться как чужие.
-                client = null
+                // транспорта должны отсеяться как чужие.
+                transport = null
                 connectionStatus.value = RealtimeStatus.Idle
                 subscriptionStatus.value = RealtimeStatus.Idle
                 // close, а не disconnect: disconnect рвёт только соединение, оставляя живыми
                 // executor, scheduler и пул соединений — каждый разлогин протекал бы ими.
-                dying?.let { runCatching { it.close(0) } }
+                dying?.let { runCatching { it.close() } }
             }
         }
     }
@@ -174,37 +159,31 @@ class RealtimeClient @Inject constructor(
         withTimeoutOrNull(backoff) { network.becameAvailable.first() }
     }
 
-    private suspend fun ensureConnected(): Client? = lock.withLock {
-        client?.let { return it }
+    private suspend fun ensureConnected(): RealtimeTransport? = lock.withLock {
+        transport?.let { return it }
 
         connectionStatus.value = RealtimeStatus.Connecting
 
-        // Первый токен нужен до создания клиента: из этого же ответа берутся адрес WebSocket и имя
-        // личного канала.
+        // Первый токен нужен до создания транспорта: из этого же ответа берутся адрес WebSocket и
+        // имя личного канала.
         val bootstrap = runCatching { repository.userChannelToken() }.getOrElse {
             warn(it) { "токен личного канала: не получен" }
             connectionStatus.value = RealtimeStatus.Disconnected
             return null
         }
 
-        val options = Options().apply {
-            token = bootstrap.connectionToken
-            tokenGetter = object : ConnectionTokenGetter() {
-                override fun getConnectionToken(event: ConnectionTokenEvent, cb: TokenCallback) {
-                    provideToken(cb, "токен соединения") {
-                        repository.userChannelToken().connectionToken
-                    }
-                }
-            }
-        }
-
         val wsUrl = urls.resolve(bootstrap.wsUrl)
         trace { "подключаюсь к $wsUrl (сервер отдал ${bootstrap.wsUrl})" }
-        val created = Client(wsUrl, options, connectionListener())
+        val created = transportFactory.create()
         // Присвоить до connect: слушатель сверяется с этим полем и отбросил бы как чужие
         // собственные события, пришедшие раньше присваивания.
-        client = created
-        created.connect()
+        transport = created
+        created.connect(
+            wsUrl = wsUrl,
+            token = bootstrap.connectionToken,
+            tokenProvider = connectionTokenProvider(),
+            listener = connectionListener(created),
+        )
 
         userChannel = bootstrap.channel
         // Перечитать и после первой подписки: экран, открытый пушем на холодном старте, грузит
@@ -221,42 +200,34 @@ class RealtimeClient @Inject constructor(
      * последние часы сам, и перечитывать экраны после каждого разрыва не нужно — только когда
      * восстановить не вышло.
      *
-     * @param token готовый токен подписки; `null` — пусть его добудет `tokenGetter` (так поднимают
+     * @param token готовый токен подписки; `null` — пусть его добудет `tokenProvider` (так поднимают
      *              подписку заново: прежний токен к тому моменту обычно и есть причина падения)
      * @param resyncOnSubscribed у подписки нет позиции — первая или взамен умершей, — и всё, что
      *                           пришло до неё, потеряно: экранам надо перечитать себя
      */
-    private fun subscribe(client: Client, channel: String, token: String?, resyncOnSubscribed: Boolean) {
-        val options = SubscriptionOptions().apply {
-            setPositioned(true)
-            setRecoverable(true)
-            if (token != null) this.token = token
-            tokenGetter = object : SubscriptionTokenGetter() {
-                override fun getSubscriptionToken(event: SubscriptionTokenEvent, cb: TokenCallback) {
-                    provideToken(cb, "токен $channel") {
-                        val issued = repository.userChannelToken()
-                        // Сервер сменил имя канала на лету — подписка уже заведена на прежнее, и
-                        // свежий грант к ней не подойдёт.
-                        if (issued.channel != channel) warn { "$channel: токен выписан на ${issued.channel}" }
-                        issued.subscriptionToken
-                    }
-                }
-            }
-        }
-
-        val listener = object : SubscriptionEventListener() {
+    private fun subscribe(
+        transport: RealtimeTransport,
+        channel: String,
+        token: String?,
+        resyncOnSubscribed: Boolean,
+    ) {
+        val listener = object : RealtimeSubscriptionListener {
             private var resyncPending = resyncOnSubscribed
 
-            override fun onPublication(sub: Subscription, event: PublicationEvent) {
-                if (sub !== userSubscription) return
-                dispatch(channel, event)
+            override fun onPublication(subscription: RealtimeSubscription, data: ByteArray) {
+                if (subscription !== userSubscription) return
+                dispatch(channel, data)
             }
 
-            override fun onSubscribed(sub: Subscription, event: SubscribedEvent) {
-                if (sub !== userSubscription) return
-                val lost = event.wasRecovering() == true && event.recovered != true
-                trace { "$channel: подписан, recovered=${event.recovered}" }
-                failedAttempts.set(0)
+            override fun onSubscribed(
+                subscription: RealtimeSubscription,
+                recovered: Boolean,
+                wasRecovering: Boolean,
+            ) {
+                if (subscription !== userSubscription) return
+                val lost = wasRecovering && !recovered
+                trace { "$channel: подписан, recovered=$recovered" }
+                failedAttempts.store(0)
                 subscriptionStatus.value = RealtimeStatus.Connected
                 if (lost || resyncPending) {
                     resyncPending = false
@@ -265,14 +236,17 @@ class RealtimeClient @Inject constructor(
                 }
             }
 
-            override fun onSubscribing(sub: Subscription, event: SubscribingEvent) {
-                if (sub !== userSubscription) return
+            override fun onSubscribing(
+                subscription: RealtimeSubscription,
+                event: RealtimeConnectionEvent,
+            ) {
+                if (subscription !== userSubscription) return
                 trace { "$channel: подписывается (${event.code}) ${event.reason}" }
                 subscriptionStatus.value = RealtimeStatus.Connecting
             }
 
-            override fun onError(sub: Subscription, event: SubscriptionErrorEvent) {
-                warn(event.error) { "$channel: ошибка подписки" }
+            override fun onError(subscription: RealtimeSubscription, cause: Throwable) {
+                warn(cause) { "$channel: ошибка подписки" }
             }
 
             /**
@@ -280,23 +254,35 @@ class RealtimeClient @Inject constructor(
              * негодный токен — подписка умирает молча и навсегда, а приложение при живом WebSocket
              * выглядит работающим. Канал единственный, поэтому поднимаем его заново.
              */
-            override fun onUnsubscribed(sub: Subscription, event: UnsubscribedEvent) {
-                if (sub !== userSubscription) return
+            override fun onUnsubscribed(
+                subscription: RealtimeSubscription,
+                event: RealtimeConnectionEvent,
+            ) {
+                if (subscription !== userSubscription) return
                 subscriptionStatus.value = RealtimeStatus.Disconnected
                 warn { "$channel: подписка снята (${event.code}) ${event.reason}" }
-                scheduleResubscribe(sub)
+                scheduleResubscribe(subscription)
             }
         }
 
         trace { "$channel: завожу подписку" }
-        val subscription = runCatching { client.newSubscription(channel, options, listener) }
+        val provider = subscriptionTokenProvider(channel)
+        fun newSubscription() = transport.newSubscription(
+            channel = channel,
+            positioned = true,
+            recoverable = true,
+            token = token,
+            tokenProvider = provider,
+            listener = listener,
+        )
+        val subscription = runCatching { newSubscription() }
             .getOrElse {
                 // В реестре осталась подписка от прошлой жизни. Своей рядом не завести, а чужая
                 // пишет в чужой слушатель — снимаем и заводим заново.
-                client.getSubscription(channel)?.let { stale ->
-                    runCatching { client.removeSubscription(stale) }
+                transport.getSubscription(channel)?.let { stale ->
+                    runCatching { transport.removeSubscription(stale) }
                 }
-                runCatching { client.newSubscription(channel, options, listener) }.getOrNull()
+                runCatching { newSubscription() }.getOrNull()
             }
 
         userSubscription = subscription
@@ -320,15 +306,15 @@ class RealtimeClient @Inject constructor(
      *
      * @param dead подписка, которую заменяем; `null` — её не удалось даже завести
      */
-    private fun scheduleResubscribe(dead: Subscription?) {
-        val attempt = failedAttempts.getAndIncrement()
+    private fun scheduleResubscribe(dead: RealtimeSubscription?) {
+        val attempt = failedAttempts.fetchAndIncrement()
 
         scope.launch {
             awaitRetry(attempt)
             lock.withLock {
                 // Пока ждали, приложение остановили или подписку уже заменили — чинить нечего.
                 if (userSubscription !== dead) return@withLock
-                val live = client ?: return@withLock
+                val live = transport ?: return@withLock
                 val channel = userChannel ?: return@withLock
                 dead?.let { runCatching { live.removeSubscription(it) } }
                 subscribe(live, channel, token = null, resyncOnSubscribed = true)
@@ -341,9 +327,9 @@ class RealtimeClient @Inject constructor(
      * которых в приложении нет (доски, поручения), и устаревший `webchat_activity`, который сервер
      * шлёт, пока не обновились все клиенты.
      */
-    private fun dispatch(channel: String, event: PublicationEvent) {
+    private fun dispatch(channel: String, data: ByteArray) {
         val envelope = runCatching {
-            ApiJson.decodeFromString(RealtimeEnvelope.serializer(), String(event.data, Charsets.UTF_8))
+            ApiJson.decodeFromString(RealtimeEnvelope.serializer(), String(data, Charsets.UTF_8))
         }.getOrNull()
         val type = envelope?.type
         val payload = envelope?.payload
@@ -356,7 +342,7 @@ class RealtimeClient @Inject constructor(
         val parsed = RealtimeEventParser.parse(type, payload)
         if (parsed == null) {
             // Свой тип, а форма разошлась — иначе событие пропадёт молча.
-            warn { "$channel: публикация не разобрана — ${describe(event)}" }
+            warn { "$channel: публикация не разобрана — ${describe(data)}" }
             return
         }
         trace { "$channel: ${parsed.describe()}" }
@@ -372,47 +358,60 @@ class RealtimeClient @Inject constructor(
         RealtimeEvent.Resync -> "перечитать"
     }
 
-    private fun connectionListener() = object : EventListener() {
-        override fun onConnected(client: Client, event: ConnectedEvent) {
-            if (!isCurrent(client)) return
+    private fun connectionListener(transport: RealtimeTransport) = object : RealtimeConnectionListener {
+        override fun onConnected() {
+            if (!isCurrent(transport)) return
             trace { "соединение установлено" }
             connectionStatus.value = RealtimeStatus.Connected
         }
 
-        override fun onConnecting(client: Client, event: ConnectingEvent) {
-            if (!isCurrent(client)) return
+        override fun onConnecting(event: RealtimeConnectionEvent) {
+            if (!isCurrent(transport)) return
             trace { "подключаюсь (${event.code}) ${event.reason}" }
             connectionStatus.value = RealtimeStatus.Connecting
         }
 
-        override fun onDisconnected(client: Client, event: DisconnectedEvent) {
-            if (!isCurrent(client)) return
+        override fun onDisconnected(event: RealtimeConnectionEvent) {
+            if (!isCurrent(transport)) return
             warn { "соединение потеряно (${event.code}) ${event.reason}" }
             connectionStatus.value = RealtimeStatus.Disconnected
         }
     }
 
     /**
-     * Свой ли это клиент. Выброшенный досылает события уже после замены, а статус общий — без
+     * Свой ли это транспорт. Выброшенный досылает события уже после замены, а статус общий — без
      * сверки его прощальное `onDisconnected` показывало бы потерю связи поверх живого соединения.
      */
-    private fun isCurrent(candidate: Client): Boolean = candidate === client
+    private fun isCurrent(candidate: RealtimeTransport): Boolean = candidate === transport
+
+    /** Провайдер токена соединения: ошибка логируется и пробрасывается транспорту. */
+    private fun connectionTokenProvider(): suspend () -> String =
+        loggingTokenProvider("токен соединения") {
+            repository.userChannelToken().connectionToken
+        }
+
+    /** Провайдер токена подписки: сервер мог сменить имя канала на лету — это видно в логе. */
+    private fun subscriptionTokenProvider(channel: String): suspend () -> RealtimeSubscriptionToken =
+        loggingTokenProvider("токен $channel") {
+            val issued = repository.userChannelToken()
+            // Сервер сменил имя канала на лету — подписка уже заведена на прежнее, и
+            // свежий грант к ней не подойдёт.
+            if (issued.channel != channel) warn { "$channel: токен выписан на ${issued.channel}" }
+            RealtimeSubscriptionToken(channel = issued.channel, token = issued.subscriptionToken)
+        }
 
     /**
-     * Библиотека зовёт TokenGetter со своего потока и ждёт колбэка. Сходить за токеном надо по
-     * HTTP, поэтому запускаем корутину в области приложения и отвечаем, когда придёт ответ.
+     * Транспорт зовёт провайдер со своего потока. Ошибку логируем здесь, а не в адаптере, и
+     * пробрасываем — транспорт сам решит, как ответить библиотеке.
      */
-    private fun provideToken(cb: TokenCallback, what: String, fetch: suspend () -> String) {
-        scope.launch {
-            runCatching { fetch() }
-                .onSuccess { cb.Done(null, it) }
-                .onFailure {
-                    // Библиотека молча уходит в повтор с backoff — без этой строки не видно,
-                    // что подписка стоит именно на добыче токена.
-                    warn(it) { "$what: не получен" }
-                    cb.Done(it, null)
-                }
-        }
+    private fun <T> loggingTokenProvider(what: String, fetch: suspend () -> T): suspend () -> T = {
+        runCatching { fetch() }
+            .onFailure {
+                // Библиотека молча уходит в повтор с backoff — без этой строки не видно,
+                // что подписка стоит именно на добыче токена.
+                warn(it) { "$what: не получен" }
+            }
+            .getOrThrow()
     }
 
     /**
@@ -420,13 +419,13 @@ class RealtimeClient @Inject constructor(
      * и имена полей: этого хватает, чтобы понять, разошлись ли формы, а содержимое сообщений в
      * logcat читает кто угодно.
      */
-    private fun describe(event: PublicationEvent): String {
+    private fun describe(data: ByteArray): String {
         val envelope = runCatching {
             ApiJson.decodeFromString(
                 RealtimeEnvelope.serializer(),
-                String(event.data, Charsets.UTF_8),
+                String(data, Charsets.UTF_8),
             )
-        }.getOrNull() ?: return "${event.data.size} Б, конверт не разобран"
+        }.getOrNull() ?: return "${data.size} Б, конверт не разобран"
 
         val fields = (envelope.payload as? JsonObject)?.keys?.joinToString(",").orEmpty()
         return "type=${envelope.type}, поля payload: $fields"
@@ -442,14 +441,14 @@ class RealtimeClient @Inject constructor(
      * Сообщение приходит лямбдой, а функция `inline`: в релизе не тратится даже склейка строки.
      */
     private inline fun trace(message: () -> String) {
-        if (config.debug) Log.i(TAG, message())
+        if (config.debug) logger.debug(TAG, message())
     }
 
     /** То же для поломок: в релизе молчит по той же причине. */
     private inline fun warn(error: Throwable? = null, message: () -> String) {
         if (!config.debug) return
         val text = message()
-        if (error != null) Log.w(TAG, text, error) else Log.w(TAG, text)
+        logger.warn(TAG, text, error)
     }
 
     private companion object {

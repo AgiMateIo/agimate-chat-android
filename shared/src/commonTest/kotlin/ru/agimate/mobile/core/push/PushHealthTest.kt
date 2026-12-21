@@ -1,8 +1,8 @@
 package ru.agimate.mobile.core.push
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import ru.agimate.mobile.data.user.PushSubscriptionDto
 
 /**
@@ -74,8 +74,8 @@ class PushHealthTest {
         val health = pushHealth(onlyFirebase, both)
 
         assertEquals(PushHealth.Partial, health)
-        assertTrue("уведомления приходят, пока жив хоть один канал", health.delivering)
-        assertTrue("недостающий канал всё равно надо зарегистрировать", health.fixable)
+        assertTrue(health.delivering, "уведомления приходят, пока жив хоть один канал")
+        assertTrue(health.fixable, "недостающий канал всё равно надо зарегистрировать")
     }
 
     /** Ни один канал не найден — это уже не «часть», а устаревшая подписка. */

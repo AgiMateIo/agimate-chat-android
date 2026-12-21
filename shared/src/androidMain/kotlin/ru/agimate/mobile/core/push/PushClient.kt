@@ -2,7 +2,6 @@ package ru.agimate.mobile.core.push
 
 import android.app.Application
 import android.content.Context
-import android.util.Log
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -11,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.platform.AppConfig
+import ru.agimate.mobile.core.platform.Logger
 import ru.rustore.sdk.pushclient.common.logger.DefaultLogger
 import ru.rustore.sdk.universalpush.RuStoreUniversalPushClient
 import ru.rustore.sdk.universalpush.domain.model.UniversalRemoteMessage
@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class PushClient @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val config: AppConfig,
+    private val logger: Logger,
 ) : PushTransport {
     /**
      * Без идентификатора проекта транспорт не поднять. Это не поломка: собранное без ключей
@@ -129,13 +130,13 @@ class PushClient @Inject constructor(
      * logcat читает кто угодно, а разбирать поломку по ним может только тот, кто собрал debug.
      */
     private inline fun trace(message: () -> String) {
-        if (config.debug) Log.i(TAG, message())
+        if (config.debug) logger.debug(TAG, message())
     }
 
     private inline fun warn(error: Throwable? = null, message: () -> String) {
         if (!config.debug) return
         val text = message()
-        if (error != null) Log.w(TAG, text, error) else Log.w(TAG, text)
+        logger.warn(TAG, text, error)
     }
 
     private companion object {

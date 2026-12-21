@@ -4,12 +4,13 @@ import io.ktor.http.HttpMethod
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import ru.agimate.mobile.core.auth.AuthTokens
 import ru.agimate.mobile.core.auth.CurrentSession
+import ru.agimate.mobile.core.auth.TokenRefresher
 import ru.agimate.mobile.core.network.ApiJson
 import ru.agimate.mobile.core.network.bodyText
 import ru.agimate.mobile.core.network.jsonResponse
@@ -19,6 +20,7 @@ import ru.agimate.mobile.data.push.PushApi
 import ru.agimate.mobile.data.push.PushSubscriptionRequest
 import ru.agimate.mobile.data.push.PushUnsubscribeRequest
 import ru.agimate.mobile.testing.FakeTokenStore
+import ru.agimate.mobile.testing.RecordingLogger
 
 private const val PROVIDER = "rustore"
 
@@ -32,6 +34,9 @@ private const val PROVIDER = "rustore"
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PushSubscriptionsTest {
+
+    /** Управляемые часы: карантин и подтверждения проверяются без зависимости от системного времени. */
+    private var now = 1_000_000L
 
     @Test
     fun `вход и колбэк транспорта дают одну регистрацию`() = runTest {
@@ -158,7 +163,7 @@ class PushSubscriptionsTest {
 
         transport.loses("firebase")
         // Починка с экрана устройств: сервер опроверг подтверждение, шлём всё желаемое заново.
-        subscriptions.repair(observedAt = System.currentTimeMillis() + 1_000)
+        subscriptions.repair(observedAt = now + 1_000)
 
         assertEquals(2, api.subscribed.count { it.token == "T1" })
         assertEquals(1, api.subscribed.count { it.token == "F1" })
@@ -196,7 +201,7 @@ class PushSubscriptionsTest {
         runCurrent()
 
         // Список устройств прочитан позже нашего подтверждения — значит сервер его уже опроверг.
-        assertTrue(subscriptions.repair(observedAt = System.currentTimeMillis() + 1_000))
+        assertTrue(subscriptions.repair(observedAt = now + 1_000))
 
         assertEquals(listOf("T1", "T1"), api.subscribed.map { it.token })
     }
@@ -205,7 +210,7 @@ class PushSubscriptionsTest {
     fun `починка не задваивает то, что сверка отправила после наблюдения`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
-        val observedAt = System.currentTimeMillis() - 1_000
+        val observedAt = now - 1_000
         val subscriptions = subscriptions(FakeTransport(token = "T1"), api.api, store)
 
         store.save(AuthTokens("access", "refresh", "s1"))
@@ -283,7 +288,6 @@ class PushSubscriptionsTest {
             registrations = InMemoryRegistrationLog(),
             session = CurrentSession(store, backgroundScope),
             scope = backgroundScope,
-            // debug = false — лог-ветки не трогают `Log`, которого нет в юнит-тестах.
             config = AppConfig(
                 debug = false,
                 apiOrigin = "https://example.invalid",
@@ -293,6 +297,8 @@ class PushSubscriptionsTest {
                 rustoreProjectId = "",
                 appVersionName = "test",
             ),
+            logger = RecordingLogger(),
+            clock = TokenRefresher.Clock { now },
         )
         transport.onToken = subscriptions::onTransportToken
         subscriptions.start()

@@ -1,7 +1,7 @@
 package ru.agimate.mobile.core.push
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** Правило сверки: что из желаемого надо отправить серверу. */
 class PushDueTest {

@@ -15,10 +15,10 @@ import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.network.unwrap
-import ru.agimate.mobile.core.push.PushNotifier
+import ru.agimate.mobile.core.platform.FileCache
+import ru.agimate.mobile.core.push.NotificationPresenter
 import ru.agimate.mobile.core.push.PushSubscriptions
 import ru.agimate.mobile.core.realtime.RealtimeClient
-import ru.agimate.mobile.core.share.FileStore
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.data.drafts.DraftStore
 import ru.agimate.mobile.data.user.UserApi
@@ -54,9 +54,9 @@ class SessionManager @Inject constructor(
     private val realtime: RealtimeClient,
     private val currentSession: CurrentSession,
     private val push: PushSubscriptions,
-    private val notifications: PushNotifier,
+    private val notifications: NotificationPresenter,
     private val drafts: DraftStore,
-    private val files: FileStore,
+    private val files: FileCache,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow<AppSession>(AppSession.Loading)

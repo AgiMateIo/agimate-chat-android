@@ -1,7 +1,7 @@
 package ru.agimate.mobile.core.realtime
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class RealtimeStatusTest {
 

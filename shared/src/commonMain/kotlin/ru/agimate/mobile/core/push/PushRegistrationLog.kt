@@ -1,7 +1,5 @@
 package ru.agimate.mobile.core.push
 
-import android.content.Context
-import androidx.core.content.edit
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -9,7 +7,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import ru.agimate.mobile.core.di.ApplicationContext
+import ru.agimate.mobile.core.platform.SettingsStore
 
 /**
  * Что именно подтверждено серверу и когда.
@@ -47,7 +45,8 @@ data class PushRevocation(
  * прежний токен. И точкой сверки такая отметка быть не может — поэтому ветки «вошли» и «новый
  * токен» ходили мимо неё, каждая со своей отправкой, и один и тот же токен уезжал дважды.
  *
- * Интерфейс, а не класс: правило сверки проверяется юнит-тестами, а `SharedPreferences` на JVM нет.
+ * Интерфейс, а не класс: правило сверки проверяется юнит-тестами, а платформенное хранилище на JVM
+ * недоступно.
  */
 interface PushRegistrationLog {
 
@@ -72,27 +71,25 @@ interface PushRegistrationLog {
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class PrefsPushRegistrationLog @Inject constructor(
-    @param:ApplicationContext context: Context,
+class SettingsPushRegistrationLog @Inject constructor(
+    private val settings: SettingsStore,
 ) : PushRegistrationLog {
 
-    private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true }
 
     override fun read(): PushConfirmation? {
-        val session = prefs.getString(KEY_SESSION, null) ?: return null
-        val at = prefs.getLong(KEY_CONFIRMED_AT, 0L)
-        val tokens = prefs.getString(KEY_TOKENS, null)
-            ?.let { runCatching { Json.decodeFromString(TOKENS, it) }.getOrNull() }
+        val session = settings.getString(FILE, KEY_SESSION) ?: return null
+        val at = settings.getLong(FILE, KEY_CONFIRMED_AT, 0L)
+        val tokens = settings.getString(FILE, KEY_TOKENS)
+            ?.let { runCatching { json.decodeFromString(TOKENS, it) }.getOrNull() }
         if (at <= 0L || tokens.isNullOrEmpty()) return null
         return PushConfirmation(session = session, tokens = tokens, at = at)
     }
 
     override fun write(confirmation: PushConfirmation) {
-        prefs.edit {
-            putString(KEY_SESSION, confirmation.session)
-            putString(KEY_TOKENS, Json.encodeToString(TOKENS, confirmation.tokens))
-            putLong(KEY_CONFIRMED_AT, confirmation.at)
-        }
+        settings.putString(FILE, KEY_SESSION, confirmation.session)
+        settings.putString(FILE, KEY_TOKENS, json.encodeToString(TOKENS, confirmation.tokens))
+        settings.putLong(FILE, KEY_CONFIRMED_AT, confirmation.at)
     }
 
     /**
@@ -100,30 +97,26 @@ class PrefsPushRegistrationLog @Inject constructor(
      * заведён ровно ради окна между выходом и следующим входом, и `clear()` уносил бы его первым.
      */
     override fun forget() {
-        prefs.edit {
-            remove(KEY_SESSION)
-            remove(KEY_TOKENS)
-            remove(KEY_CONFIRMED_AT)
-        }
+        settings.remove(FILE, KEY_SESSION)
+        settings.remove(FILE, KEY_TOKENS)
+        settings.remove(FILE, KEY_CONFIRMED_AT)
     }
 
     override fun readRevocation(): PushRevocation? {
-        val at = prefs.getLong(KEY_REVOKED_AT, 0L)
-        val tokens = prefs.getString(KEY_REVOKED, null)
-            ?.let { runCatching { Json.decodeFromString(TOKENS, it) }.getOrNull() }
+        val at = settings.getLong(FILE, KEY_REVOKED_AT, 0L)
+        val tokens = settings.getString(FILE, KEY_REVOKED)
+            ?.let { runCatching { json.decodeFromString(TOKENS, it) }.getOrNull() }
         if (at <= 0L || tokens.isNullOrEmpty()) return null
         return PushRevocation(tokens = tokens, at = at)
     }
 
     override fun writeRevocation(revocation: PushRevocation?) {
-        prefs.edit {
-            if (revocation == null) {
-                remove(KEY_REVOKED)
-                remove(KEY_REVOKED_AT)
-            } else {
-                putString(KEY_REVOKED, Json.encodeToString(TOKENS, revocation.tokens))
-                putLong(KEY_REVOKED_AT, revocation.at)
-            }
+        if (revocation == null) {
+            settings.remove(FILE, KEY_REVOKED)
+            settings.remove(FILE, KEY_REVOKED_AT)
+        } else {
+            settings.putString(FILE, KEY_REVOKED, json.encodeToString(TOKENS, revocation.tokens))
+            settings.putLong(FILE, KEY_REVOKED_AT, revocation.at)
         }
     }
 

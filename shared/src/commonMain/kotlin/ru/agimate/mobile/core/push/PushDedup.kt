@@ -3,6 +3,8 @@ package ru.agimate.mobile.core.push
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * Что уже показывали.
@@ -17,17 +19,20 @@ import dev.zacsweers.metro.SingleIn
 @SingleIn(AppScope::class)
 class PushDedup @Inject constructor() {
 
+    private val lock = SynchronizedObject()
+
     private val seen = object : LinkedHashMap<String, Unit>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: Map.Entry<String, Unit>): Boolean = size > CAPACITY
     }
 
     /** `true` — это сообщение видим впервые. Без идентификатора считаем новым: молчать хуже. */
-    @Synchronized
     fun isNew(messageId: String?): Boolean {
         if (messageId == null) return true
-        if (seen.containsKey(messageId)) return false
-        seen[messageId] = Unit
-        return true
+        synchronized(lock) {
+            if (seen.containsKey(messageId)) return false
+            seen[messageId] = Unit
+            return true
+        }
     }
 
     private companion object {

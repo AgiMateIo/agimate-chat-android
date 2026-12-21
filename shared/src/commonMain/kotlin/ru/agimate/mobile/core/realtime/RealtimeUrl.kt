@@ -3,7 +3,8 @@ package ru.agimate.mobile.core.realtime
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.platform.AppConfig
 
@@ -43,20 +44,30 @@ class RealtimeUrl @Inject constructor(
  * Вынесено из класса, чтобы правило проверялось тестом без DI и AppConfig.
  */
 internal fun resolveAgainst(serverWsUrl: String, origin: String): String {
-    val parsed = origin.toHttpUrlOrNull() ?: return serverWsUrl
+    val parsed = parseHttpUrl(origin) ?: return serverWsUrl
     if (!isLocalStand(parsed.host)) return serverWsUrl
     if (!isLocalStand(serverWsUrl.substringAfter("://", "").substringBefore('/').substringBefore(':'))) {
         return serverWsUrl
     }
 
     val path = serverWsUrl.substringAfter("://", "").substringAfter('/', "connection/websocket")
-    val scheme = if (parsed.isHttps) "wss" else "ws"
-    val port = if (parsed.port == okhttp3.HttpUrl.defaultPort(parsed.scheme)) {
+    val scheme = if (parsed.protocol == URLProtocol.HTTPS) "wss" else "ws"
+    val port = if (parsed.port == parsed.protocol.defaultPort) {
         ""
     } else {
         ":${parsed.port}"
     }
     return "$scheme://${parsed.host}$port/${path.trimStart('/')}"
+}
+
+/** Разбор origin так же строго, как прежний `toHttpUrlOrNull`: схема http(s) и непустой хост. */
+private fun parseHttpUrl(raw: String): Url? {
+    val schemeEnd = raw.indexOf("://")
+    if (schemeEnd <= 0) return null
+    val scheme = raw.substring(0, schemeEnd).lowercase()
+    if (scheme != "http" && scheme != "https") return null
+    val url = runCatching { Url(scheme + raw.substring(schemeEnd)) }.getOrNull() ?: return null
+    return url.takeIf { it.host.isNotEmpty() }
 }
 
 /**

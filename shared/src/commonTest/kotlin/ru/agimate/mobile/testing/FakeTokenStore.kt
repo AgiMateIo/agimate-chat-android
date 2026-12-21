@@ -6,7 +6,11 @@ import ru.agimate.mobile.core.auth.AuthTokens
 import ru.agimate.mobile.core.auth.TokenStore
 
 /** Keystore на JVM недоступен, поэтому в тестах хранилище держится в памяти. */
-class FakeTokenStore(initial: AuthTokens?) : TokenStore {
+class FakeTokenStore(
+    initial: AuthTokens?,
+    /** Зовётся после очистки: тест порядка действий может записать её в общий журнал. */
+    private val onClear: (() -> Unit)? = null,
+) : TokenStore {
 
     private val state = MutableStateFlow(initial)
     var saveCount: Int = 0
@@ -26,5 +30,6 @@ class FakeTokenStore(initial: AuthTokens?) : TokenStore {
     override fun clear() {
         cleared = true
         state.value = null
+        onClear?.invoke()
     }
 }

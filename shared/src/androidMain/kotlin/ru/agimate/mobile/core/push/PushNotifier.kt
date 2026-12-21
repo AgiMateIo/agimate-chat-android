@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import org.jetbrains.compose.resources.getString
@@ -40,15 +41,16 @@ object PushExtras {
 
 /** Уведомление о сообщении агента: канал, показ и адрес, куда ведёт тап. */
 @SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class PushNotifier @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val mainActivity: Class<out Activity>,
-) {
+) : NotificationPresenter {
     /**
      * Канал создаётся заранее, а не при первом уведомлении: до создания канала система показывает
      * настройки уведомлений приложения пустыми, и человек не может выключить их до первого пуша.
      */
-    suspend fun ensureChannel() {
+    override suspend fun ensureChannel() {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             CHANNEL_ID,
@@ -65,8 +67,11 @@ class PushNotifier @Inject constructor(
     // считает `notify` незащищённым. Подавление точечное: снимать проверку нельзя, а переписывать
     // её обратно в тело ради анализатора — прятать смысл.
     @SuppressLint("MissingPermission")
-    suspend fun show(message: PushMessage) {
+    override suspend fun show(message: PushMessage) {
         if (!allowed()) return
+        // Защита от гонки: уведомление может прийти раньше, чем PushSync успел создать канал;
+        // без канала система на Android 8+ молча его отбросит.
+        ensureChannel()
 
         // Имя нужно и заголовку, и extra: чат, открытый из шторки, должен назваться так же.
         val agentName = message.agentName ?: getString(Res.string.push_unknown_agent)
@@ -109,7 +114,7 @@ class PushNotifier @Inject constructor(
      * Убрать уведомление переписки, которую открыли. Прочитанное, оставшись в шторке, выглядит
      * непрочитанным — и тянет открыть то, что человек уже видел.
      */
-    fun cancel(sessionId: String) {
+    override fun cancel(sessionId: String) {
         NotificationManagerCompat.from(context).cancel(notificationId(sessionId))
     }
 
@@ -126,7 +131,7 @@ class PushNotifier @Inject constructor(
      * `cancelAll`, а не отмена по переписке: какие уведомления висят, к этому моменту не знает
      * никто, а принадлежат они все одному ушедшему аккаунту.
      */
-    fun cancelAll() {
+    override fun cancelAll() {
         NotificationManagerCompat.from(context).cancelAll()
     }
 

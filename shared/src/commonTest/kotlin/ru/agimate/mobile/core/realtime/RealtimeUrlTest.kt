@@ -1,9 +1,9 @@
 package ru.agimate.mobile.core.realtime
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class RealtimeUrlTest {
 
@@ -58,7 +58,7 @@ class RealtimeUrlTest {
             "centrifugo.agimate.lc", "stand.local",
             // Link-local и CGNAT: раздача без DHCP и адреса Tailscale.
             "169.254.10.1", "100.100.0.5",
-        ).forEach { assertTrue(it, isLocalStand(it)) }
+        ).forEach { assertTrue(isLocalStand(it), it) }
     }
 
     @Test
@@ -66,6 +66,6 @@ class RealtimeUrlTest {
         listOf(
             "api.agimate.ru", "www.agimate.io", "centrifugo.agimate.ru",
             "172.32.0.1", "11.0.0.1", "100.128.0.1", "",
-        ).forEach { assertFalse(it, isLocalStand(it)) }
+        ).forEach { assertFalse(isLocalStand(it), it) }
     }
 }

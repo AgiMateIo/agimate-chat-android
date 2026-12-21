@@ -1,9 +1,10 @@
 package ru.agimate.mobile.core.push
 
-import android.util.Log
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -15,14 +16,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ru.agimate.mobile.core.auth.CurrentSession
+import ru.agimate.mobile.core.auth.TokenRefresher
 import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.platform.AppConfig
+import ru.agimate.mobile.core.platform.Logger
 import ru.agimate.mobile.data.push.PushApi
 import ru.agimate.mobile.data.push.PushSubscriptionRequest
 import ru.agimate.mobile.data.push.PushUnsubscribeRequest
 import ru.agimate.mobile.data.user.PushSubscriptionDto
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Что сервер знает про уведомления на это устройство — и единственный, кто это меняет.
@@ -35,6 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Тот же приём уже сделан у real-time: соединение и подписки на каналы держит один владелец, и
  * сколько бы экранов ни позвало `start()`, соединение остаётся одно.
  */
+@OptIn(ExperimentalAtomicApi::class)
 @SingleIn(AppScope::class)
 class PushSubscriptions @Inject constructor(
     private val transport: PushTransport,
@@ -43,6 +46,8 @@ class PushSubscriptions @Inject constructor(
     private val session: CurrentSession,
     @param:ApplicationScope private val scope: CoroutineScope,
     private val config: AppConfig,
+    private val logger: Logger,
+    private val clock: TokenRefresher.Clock,
 ) {
     /**
      * Токены транспорта как состояние, а не как событие.
@@ -151,7 +156,7 @@ class PushSubscriptions @Inject constructor(
             // значения, и без карантина следующий вход зарегистрирует мёртвые токены — так и
             // вышло 20.08.2026.
             if (tokens.isNotEmpty()) {
-                registrations.writeRevocation(PushRevocation(tokens = tokens, at = System.currentTimeMillis()))
+                registrations.writeRevocation(PushRevocation(tokens = tokens, at = clock.nowMillis()))
             }
             transport.dropTokens(tokens)
             transportTokens.value = emptyMap()
@@ -199,7 +204,7 @@ class PushSubscriptions @Inject constructor(
 
     /** Что из известных токенов сейчас годно к отправке: карантин отозванных учтён. */
     private fun usable(): Map<String, String> =
-        pushUsable(transportTokens.value, registrations.readRevocation(), System.currentTimeMillis())
+        pushUsable(transportTokens.value, registrations.readRevocation(), clock.nowMillis())
 
     /**
      * Свести серверное состояние к желаемому. Единственное место, откуда уходит регистрация.
@@ -229,7 +234,7 @@ class PushSubscriptions @Inject constructor(
                 // видит экран входа и обычно входит сразу.
                 if (revoked.isNotEmpty()) {
                     registrations.writeRevocation(
-                        PushRevocation(tokens = revoked, at = System.currentTimeMillis())
+                        PushRevocation(tokens = revoked, at = clock.nowMillis())
                     )
                 }
                 transport.dropTokens(revoked)
@@ -243,7 +248,7 @@ class PushSubscriptions @Inject constructor(
         // даже по требованию — экрана, с которого чинят, в этот момент уже нет.
         if (session == retired) return@withLock false
 
-        val now = System.currentTimeMillis()
+        val now = clock.nowMillis()
         // Отозванное при выходе отсеиваем до сверки. Иначе следующий вход регистрирует токен, у
         // которого уже нет владельца: сервер снесёт его по первому уведомлению, а устройство
         // останется без канала до следующей выдачи SDK.
@@ -282,13 +287,13 @@ class PushSubscriptions @Inject constructor(
             .isSuccess
 
     private inline fun trace(message: () -> String) {
-        if (config.debug) Log.i(TAG, message())
+        if (config.debug) logger.debug(TAG, message())
     }
 
     private inline fun warn(error: Throwable? = null, message: () -> String) {
         if (!config.debug) return
         val text = message()
-        if (error != null) Log.w(TAG, text, error) else Log.w(TAG, text)
+        logger.warn(TAG, text, error)
     }
 
     private companion object {
