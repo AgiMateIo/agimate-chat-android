@@ -38,7 +38,7 @@ import ru.agimate.mobile.core.auth.AuthProvider
 import ru.agimate.mobile.core.auth.CustomTabs
 import ru.agimate.mobile.core.ui.components.SecondaryButton
 import ru.agimate.mobile.core.ui.components.Skeleton
-import ru.agimate.mobile.core.ui.format.TimeFormat
+import ru.agimate.mobile.core.ui.format.LocalTimeFormat
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.DarkColors
@@ -255,6 +255,7 @@ private fun open(
 @Composable
 private fun MethodRowView(row: MethodRow, removable: Boolean, onRemove: () -> Unit) {
     val colors = AgiTheme.colors
+    val timeFormat = LocalTimeFormat.current
 
     Row(
         modifier = Modifier
@@ -273,7 +274,7 @@ private fun MethodRowView(row: MethodRow, removable: Boolean, onRemove: () -> Un
             val subtitle = listOfNotNull(
                 // Привязанный вручную провайдер вправе адреса не сообщать — это не поломка.
                 row.email ?: stringResource(Res.string.methods_email_unknown).takeIf { !row.password },
-                row.addedAt?.let { stringResource(Res.string.methods_added, TimeFormat.dateTime(it)) },
+                row.addedAt?.let { stringResource(Res.string.methods_added, timeFormat.dateTime(it)) },
             ).joinToString(" · ")
             if (subtitle.isNotBlank()) {
                 Text(

@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,12 +20,16 @@ import ru.agimate.mobile.app.AppHost
 import ru.agimate.mobile.core.auth.CustomTabs
 import ru.agimate.mobile.core.platform.LocalAppConfig
 import ru.agimate.mobile.core.push.PushExtras
+import ru.agimate.mobile.core.ui.LocalAppRecreate
+import ru.agimate.mobile.core.ui.format.LocalTimeFormat
 import ru.agimate.mobile.core.ui.locale.AppLanguages
+import ru.agimate.mobile.core.ui.locale.LocalAppLocale
 import ru.agimate.mobile.core.ui.theme.AgiMateTheme
 import ru.agimate.mobile.core.ui.theme.AppThemes
 import ru.agimate.mobile.core.ui.theme.DarkColors
 import ru.agimate.mobile.core.ui.theme.LightColors
 import ru.agimate.mobile.core.ui.theme.LocalMotionScale
+import ru.agimate.mobile.core.ui.theme.isDark
 import ru.agimate.mobile.navigation.AppRoot
 
 class MainActivity : ComponentActivity() {
@@ -53,41 +58,47 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
+            val locale by host.graph.localeProvider.selected.collectAsStateWithLifecycle()
+            val theme by host.graph.themeController.theme.collectAsStateWithLifecycle()
             CompositionLocalProvider(
                 LocalMetroViewModelFactory provides host.graph.metroViewModelFactory,
                 LocalAppConfig provides host.config,
                 LocalMotionScale provides host.graph.motionScale,
+                LocalTimeFormat provides host.graph.timeFormat,
+                LocalAppRecreate provides { recreate() },
             ) {
-                AgiMateTheme {
-                    val session by viewModel.session.collectAsStateWithLifecycle()
-                    val login by viewModel.login.collectAsStateWithLifecycle()
-                    val pendingChat by viewModel.pendingChat.collectAsStateWithLifecycle()
-                    val onboardingSeen by viewModel.onboardingSeen.collectAsStateWithLifecycle()
+                LocalAppLocale.Provider(locale) {
+                    AgiMateTheme(darkTheme = theme.isDark(isSystemInDarkTheme())) {
+                        val session by viewModel.session.collectAsStateWithLifecycle()
+                        val login by viewModel.login.collectAsStateWithLifecycle()
+                        val pendingChat by viewModel.pendingChat.collectAsStateWithLifecycle()
+                        val onboardingSeen by viewModel.onboardingSeen.collectAsStateWithLifecycle()
 
-                    AppRoot(
-                        session = session,
-                        login = login,
-                        onboardingSeen = onboardingSeen,
-                        pendingChat = pendingChat,
-                        onPendingChatHandled = viewModel::onPendingChatHandled,
-                        onOnboardingDone = viewModel::finishOnboarding,
-                        onReplayOnboarding = viewModel::replayOnboarding,
-                        onProvider = { provider ->
-                            val uri = viewModel.beginLogin(provider)
-                            val opened = CustomTabs.open(
-                                context = this,
-                                uri = uri,
-                                toolbarColor = LightColors.background.toArgb(),
-                                darkToolbarColor = DarkColors.background.toArgb(),
-                            )
-                            if (!opened) viewModel.onBrowserUnavailable()
-                        },
-                        onRefreshSession = viewModel::onAppResumed,
-                        onSignOut = viewModel::signOut,
-                    )
+                        AppRoot(
+                            session = session,
+                            login = login,
+                            onboardingSeen = onboardingSeen,
+                            pendingChat = pendingChat,
+                            onPendingChatHandled = viewModel::onPendingChatHandled,
+                            onOnboardingDone = viewModel::finishOnboarding,
+                            onReplayOnboarding = viewModel::replayOnboarding,
+                            onProvider = { provider ->
+                                val uri = viewModel.beginLogin(provider)
+                                val opened = CustomTabs.open(
+                                    context = this,
+                                    uri = uri,
+                                    toolbarColor = LightColors.background.toArgb(),
+                                    darkToolbarColor = DarkColors.background.toArgb(),
+                                )
+                                if (!opened) viewModel.onBrowserUnavailable()
+                            },
+                            onRefreshSession = viewModel::onAppResumed,
+                            onSignOut = viewModel::signOut,
+                        )
 
-                    LaunchedEffect(login.message) {
-                        // Сообщение живёт до следующего действия — гасить по таймеру не надо.
+                        LaunchedEffect(login.message) {
+                            // Сообщение живёт до следующего действия — гасить по таймеру не надо.
+                        }
                     }
                 }
             }

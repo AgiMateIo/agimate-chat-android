@@ -1,6 +1,5 @@
 package ru.agimate.mobile.feature.settings
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -35,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -44,12 +42,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
+import ru.agimate.mobile.core.ui.LocalAppRecreate
 import ru.agimate.mobile.core.ui.locale.AppLanguage
-import ru.agimate.mobile.core.ui.locale.AppLanguages
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.AppTheme
-import ru.agimate.mobile.core.ui.theme.AppThemes
 import ru.agimate.mobile.core.ui.theme.backdrop
 
 /**
@@ -71,6 +68,9 @@ fun SettingsScreen(
     val viewModel: SettingsViewModel = metroViewModel()
     val origin by viewModel.origin.collectAsStateWithLifecycle()
     val originError by viewModel.originError.collectAsStateWithLifecycle()
+    val locale by viewModel.locale.collectAsStateWithLifecycle()
+    val theme by viewModel.theme.collectAsStateWithLifecycle()
+    val recreate: () -> Unit = LocalAppRecreate.current
     val colors = AgiTheme.colors
 
     Column(
@@ -115,12 +115,23 @@ fun SettingsScreen(
                 .padding(horizontal = AgiTheme.spacing.screen),
         ) {
             SectionLabel(stringResource(Res.string.language_title))
-            LanguagePicker()
+            LanguagePicker(
+                current = AppLanguage.of(locale),
+                onChoose = { language ->
+                    if (viewModel.chooseLanguage(language.tag)) recreate()
+                },
+            )
 
             Spacer(Modifier.height(AgiTheme.spacing.lg))
 
             SectionLabel(stringResource(Res.string.theme_title))
-            ThemePicker()
+            ThemePicker(
+                current = theme,
+                onChoose = { chosen ->
+                    viewModel.chooseTheme(chosen)
+                    recreate()
+                },
+            )
 
             if (viewModel.originEditable) {
                 Spacer(Modifier.height(AgiTheme.spacing.xl))
@@ -176,50 +187,43 @@ private fun OriginField(origin: String, onOriginChange: (String) -> Unit) {
 /**
  * Выбор языка интерфейса.
  *
- * Состояние держит не ViewModel: выбранный язык — это состояние системы (Android 13+) или
- * SharedPreferences, а не экрана, и пережить пересоздание оно должно само, без чьей-либо помощи.
+ * Состояние держит не ViewModel: выбранный язык — это состояние системы (Android 13+ через
+ * `LocaleManager`) или хранилище настроек, а не экрана, и пережить пересоздание оно должно само.
  *
  * Пересоздать экран после выбора приходится только до Android 13 — дальше это делает система, и
- * своё `recreate()` дало бы второй перезапуск подряд, заметный морганием.
+ * своё пересоздание дало бы второй перезапуск подряд, заметный морганием. Нужно ли пересоздание,
+ * говорит [SettingsViewModel.chooseLanguage], а само действие делает `LocalAppRecreate`.
  */
 @Composable
-private fun LanguagePicker() {
-    val context = LocalContext.current
-    val activity = LocalActivity.current
-    var current by remember { mutableStateOf(AppLanguages.current(context)) }
-
+private fun LanguagePicker(
+    current: AppLanguage,
+    onChoose: (AppLanguage) -> Unit,
+) {
     ChoicePicker(
         current = current,
         entries = AppLanguage.entries,
         titleRes = { it.titleRes },
-        onChoose = { language ->
-            current = language
-            if (AppLanguages.choose(context, language)) activity?.recreate()
-        },
+        onChoose = onChoose,
     )
 }
 
 /**
  * Выбор темы.
  *
- * Пересоздание нужно всегда: конфигурацию подменяет `attachBaseContext`, а он отрабатывает на
- * создании активности. Своей ветки «система сделает сама», как у языка, здесь нет — темы
- * приложения система не знает.
+ * Выбор хранит [ru.agimate.mobile.core.ui.theme.ThemeController], а пересоздание нужно всегда:
+ * конфигурацию подменяет `attachBaseContext`, а он отрабатывает на создании активности. Своей
+ * ветки «система сделает сама», как у языка, здесь нет — темы приложения система не знает.
  */
 @Composable
-private fun ThemePicker() {
-    val context = LocalContext.current
-    val activity = LocalActivity.current
-    var current by remember { mutableStateOf(AppThemes.current(context)) }
-
+private fun ThemePicker(
+    current: AppTheme,
+    onChoose: (AppTheme) -> Unit,
+) {
     ChoicePicker(
         current = current,
         entries = AppTheme.entries,
         titleRes = { it.titleRes },
-        onChoose = { theme ->
-            current = theme
-            if (AppThemes.choose(context, theme)) activity?.recreate()
-        },
+        onChoose = onChoose,
     )
 }
 

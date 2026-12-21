@@ -54,7 +54,7 @@ import ru.agimate.mobile.core.push.PushChatTarget
 import ru.agimate.mobile.core.push.RequestNotificationPermission
 import ru.agimate.mobile.core.share.rememberPhotoCapture
 import ru.agimate.mobile.core.share.rememberSaveGate
-import ru.agimate.mobile.core.ui.locale.AppLanguages
+import ru.agimate.mobile.core.ui.locale.LocalAppLocale
 import ru.agimate.mobile.core.ui.theme.AgiMotion
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.data.files.StoredFile
@@ -80,7 +80,6 @@ import ru.agimate.mobile.feature.views.AgentViewScreen
 import ru.agimate.mobile.feature.views.AgentViewViewModel
 import ru.agimate.mobile.feature.views.ViewsScreen
 import ru.agimate.mobile.feature.views.ViewsViewModel
-import java.util.Locale
 
 /** Маршруты внутри продукта. Собраны в одном месте, чтобы строки не разъезжались по экранам. */
 object Routes {
@@ -134,10 +133,6 @@ private fun optionalArg(name: String) = navArgument(name) {
     nullable = true
     defaultValue = null
 }
-
-/** Язык приложения: выбранный в настройках, а без него — системный. */
-private fun appLanguageTag(context: Context): String =
-    AppLanguages.current(context).tag ?: Locale.getDefault().language
 
 /**
  * Страница тарифов открывается в Custom Tabs; если браузера нет, остаётся системный `VIEW`.
@@ -324,6 +319,7 @@ fun MainGraph(
                 // значит держать там же утёкшую Activity.
                 val context = LocalContext.current
                 val siteOrigin = LocalAppConfig.current.siteOrigin
+                val language = LocalAppLocale.current
                 LaunchedEffect(viewModel) {
                     viewModel.effects.collect { effect ->
                         when (effect) {
@@ -430,7 +426,7 @@ fun MainGraph(
                     onOpenPlans = {
                         openPlans(
                             context = context,
-                            url = plansUrl(siteOrigin, appLanguageTag(context)),
+                            url = plansUrl(siteOrigin, language),
                             toolbarColor = plansToolbar,
                         )
                     },

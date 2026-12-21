@@ -49,6 +49,7 @@ import ru.agimate.mobile.core.share.FileStore
 import ru.agimate.mobile.core.share.RemoteFile
 import ru.agimate.mobile.core.share.SavedTo
 import ru.agimate.mobile.core.share.Sharing
+import ru.agimate.mobile.core.ui.format.TimeFormat
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.agents.AgentNames
@@ -232,6 +233,7 @@ class ChatViewModel(
     private val agentNames: AgentNames,
     private val views: ViewsRepository,
     private val viewSource: ToolCallViewSource,
+    private val timeFormat: TimeFormat,
     @Assisted private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
@@ -690,7 +692,7 @@ class ChatViewModel(
                     it.copy(
                         loading = false,
                         endReached = page.isLast,
-                        items = buildChatItems(messages),
+                        items = buildChatItems(messages, timeFormat),
                     )
                 }
             } catch (e: Throwable) {
@@ -738,7 +740,7 @@ class ChatViewModel(
                     it.copy(
                         loadingOlder = false,
                         endReached = page.isLast,
-                        items = buildChatItems(messages),
+                        items = buildChatItems(messages, timeFormat),
                     )
                 }
             } catch (e: Throwable) {
@@ -946,7 +948,7 @@ class ChatViewModel(
         // гасла бы в одном кадре, а сам ответ встал бы в следующем — между ними лента осталась бы
         // без обоих и подпрыгнула.
         _state.update { current ->
-            current.copy(items = buildChatItems(messages)).onLiveStream(incoming.stream)
+            current.copy(items = buildChatItems(messages, timeFormat)).onLiveStream(incoming.stream)
         }
         // Сообщение агента, пришедшее в чат на экране, уже прочитано — бейдж гасим сразу.
         // Свёрнутый чат (модель в back stack) остаётся непрочитанным до возврата на экран.
@@ -959,7 +961,7 @@ class ChatViewModel(
     }
 
     private fun publishItems() {
-        _state.update { it.copy(items = buildChatItems(messages)) }
+        _state.update { it.copy(items = buildChatItems(messages, timeFormat)) }
     }
 
     // ---------------------------------------------------------------- агент
@@ -1173,7 +1175,7 @@ class ChatViewModel(
         val localId = checkNotNull(prepared.optimistic.localId)
         messages = listOf(prepared.optimistic) + messages
         _state.update {
-            val sent = it.copy(sending = true, sendError = null, items = buildChatItems(messages))
+            val sent = it.copy(sending = true, sendError = null, items = buildChatItems(messages, timeFormat))
             if (fromComposer) sent.copy(input = "", attachments = emptyList()) else sent
         }
 

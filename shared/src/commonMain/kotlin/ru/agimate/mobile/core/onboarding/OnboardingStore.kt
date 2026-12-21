@@ -1,14 +1,12 @@
 package ru.agimate.mobile.core.onboarding
 
-import android.content.Context
-import androidx.core.content.edit
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import ru.agimate.mobile.core.di.ApplicationContext
+import ru.agimate.mobile.core.platform.SettingsStore
 
 /**
  * Видел ли человек рассказ о приложении.
@@ -19,21 +17,20 @@ import ru.agimate.mobile.core.di.ApplicationContext
  *
  * Хранилище обычное, не device-protected — в отличие от языка. Язык читается до первой
  * разблокировки, потому что уведомление поднимает процесс на запертом телефоне; интро же видит
- * только тот, кто уже смотрит на экран.
+ * только тот, кто уже смотрит на экран. Имена файла и ключа — часть формата хранения: прежний
+ * Android-код писал их в SharedPreferences, и после обновления отметка должна читаться там же.
  */
 @SingleIn(AppScope::class)
 class OnboardingStore @Inject constructor(
-    @ApplicationContext context: Context,
+    private val settings: SettingsStore,
 ) {
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    private val _seen = MutableStateFlow(prefs.getInt(KEY, 0) >= VERSION)
+    private val _seen = MutableStateFlow(settings.getInt(PREFS, KEY, 0) >= VERSION)
 
     /** `true` — рассказывать больше нечего, экран входа показывается сразу. */
     val seen: StateFlow<Boolean> = _seen.asStateFlow()
 
     fun markSeen() {
-        prefs.edit { putInt(KEY, VERSION) }
+        settings.putInt(PREFS, KEY, VERSION, sync = false)
         _seen.value = true
     }
 

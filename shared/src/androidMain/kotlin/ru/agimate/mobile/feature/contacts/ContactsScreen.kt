@@ -32,7 +32,7 @@ import ru.agimate.mobile.core.ui.components.EmptyState
 import ru.agimate.mobile.core.ui.components.ErrorState
 import ru.agimate.mobile.core.ui.components.PrimaryButton
 import ru.agimate.mobile.core.ui.components.Skeleton
-import ru.agimate.mobile.core.ui.format.TimeFormat
+import ru.agimate.mobile.core.ui.format.LocalTimeFormat
 import org.jetbrains.compose.resources.stringResource
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
@@ -242,6 +242,7 @@ private fun ContactRow(
     headModifier: Modifier,
 ) {
     val colors = AgiTheme.colors
+    val timeFormat = LocalTimeFormat.current
     val muted = !contact.enabled
 
     Row(
@@ -280,7 +281,7 @@ private fun ContactRow(
                     }
                     Spacer(Modifier.width(AgiTheme.spacing.sm))
                     Text(
-                        text = TimeFormat.listStamp(contact.lastActivityAt).resolve(),
+                        text = timeFormat.listStamp(contact.lastActivityAt).resolve(),
                         style = AgiTheme.typography.caption,
                         color = colors.textTertiary,
                     )

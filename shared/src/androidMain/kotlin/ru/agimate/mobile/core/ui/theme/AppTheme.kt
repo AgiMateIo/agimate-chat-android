@@ -2,32 +2,9 @@ package ru.agimate.mobile.core.ui.theme
 
 import android.content.Context
 import android.content.res.Configuration
-import org.jetbrains.compose.resources.StringResource
-import androidx.core.content.edit
-import ru.agimate.mobile.shared.generated.resources.*
 
 /**
- * Тема интерфейса.
- *
- * Состояний ровно три, как на вебе: без явного выбора приложение следует телефону, явный выбор
- * телефон перебивает. «Как в системе» — это отсутствие выбора, а не третье его значение.
- */
-enum class AppTheme(
-    /** `null` — «как в системе»: своего выбора нет, решает телефон. */
-    val tag: String?,
-    val titleRes: StringResource,
-) {
-    System(null, Res.string.theme_system),
-    Light("light", Res.string.theme_light),
-    Dark("dark", Res.string.theme_dark);
-
-    companion object {
-        fun of(tag: String?): AppTheme = entries.firstOrNull { it.tag != null && it.tag == tag } ?: System
-    }
-}
-
-/**
- * Хранение и применение выбранной темы.
+ * Применение выбранной темы к контексту.
  *
  * В отличие от языка, здесь развилки по версии Android нет и хранит выбор приложение. Языку она
  * нужна потому, что с Android 13 язык приложения стал состоянием системы и показывается в
@@ -44,24 +21,13 @@ enum class AppTheme(
  * только экраном запуска, и это отдельная работа.
  *
  * Объект, а не класс с внедрением: [applyTo] зовётся из `attachBaseContext`, то есть раньше, чем
- * создаётся граф и вызывается `Application.onCreate`.
+ * создаётся граф и вызывается `Application.onCreate`. Хранит и выдаёт выбор `ThemeController`;
+ * сюда доходит только применение уже сохранённого значения.
  */
 object AppThemes {
 
     private const val PREFS = "ui"
     private const val KEY = "theme"
-
-    fun current(context: Context): AppTheme =
-        AppTheme.of(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
-
-    /**
-     * Запоминает выбор. Возвращает `true` — экран надо пересоздать: конфигурация подменяется в
-     * `attachBaseContext`, то есть на следующем создании активности.
-     */
-    fun choose(context: Context, theme: AppTheme): Boolean {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, theme.tag) }
-        return true
-    }
 
     /**
      * Хранилище здесь обычное, не device-protected, — и это безопасно ровно потому, что зовут
@@ -69,7 +35,8 @@ object AppThemes {
      * нужна: его рисует система в своей.
      */
     fun applyTo(base: Context): Context {
-        val night = when (current(base)) {
+        val stored = base.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+        val night = when (AppTheme.of(stored)) {
             AppTheme.System -> return base
             AppTheme.Light -> Configuration.UI_MODE_NIGHT_NO
             AppTheme.Dark -> Configuration.UI_MODE_NIGHT_YES

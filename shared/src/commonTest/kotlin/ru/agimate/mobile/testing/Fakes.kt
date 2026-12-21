@@ -3,15 +3,21 @@ package ru.agimate.mobile.testing
 import kotlin.random.Random
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
 import okio.ByteString.Companion.toByteString
 import ru.agimate.mobile.core.platform.Crypto
 import ru.agimate.mobile.core.platform.LocaleProvider
 import ru.agimate.mobile.core.platform.Logger
 import ru.agimate.mobile.core.platform.NetworkMonitor
+import ru.agimate.mobile.core.platform.PlatformFormatters
 import ru.agimate.mobile.core.platform.SecretCipher
 import ru.agimate.mobile.core.platform.SettingsStore
+import kotlin.time.Instant
 
 /**
  * Общие фейки платформенных контрактов для тестов в `commonTest`.
@@ -142,12 +148,52 @@ class RecordingLogger : Logger {
 }
 
 /**
- * [LocaleProvider] с задаваемыми языками.
+ * [LocaleProvider] с задаваемыми языками и выбором в памяти.
  */
 class FakeLocaleProvider(
     override var preferredTag: String = "en",
     override var systemTags: List<String> = listOf("en"),
-) : LocaleProvider
+) : LocaleProvider {
+    override val selected = MutableStateFlow<String?>(null)
+
+    override fun choose(tag: String?): Boolean {
+        selected.value = tag
+        preferredTag = tag ?: preferredTag
+        return false
+    }
+
+    override fun sync() = Unit
+}
+
+/**
+ * [PlatformFormatters] без платформы: даты и время считаются через kotlinx-datetime в формате,
+ * одинаковом для всех локалей, а размер файла — в байтах. Нужен, чтобы проверять логику
+ * [ru.agimate.mobile.core.ui.format.TimeFormat] (сегодня/вчера, смещения GMT, форматы дат) без
+ * зависимости от правил форматирования конкретной платформы.
+ */
+class FakePlatformFormatters(
+    override var localeTag: String = "en",
+) : PlatformFormatters {
+
+    override fun timeOfDay(moment: Instant, zoneId: String, localeTag: String): String {
+        val local = moment.toLocalDateTime(TimeZone.of(zoneId))
+        return "${local.hour.pad2()}:${local.minute.pad2()}"
+    }
+
+    override fun fullDate(moment: Instant, zoneId: String, localeTag: String): String {
+        val date = moment.toLocalDateTime(TimeZone.of(zoneId)).date
+        return "${date.day.pad2()}.${date.month.number.pad2()}.${date.year}"
+    }
+
+    override fun dayAndMonth(moment: Instant, zoneId: String, localeTag: String): String {
+        val date = moment.toLocalDateTime(TimeZone.of(zoneId)).date
+        return "${date.day.pad2()}.${date.month.number.pad2()}"
+    }
+
+    override fun fileSize(bytes: Long): String = "$bytes B"
+
+    private fun Int.pad2(): String = toString().padStart(2, '0')
+}
 
 /**
  * [NetworkMonitor] с ручной эмиссией события «сеть появилась».

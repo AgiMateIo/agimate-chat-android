@@ -1,10 +1,10 @@
 package ru.agimate.mobile.feature.chat
 
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import ru.agimate.mobile.core.ui.format.TimeFormat
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageStream
-import java.time.ZoneId
-import kotlin.time.toJavaInstant
 
 /**
  * Собирает ленту: пузыри, строки прогресса и разделители дней.
@@ -22,7 +22,8 @@ import kotlin.time.toJavaInstant
  */
 fun buildChatItems(
     source: List<ChatMessage>,
-    zone: ZoneId = ZoneId.systemDefault(),
+    timeFormat: TimeFormat,
+    zone: TimeZone = TimeZone.currentSystemDefault(),
 ): List<ChatItem> {
     val messages = source.distinctByKey()
     val items = mutableListOf<ChatItem>()
@@ -38,14 +39,14 @@ fun buildChatItems(
         if (newest != null) {
             val older = messages.getOrNull(index + 1)?.createdAt
             val startsNewDay = older == null ||
-                older.toJavaInstant().atZone(zone).toLocalDate() != newest.toJavaInstant().atZone(zone).toLocalDate()
+                older.toLocalDateTime(zone).date != newest.toLocalDateTime(zone).date
             if (startsNewDay) {
                 items += ChatItem.DaySeparator(
                     // Ключ — по сообщению, над которым разделитель встал, а не по дате. Сообщение
                     // без `createdAt` разрывает ленту на «разные дни» посередине, и одна и та же
                     // дата даёт два разделителя, а на повторившемся ключе LazyColumn падает.
                     key = "d:${message.key}",
-                    label = TimeFormat.daySeparator(newest, zone),
+                    label = timeFormat.daySeparator(newest, zone),
                 )
             }
         }

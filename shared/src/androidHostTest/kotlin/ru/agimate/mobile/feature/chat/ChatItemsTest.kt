@@ -4,16 +4,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.datetime.TimeZone
+import ru.agimate.mobile.core.ui.format.TimeFormat
 import ru.agimate.mobile.data.views.ToolCallDescriptor
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageDirection
 import ru.agimate.mobile.data.webchat.MessageStream
+import ru.agimate.mobile.testing.FakePlatformFormatters
 import kotlin.time.Instant
-import java.time.ZoneOffset
 
 class ChatItemsTest {
 
-    private val zone = ZoneOffset.UTC
+    private val zone = TimeZone.UTC
+    private val timeFormat = TimeFormat(FakePlatformFormatters())
 
     private fun message(
         id: String,
@@ -50,7 +53,7 @@ class ChatItemsTest {
             message("ask", MessageStream.NONE, "2026-08-15T10:00:00Z"),
         )
 
-        val items = buildChatItems(feed, zone)
+        val items = buildChatItems(feed, timeFormat, zone)
 
         val progress = items.filterIsInstance<ChatItem.Progress>()
         assertEquals("каждая строка прогресса — свой элемент", listOf("p3", "p2", "p1"), progress.map { it.message.messageId })
@@ -73,7 +76,7 @@ class ChatItemsTest {
             message("p1", MessageStream.PROGRESS, "2026-08-15T10:04:00Z"),
         )
 
-        val items = buildChatItems(feed, zone)
+        val items = buildChatItems(feed, timeFormat, zone)
 
         assertEquals(
             listOf("p2", "p1"),
@@ -89,8 +92,8 @@ class ChatItemsTest {
             message("p0", MessageStream.PROGRESS, "2026-08-15T10:00:02Z"),
         )
 
-        val first = buildChatItems(feed, zone).map { it.key }
-        val second = buildChatItems(feed, zone).map { it.key }
+        val first = buildChatItems(feed, timeFormat, zone).map { it.key }
+        val second = buildChatItems(feed, timeFormat, zone).map { it.key }
 
         assertEquals(first, second)
         assertEquals(first.size, first.distinct().size)
@@ -104,7 +107,7 @@ class ChatItemsTest {
             message("yesterday-1", MessageStream.NONE, "2026-08-14T17:00:00Z"),
         )
 
-        val items = buildChatItems(feed, zone)
+        val items = buildChatItems(feed, timeFormat, zone)
         val keys = items.map { it.key }
 
         // Список рисуется перевёрнутым, поэтому «после» в массиве означает «выше» на экране.
@@ -122,7 +125,7 @@ class ChatItemsTest {
             message("p1", MessageStream.PROGRESS, "2026-08-14T23:59:00Z"),
         )
 
-        val keys = buildChatItems(feed, zone).map { it.key }
+        val keys = buildChatItems(feed, timeFormat, zone).map { it.key }
 
         assertEquals(listOf("p:p2", "d:p2", "p:p1", "d:p1"), keys)
     }
@@ -136,14 +139,14 @@ class ChatItemsTest {
             message("c", MessageStream.ANSWER, "2026-08-15T08:00:00Z"),
         )
 
-        val keys = buildChatItems(feed, zone).map { it.key }
+        val keys = buildChatItems(feed, timeFormat, zone).map { it.key }
 
         assertEquals("на повторившемся ключе LazyColumn падает", keys.size, keys.distinct().size)
     }
 
     @Test
     fun `empty feed produces no items`() {
-        assertTrue(buildChatItems(emptyList(), zone).isEmpty())
+        assertTrue(buildChatItems(emptyList(), timeFormat, zone).isEmpty())
     }
 
     /**
@@ -159,7 +162,7 @@ class ChatItemsTest {
             message("m-6", MessageStream.ANSWER, "2026-08-15T09:59:00Z"),
         )
 
-        val items = buildChatItems(feed, zone)
+        val items = buildChatItems(feed, timeFormat, zone)
         val keys = items.map { it.key }
 
         assertEquals(keys.size, keys.distinct().size)
@@ -179,7 +182,7 @@ class ChatItemsTest {
             message("ask", MessageStream.NONE, "2026-08-15T10:00:00Z"),
         )
 
-        val items = buildChatItems(feed, zone)
+        val items = buildChatItems(feed, timeFormat, zone)
 
         assertEquals(
             listOf("p1"),
@@ -225,7 +228,7 @@ class ChatItemsTest {
             message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:03Z"),
         )
 
-        val rows = buildChatRows(buildChatItems(feed, zone), InlineViewsState(), agentId = null)
+        val rows = buildChatRows(buildChatItems(feed, timeFormat, zone), InlineViewsState(), agentId = null)
 
         assertEquals(
             listOf(true, true, false, false),
@@ -244,7 +247,7 @@ class ChatItemsTest {
             message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:03Z", toolCallIds = listOf("c1")),
         )
 
-        val rows = buildChatRows(buildChatItems(feed, zone), InlineViewsState(), agentId = null)
+        val rows = buildChatRows(buildChatItems(feed, timeFormat, zone), InlineViewsState(), agentId = null)
 
         assertEquals(listOf(false, false, false), rows.map { (it as ChatRow.Message).tightBefore })
         assertEquals(12, rowTopGapDp(rows[0], isOldest = false))
@@ -258,7 +261,7 @@ class ChatItemsTest {
             message("a1", MessageStream.ANSWER, "2026-08-15T10:00:00Z"),
         )
 
-        val rows = buildChatRows(buildChatItems(feed, zone), InlineViewsState(), agentId = null)
+        val rows = buildChatRows(buildChatItems(feed, timeFormat, zone), InlineViewsState(), agentId = null)
 
         assertTrue(rows.all { (it as ChatRow.Message).tightBefore.not() })
         assertEquals(12, rowTopGapDp(rows[0], isOldest = false))
@@ -277,7 +280,7 @@ class ChatItemsTest {
             message("p1", MessageStream.PROGRESS, "2026-08-15T10:00:03Z"),
         )
 
-        val rows = buildChatRows(buildChatItems(feed, zone), InlineViewsState(), agentId = "a1")
+        val rows = buildChatRows(buildChatItems(feed, timeFormat, zone), InlineViewsState(), agentId = "a1")
 
         assertEquals(listOf("v:c1", "p:p2", "p:p1", "d:p1"), rows.map { it.key })
         assertEquals(2, rowTopGapDp(rows[0], isOldest = false))

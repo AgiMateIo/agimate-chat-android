@@ -13,12 +13,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ru.agimate.mobile.shared.generated.resources.*
-import ru.agimate.mobile.core.ui.format.TimeFormat
+import ru.agimate.mobile.core.ui.format.LocalTimeFormat
+import ru.agimate.mobile.core.ui.locale.LocalAppLocale
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 
 /**
@@ -45,7 +45,8 @@ private fun QuotaErrorBlock(
 ) {
     val danger = AgiTheme.colors.danger
     val note = danger.copy(alpha = 0.80f)
-    val locale = LocalConfiguration.current.locales[0]
+    val timeFormat = LocalTimeFormat.current
+    val localeTag = LocalAppLocale.current
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -59,7 +60,7 @@ private fun QuotaErrorBlock(
             Text(
                 text = stringResource(
                     Res.string.chat_error_quota_reset,
-                    TimeFormat.resetMoment(moment, locale = locale),
+                    timeFormat.resetMoment(moment, localeTag = localeTag),
                 ),
                 style = AgiTheme.typography.caption,
                 color = note,

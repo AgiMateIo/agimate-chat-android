@@ -7,34 +7,8 @@ import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import androidx.annotation.RequiresApi
-import org.jetbrains.compose.resources.StringResource
 import androidx.core.content.edit
-import ru.agimate.mobile.shared.generated.resources.*
 import java.util.Locale
-
-/**
- * Язык интерфейса.
- *
- * Список совпадает с `localeFilters` в `androidApp/build.gradle.kts` и с папками `values-*`: предлагать
- * язык, которого нет в ресурсах, значит обещать перевод, которого не существует.
- *
- * Названия языков не переводятся — язык называет себя сам. Человеку, открывшему список на языке,
- * которого он не понимает, «Английский» не поможет, а `English` поможет.
- */
-enum class AppLanguage(
-    /** BCP 47. `null` — «как в системе»: своего выбора нет, решает телефон. */
-    val tag: String?,
-    val titleRes: StringResource,
-) {
-    System(null, Res.string.language_system),
-    Russian("ru", Res.string.language_ru),
-    English("en", Res.string.language_en);
-
-    companion object {
-        fun of(tag: String?): AppLanguage =
-            entries.firstOrNull { it.tag != null && it.tag == tag } ?: System
-    }
-}
 
 /**
  * Хранение и применение выбранного языка.

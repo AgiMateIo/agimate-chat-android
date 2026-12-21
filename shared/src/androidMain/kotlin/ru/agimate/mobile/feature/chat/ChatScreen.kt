@@ -103,7 +103,7 @@ import ru.agimate.mobile.core.ui.components.RenameDialog
 import ru.agimate.mobile.core.ui.components.SecondaryButton
 import ru.agimate.mobile.core.ui.components.Skeleton
 import ru.agimate.mobile.core.ui.components.ViewerImage
-import ru.agimate.mobile.core.ui.format.TimeFormat
+import ru.agimate.mobile.core.ui.format.LocalTimeFormat
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.share.FileNotice
 import ru.agimate.mobile.core.ui.text.resolve
@@ -953,12 +953,13 @@ private fun ChatHeader(
     agentModifier: Modifier = Modifier,
 ) {
     val colors = AgiTheme.colors
+    val timeFormat = LocalTimeFormat.current
     var menuOpen by remember { mutableStateOf(false) }
 
     val closedAt = state.closedAt
     val baseTitle = state.sessionTitle ?: stringResource(Res.string.sessions_untitled)
     val closedSuffix = if (state.closed && closedAt != null) {
-        " · " + stringResource(Res.string.chat_header_closed, TimeFormat.shortDateTime(closedAt))
+        " · " + stringResource(Res.string.chat_header_closed, timeFormat.shortDateTime(closedAt))
     } else {
         ""
     }
@@ -1168,6 +1169,7 @@ private fun MessageBubble(
     modifier: Modifier = Modifier,
 ) {
     val colors = AgiTheme.colors
+    val timeFormat = LocalTimeFormat.current
     val own = message.isOwn
     val isError = message.stream == MessageStream.ERROR
     val text = message.text
@@ -1262,7 +1264,7 @@ private fun MessageBubble(
                             text = if (message.pending) {
                                 stringResource(Res.string.chat_message_sending)
                             } else {
-                                TimeFormat.messageStamp(message.createdAt)
+                                timeFormat.messageStamp(message.createdAt)
                             },
                             style = AgiTheme.typography.caption.copy(fontSize = 10.sp),
                             color = if (isError) {

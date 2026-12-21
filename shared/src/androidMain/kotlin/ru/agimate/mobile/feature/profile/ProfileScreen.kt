@@ -39,7 +39,7 @@ import ru.agimate.mobile.core.push.PushHealth
 import ru.agimate.mobile.core.ui.components.AgentAvatar
 import ru.agimate.mobile.core.ui.components.SecondaryButton
 import ru.agimate.mobile.core.ui.components.Skeleton
-import ru.agimate.mobile.core.ui.format.TimeFormat
+import ru.agimate.mobile.core.ui.format.LocalTimeFormat
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.backdrop
@@ -227,6 +227,7 @@ private fun pushNote(device: DeviceRow, health: PushHealth, systemAllowed: Boole
 @Composable
 private fun DeviceRowView(device: DeviceRow, pushNote: PushNote?, onRevoke: () -> Unit) {
     val colors = AgiTheme.colors
+    val timeFormat = LocalTimeFormat.current
 
     Row(
         modifier = Modifier
@@ -255,7 +256,7 @@ private fun DeviceRowView(device: DeviceRow, pushNote: PushNote?, onRevoke: () -
             Text(
                 text = stringResource(
                     if (device.web) Res.string.profile_kind_browser else Res.string.profile_kind_app
-                ) + " · " + TimeFormat.dateTime(device.lastSeen),
+                ) + " · " + timeFormat.dateTime(device.lastSeen),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
             )

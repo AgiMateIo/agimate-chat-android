@@ -31,7 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.draftLine
-import ru.agimate.mobile.core.ui.format.TimeFormat
+import ru.agimate.mobile.core.ui.format.LocalTimeFormat
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.data.drafts.Draft
@@ -55,6 +55,7 @@ fun SessionRow(
     showPreview: Boolean = true,
 ) {
     val colors = AgiTheme.colors
+    val timeFormat = LocalTimeFormat.current
     val shape = AgiTheme.shapes.control
     val unreadVisible = session.unreadCount > 0 && !isActive
     val dimming = (if (session.isClosed) 0.55f else 1f) * (if (enabled) 1f else 0.45f)
@@ -99,7 +100,7 @@ fun SessionRow(
             }
             Spacer(Modifier.width(AgiTheme.spacing.sm))
             Text(
-                text = TimeFormat.shortDateTime(session.lastActivityAt ?: session.createdAt),
+                text = timeFormat.shortDateTime(session.lastActivityAt ?: session.createdAt),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
             )

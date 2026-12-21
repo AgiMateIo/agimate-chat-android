@@ -1,6 +1,5 @@
 package ru.agimate.mobile.feature.files
 
-import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -41,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,7 +49,7 @@ import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.EmptyState
 import ru.agimate.mobile.core.ui.components.ErrorState
-import ru.agimate.mobile.core.ui.format.TimeFormat
+import ru.agimate.mobile.core.ui.format.LocalTimeFormat
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.backdrop
@@ -259,7 +257,7 @@ private fun FileRow(
     onClick: () -> Unit,
 ) {
     val colors = AgiTheme.colors
-    val context = LocalContext.current
+    val timeFormat = LocalTimeFormat.current
     var menuOpen by remember { mutableStateOf(false) }
 
     Row(
@@ -313,8 +311,8 @@ private fun FileRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     // Размер форматирует система: единицы измерения — тоже перевод.
-                    text = Formatter.formatShortFileSize(context, file.size) + " · " +
-                        TimeFormat.listStamp(file.createdAt).resolve(),
+                    text = timeFormat.fileSize(file.size) + " · " +
+                        timeFormat.listStamp(file.createdAt).resolve(),
                     style = AgiTheme.typography.caption,
                     color = colors.textTertiary,
                 )
