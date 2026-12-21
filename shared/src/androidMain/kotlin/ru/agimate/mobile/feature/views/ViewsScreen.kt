@@ -21,10 +21,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -39,6 +35,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
+import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.EmptyState
 import ru.agimate.mobile.core.ui.components.ErrorState
@@ -119,7 +116,7 @@ private fun ViewsHeader(agentName: String, onBack: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                imageVector = AgiIcons.ArrowBack,
                 contentDescription = stringResource(Res.string.action_back),
                 tint = AgiTheme.colors.textPrimary,
             )
@@ -240,7 +237,7 @@ private fun ViewCard(view: AgentView, onOpen: () -> Unit) {
         )
         IconButton(onClick = onOpen) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                imageVector = AgiIcons.OpenInNew,
                 contentDescription = stringResource(Res.string.views_open),
                 tint = colors.accent,
             )
@@ -266,7 +263,7 @@ private fun OpenedHeader(view: AgentView, onBack: () -> Unit, onReload: () -> Un
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                imageVector = AgiIcons.ArrowBack,
                 contentDescription = stringResource(Res.string.views_back),
                 tint = colors.textPrimary,
             )
@@ -298,7 +295,7 @@ private fun OpenedHeader(view: AgentView, onBack: () -> Unit, onReload: () -> Un
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Outlined.Refresh,
+                imageVector = AgiIcons.Refresh,
                 contentDescription = null,
                 tint = colors.accent,
                 modifier = Modifier.size(18.dp),

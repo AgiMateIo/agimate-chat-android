@@ -1,6 +1,5 @@
 package ru.agimate.mobile.core.ui.theme
 
-import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -10,17 +9,23 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import ru.agimate.mobile.core.platform.MotionScale
 import ru.agimate.mobile.design.AgimateTokens
 
 val LocalAgiColors = staticCompositionLocalOf { LightColors }
-val LocalAgiTypography = staticCompositionLocalOf { AgiTypographyDefaults }
+val LocalAgiTypography = staticCompositionLocalOf<AgiTypography> { error("AgiMateTheme не предоставлена") }
+
+/**
+ * Признак «уменьшить движение» из графа: [AgiMateTheme] кладёт его сюда, а экраны читают через
+ * [AgiTheme.reducedMotion]. Провайдер обязан быть выше темы — без него композиция падает сразу,
+ * а не молча анимирует вопреки просьбе человека.
+ */
+val LocalMotionScale = staticCompositionLocalOf<MotionScale> { error("MotionScale не предоставлен") }
 
 /**
  * Человек попросил систему не анимировать. Веб-аналог — `prefers-reduced-motion`; бренд-бук
@@ -99,17 +104,12 @@ fun AgiMateTheme(
     content: @Composable () -> Unit,
 ) {
     val colors = if (darkTheme) DarkColors else LightColors
-    val context = LocalContext.current
 
     // Настройку читаем один раз на композицию: она меняется в системных настройках, то есть с
     // уходом из приложения, а возврат пересоздаёт активность.
-    val reducedMotion = remember(context) {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        ) == 0f
-    }
+    val reducedMotion = LocalMotionScale.current.reducedMotion
+    val typography = rememberAgiTypography()
+    val materialTypography = rememberPlexMaterialTypography()
 
     // Material3-схема нужна компонентам из material3 (меню, диалоги, поля, индикаторы). Наши
     // токены здесь главные, и перекрыть надо **всё** семейство surfaceContainer*: у меню и
@@ -157,12 +157,12 @@ fun AgiMateTheme(
 
     CompositionLocalProvider(
         LocalAgiColors provides colors,
-        LocalAgiTypography provides AgiTypographyDefaults,
+        LocalAgiTypography provides typography,
         LocalReducedMotion provides reducedMotion,
     ) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = PlexMaterialTypography,
+            typography = materialTypography,
             content = content,
         )
     }

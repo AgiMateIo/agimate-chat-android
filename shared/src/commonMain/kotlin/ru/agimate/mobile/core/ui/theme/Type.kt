@@ -1,16 +1,21 @@
 package ru.agimate.mobile.core.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
-import ru.agimate.mobile.shared.R
+import org.jetbrains.compose.resources.Font
+import ru.agimate.mobile.shared.generated.resources.Res
+import ru.agimate.mobile.shared.generated.resources.ibm_plex_mono_var
+import ru.agimate.mobile.shared.generated.resources.ibm_plex_sans_var
+import ru.agimate.mobile.shared.generated.resources.ibm_plex_sans_var_italic
 
 /**
  * Одно семейство на всё, моноширинный — на данные: идентификаторы, время, объёмы. Моноширинный
@@ -23,16 +28,21 @@ import ru.agimate.mobile.shared.R
  *
  * Кириллица обязательна и в файлах есть: русский — основная локаль продукта, и подгружать её
  * отдельно, как это было на вебе, здесь неоткуда.
+ *
+ * Шрифт берётся из Compose Resources: загрузка асинхронная, поэтому `Font` — `@Composable`, а
+ * собранные из него семейства запоминаются, чтобы не пересоздавать их на каждый рекомпозицию.
  */
-private fun sans(weight: FontWeight, italic: Boolean = false) = Font(
-    resId = if (italic) R.font.ibm_plex_sans_var_italic else R.font.ibm_plex_sans_var,
+@Composable
+private fun plexSans(weight: FontWeight, italic: Boolean = false) = Font(
+    resource = if (italic) Res.font.ibm_plex_sans_var_italic else Res.font.ibm_plex_sans_var,
     weight = weight,
     style = if (italic) FontStyle.Italic else FontStyle.Normal,
     variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
 )
 
-private fun mono(weight: FontWeight) = Font(
-    resId = R.font.ibm_plex_mono_var,
+@Composable
+private fun plexMono(weight: FontWeight) = Font(
+    resource = Res.font.ibm_plex_mono_var,
     weight = weight,
     variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
 )
@@ -41,19 +51,27 @@ private fun mono(weight: FontWeight) = Font(
  * Настоящий курсив, а не синтетический наклон: разметка чата курсив использует, и подставленный
  * наклон был бы виден.
  */
-val PlexSans = FontFamily(
-    sans(FontWeight.Normal),
-    sans(FontWeight.Medium),
-    sans(FontWeight.SemiBold),
-    sans(FontWeight.Normal, italic = true),
-    sans(FontWeight.Medium, italic = true),
-    sans(FontWeight.SemiBold, italic = true),
-)
+@Composable
+fun rememberPlexSans(): FontFamily {
+    val normal = plexSans(FontWeight.Normal)
+    val medium = plexSans(FontWeight.Medium)
+    val semiBold = plexSans(FontWeight.SemiBold)
+    val normalItalic = plexSans(FontWeight.Normal, italic = true)
+    val mediumItalic = plexSans(FontWeight.Medium, italic = true)
+    val semiBoldItalic = plexSans(FontWeight.SemiBold, italic = true)
+    return remember(normal, medium, semiBold, normalItalic, mediumItalic, semiBoldItalic) {
+        FontFamily(normal, medium, semiBold, normalItalic, mediumItalic, semiBoldItalic)
+    }
+}
 
-val PlexMono = FontFamily(
-    mono(FontWeight.Normal),
-    mono(FontWeight.Medium),
-)
+@Composable
+fun rememberPlexMono(): FontFamily {
+    val normal = plexMono(FontWeight.Normal)
+    val medium = plexMono(FontWeight.Medium)
+    return remember(normal, medium) {
+        FontFamily(normal, medium)
+    }
+}
 
 /**
  * Шкала намеренно короткая: у мессенджера мало разных ролей текста, а лишние размеры разъезжаются
@@ -86,9 +104,16 @@ private val trim = LineHeightStyle(
     trim = LineHeightStyle.Trim.None,
 )
 
-val AgiTypographyDefaults = AgiTypography(
+@Composable
+fun rememberAgiTypography(): AgiTypography {
+    val sans = rememberPlexSans()
+    val mono = rememberPlexMono()
+    return remember(sans, mono) { agiTypography(sans, mono) }
+}
+
+private fun agiTypography(sans: FontFamily, mono: FontFamily): AgiTypography = AgiTypography(
     title = TextStyle(
-        fontFamily = PlexSans,
+        fontFamily = sans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
@@ -96,7 +121,7 @@ val AgiTypographyDefaults = AgiTypography(
         lineHeightStyle = trim,
     ),
     subtitle = TextStyle(
-        fontFamily = PlexSans,
+        fontFamily = sans,
         fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         lineHeight = 21.sp,
@@ -104,35 +129,35 @@ val AgiTypographyDefaults = AgiTypography(
         lineHeightStyle = trim,
     ),
     body = TextStyle(
-        fontFamily = PlexSans,
+        fontFamily = sans,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 23.sp,
         lineHeightStyle = trim,
     ),
     secondary = TextStyle(
-        fontFamily = PlexSans,
+        fontFamily = sans,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 19.sp,
         lineHeightStyle = trim,
     ),
     caption = TextStyle(
-        fontFamily = PlexSans,
+        fontFamily = sans,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 15.sp,
         lineHeightStyle = trim,
     ),
     action = TextStyle(
-        fontFamily = PlexSans,
+        fontFamily = sans,
         fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         lineHeight = 20.sp,
         lineHeightStyle = trim,
     ),
     mono = TextStyle(
-        fontFamily = PlexMono,
+        fontFamily = mono,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
@@ -145,22 +170,26 @@ val AgiTypographyDefaults = AgiTypography(
  * дефолтная шкала Material собрана на системной гарнитуре; без этой подмены половина интерфейса
  * набралась бы не тем шрифтом, который объявлен. Ровно эта ошибка полгода жила на вебе.
  */
-private fun withPlex(base: Typography): Typography = Typography(
-    displayLarge = base.displayLarge.copy(fontFamily = PlexSans),
-    displayMedium = base.displayMedium.copy(fontFamily = PlexSans),
-    displaySmall = base.displaySmall.copy(fontFamily = PlexSans),
-    headlineLarge = base.headlineLarge.copy(fontFamily = PlexSans),
-    headlineMedium = base.headlineMedium.copy(fontFamily = PlexSans),
-    headlineSmall = base.headlineSmall.copy(fontFamily = PlexSans),
-    titleLarge = base.titleLarge.copy(fontFamily = PlexSans),
-    titleMedium = base.titleMedium.copy(fontFamily = PlexSans),
-    titleSmall = base.titleSmall.copy(fontFamily = PlexSans),
-    bodyLarge = base.bodyLarge.copy(fontFamily = PlexSans),
-    bodyMedium = base.bodyMedium.copy(fontFamily = PlexSans),
-    bodySmall = base.bodySmall.copy(fontFamily = PlexSans),
-    labelLarge = base.labelLarge.copy(fontFamily = PlexSans),
-    labelMedium = base.labelMedium.copy(fontFamily = PlexSans),
-    labelSmall = base.labelSmall.copy(fontFamily = PlexSans),
-)
+@Composable
+fun rememberPlexMaterialTypography(): Typography {
+    val sans = rememberPlexSans()
+    return remember(sans) { withPlex(Typography(), sans) }
+}
 
-val PlexMaterialTypography: Typography = withPlex(Typography())
+private fun withPlex(base: Typography, sans: FontFamily): Typography = Typography(
+    displayLarge = base.displayLarge.copy(fontFamily = sans),
+    displayMedium = base.displayMedium.copy(fontFamily = sans),
+    displaySmall = base.displaySmall.copy(fontFamily = sans),
+    headlineLarge = base.headlineLarge.copy(fontFamily = sans),
+    headlineMedium = base.headlineMedium.copy(fontFamily = sans),
+    headlineSmall = base.headlineSmall.copy(fontFamily = sans),
+    titleLarge = base.titleLarge.copy(fontFamily = sans),
+    titleMedium = base.titleMedium.copy(fontFamily = sans),
+    titleSmall = base.titleSmall.copy(fontFamily = sans),
+    bodyLarge = base.bodyLarge.copy(fontFamily = sans),
+    bodyMedium = base.bodyMedium.copy(fontFamily = sans),
+    bodySmall = base.bodySmall.copy(fontFamily = sans),
+    labelLarge = base.labelLarge.copy(fontFamily = sans),
+    labelMedium = base.labelMedium.copy(fontFamily = sans),
+    labelSmall = base.labelSmall.copy(fontFamily = sans),
+)

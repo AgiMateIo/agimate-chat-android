@@ -24,11 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -52,6 +47,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.EmptyState
 import ru.agimate.mobile.core.ui.components.ErrorState
@@ -191,7 +187,7 @@ private fun FilesHeader(query: String, onBack: () -> Unit, onQueryChange: (Strin
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                    imageVector = AgiIcons.ArrowBack,
                     contentDescription = stringResource(Res.string.action_back),
                     tint = colors.textPrimary,
                 )
@@ -220,7 +216,7 @@ private fun FilesHeader(query: String, onBack: () -> Unit, onQueryChange: (Strin
             },
             leadingIcon = {
                 Icon(
-                    imageVector = Icons.Outlined.Search,
+                    imageVector = AgiIcons.Search,
                     contentDescription = null,
                     tint = colors.textTertiary,
                 )
@@ -280,7 +276,7 @@ private fun FileRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Outlined.AttachFile,
+                imageVector = AgiIcons.AttachFile,
                 contentDescription = null,
                 tint = colors.textTertiary,
                 modifier = Modifier.size(18.dp),
@@ -341,7 +337,7 @@ private fun FileRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.MoreVert,
+                    imageVector = AgiIcons.MoreVert,
                     contentDescription = stringResource(Res.string.action_more),
                     tint = colors.textSecondary,
                 )

@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.data.agents.Starter
@@ -141,7 +140,7 @@ private fun StarterCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.VisibilityOff,
+                    imageVector = AgiIcons.VisibilityOff,
                     contentDescription = stringResource(Res.string.chat_starter_hide),
                     tint = if (enabled) colors.textTertiary else colors.textTertiary.copy(alpha = 0.5f),
                     modifier = Modifier.size(16.dp),

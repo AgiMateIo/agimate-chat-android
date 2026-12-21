@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -44,6 +40,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import kotlin.math.max
 import kotlin.math.min
+import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 
@@ -180,10 +177,10 @@ fun ImageViewer(
         ) {
             // Действия появляются вместе с картинкой: сохранять и отправлять нечего, пока её нет.
             if (ready) {
-                ViewerAction(Icons.Outlined.Download, Res.string.action_save, colors.scrim, onSave)
-                ViewerAction(Icons.Outlined.Share, Res.string.action_share, colors.scrim, onShare)
+                ViewerAction(AgiIcons.Download, Res.string.action_save, colors.scrim, onSave)
+                ViewerAction(AgiIcons.Share, Res.string.action_share, colors.scrim, onShare)
             }
-            ViewerAction(Icons.Outlined.Close, Res.string.action_close, colors.scrim, onClose)
+            ViewerAction(AgiIcons.Close, Res.string.action_close, colors.scrim, onClose)
         }
 
         if (status != null) {

@@ -37,7 +37,8 @@ fun viewHostContext(colors: AgiColors, locale: String): ViewHostContext = ViewHo
  * Альфа отбрасывается намеренно: переменная задаёт краску, а прозрачность — свойство конкретного
  * слоя. Попади альфа в чужую страницу, та получила бы влияние на композицию, о котором не просила.
  */
-fun Color.toCssHex(): String = "#%06X".format(0xFFFFFF and toArgb())
+fun Color.toCssHex(): String =
+    "#" + (0xFFFFFF and toArgb()).toString(16).padStart(6, '0').uppercase()
 
 /**
  * Семейства шрифтов в айдентике нет — интерфейс набран системным шрифтом. Стек повторяет

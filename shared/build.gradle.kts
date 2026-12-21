@@ -9,10 +9,10 @@ plugins {
     alias(libs.plugins.metro)
 }
 
-// BOM объявляется один раз: `platform(...)` — метод DependencyHandler, а в source set dependencies его нет.
-val composeBom = project.dependencies.platform(libs.androidx.compose.bom)
-
 kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
     android {
         namespace = "ru.agimate.mobile.shared"
         compileSdk { version = release(37) { minorApiLevel = 1 } }
@@ -34,7 +34,16 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.animation)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.material3)
             implementation(libs.compose.components.resources)
+            implementation(libs.lifecycle.runtime.compose.kmp)
+            implementation(libs.lifecycle.viewmodel.compose.kmp)
+            implementation(libs.lifecycle.viewmodel.savedstate.kmp)
+            implementation(libs.navigation.compose.kmp)
+            implementation(libs.navigationevent.compose)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.datetime)
@@ -43,31 +52,22 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.kotlinx.atomicfu)
             implementation(libs.metro.runtime)
+            implementation(libs.metro.viewmodel.compose)
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor3)
+            implementation(libs.markdown.renderer)
+            implementation(libs.markdown.renderer.m3)
         }
         androidMain.dependencies {
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.lifecycle.runtime.ktx)
-            implementation(libs.androidx.lifecycle.runtime.compose)
-            implementation(libs.androidx.lifecycle.viewmodel.compose)
-            implementation(composeBom)
-            implementation(libs.androidx.compose.ui)
-            implementation(libs.androidx.compose.ui.graphics)
-            implementation(libs.androidx.compose.ui.tooling.preview)
-            implementation(libs.androidx.compose.material3)
-            implementation(libs.androidx.compose.material.icons.extended)
-            implementation(libs.androidx.navigation.compose)
             implementation(libs.androidx.browser)
             implementation(libs.androidx.webkit)
-            implementation(libs.metro.viewmodel.compose)
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.centrifuge)
             implementation(libs.ktor.client.okhttp)
-            implementation(libs.coil.compose)
-            implementation(libs.coil.network.okhttp)
-            implementation(libs.markdown.renderer)
-            implementation(libs.markdown.renderer.m3)
             implementation(libs.rustore.universalpush)
             implementation(libs.rustore.universalrustore)
             implementation(libs.rustore.universalfcm)
@@ -76,6 +76,7 @@ kotlin {
         }
         getByName("desktopMain").dependencies {
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.kotlinx.coroutines.swing)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)

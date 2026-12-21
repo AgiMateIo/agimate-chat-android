@@ -23,10 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -46,6 +42,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.locale.AppLanguage
 import ru.agimate.mobile.core.ui.locale.AppLanguages
@@ -98,7 +95,7 @@ fun SettingsScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                    imageVector = AgiIcons.ArrowBack,
                     contentDescription = stringResource(Res.string.action_back),
                     tint = colors.textPrimary,
                 )
@@ -252,7 +249,7 @@ private fun <T> ChoicePicker(
                 modifier = Modifier.weight(1f),
             )
             Icon(
-                imageVector = Icons.Outlined.ExpandMore,
+                imageVector = AgiIcons.ExpandMore,
                 contentDescription = null,
                 tint = colors.textSecondary,
                 modifier = Modifier.size(18.dp),
@@ -273,7 +270,7 @@ private fun <T> ChoicePicker(
                         // на чём человек стоит сейчас.
                         if (entry == current) {
                             Icon(
-                                imageVector = Icons.Outlined.Check,
+                                imageVector = AgiIcons.Check,
                                 contentDescription = null,
                                 tint = colors.accent,
                                 modifier = Modifier.size(18.dp),

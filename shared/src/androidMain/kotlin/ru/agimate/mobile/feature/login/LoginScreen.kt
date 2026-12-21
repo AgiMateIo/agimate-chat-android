@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -39,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ru.agimate.mobile.LoginPhase
 import ru.agimate.mobile.LoginUiState
+import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.auth.AuthProvider
 import ru.agimate.mobile.core.ui.components.AuthField
@@ -257,7 +255,7 @@ fun LoginScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                    imageVector = AgiIcons.KeyboardArrowLeft,
                     contentDescription = null,
                     tint = colors.textSecondary,
                     modifier = Modifier.size(20.dp),
@@ -278,7 +276,7 @@ fun LoginScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Settings,
+                    imageVector = AgiIcons.Settings,
                     contentDescription = stringResource(Res.string.settings_title),
                     tint = colors.textSecondary,
                     modifier = Modifier.size(22.dp),

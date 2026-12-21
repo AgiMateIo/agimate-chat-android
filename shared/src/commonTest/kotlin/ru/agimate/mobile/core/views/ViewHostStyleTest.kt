@@ -1,9 +1,9 @@
 package ru.agimate.mobile.core.views
 
 import androidx.compose.ui.graphics.Color
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import ru.agimate.mobile.core.ui.theme.AgiColors
 import ru.agimate.mobile.core.ui.theme.DarkColors
 import ru.agimate.mobile.core.ui.theme.LightColors
@@ -46,9 +46,9 @@ class ViewHostStyleTest {
         listOf(LightColors, DarkColors).forEach { colors ->
             val values = viewHostContext(colors, locale = "ru").variables
                 .filterKeys { it.startsWith("--color-") }
-            assertEquals("every color role is exposed", 9, values.size)
+            assertEquals(9, values.size, "every color role is exposed")
             values.forEach { (name, value) ->
-                assertTrue("$name is not hex: $value", hexColor.matches(value))
+                assertTrue(hexColor.matches(value), "$name is not hex: $value")
             }
         }
     }

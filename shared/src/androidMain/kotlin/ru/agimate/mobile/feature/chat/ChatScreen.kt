@@ -46,21 +46,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.BrokenImage
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material.icons.outlined.Window
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -107,6 +92,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import kotlinx.serialization.json.JsonObject
+import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.realtime.RealtimeStatus
 import ru.agimate.mobile.core.ui.components.AgentAvatar
@@ -810,7 +796,7 @@ private fun InlineViewCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Outlined.Window,
+                imageVector = AgiIcons.Window,
                 contentDescription = null,
                 tint = colors.textTertiary,
                 modifier = Modifier.size(18.dp),
@@ -832,7 +818,7 @@ private fun InlineViewCard(
                 color = colors.textTertiary,
             )
             Icon(
-                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                imageVector = if (expanded) AgiIcons.ExpandLess else AgiIcons.ExpandMore,
                 contentDescription = null,
                 tint = colors.textTertiary,
                 modifier = Modifier.size(18.dp),
@@ -841,7 +827,7 @@ private fun InlineViewCard(
             // а карточка под ним остаётся свёрнутой.
             IconButton(onClick = onFullScreen) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                    imageVector = AgiIcons.OpenInNew,
                     contentDescription = stringResource(Res.string.chat_view_full_screen),
                     tint = colors.textTertiary,
                 )
@@ -994,7 +980,7 @@ private fun ChatHeader(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                imageVector = AgiIcons.ArrowBack,
                 contentDescription = stringResource(Res.string.action_back),
                 tint = if (state.sending) colors.textTertiary else colors.textPrimary,
             )
@@ -1051,7 +1037,7 @@ private fun ChatHeader(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Menu,
+                    imageVector = AgiIcons.Menu,
                     contentDescription = stringResource(Res.string.chat_menu),
                     tint = colors.textPrimary,
                 )
@@ -1084,7 +1070,7 @@ private fun ChatHeader(
                     trailingIcon = if (drawerOpen) {
                         {
                             Icon(
-                                imageVector = Icons.Outlined.Check,
+                                imageVector = AgiIcons.Check,
                                 contentDescription = null,
                                 tint = colors.accent,
                             )
@@ -1426,7 +1412,7 @@ private fun AttachmentView(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.BrokenImage,
+                            imageVector = AgiIcons.BrokenImage,
                             contentDescription = stringResource(Res.string.viewer_load_failed),
                             tint = colors.textTertiary,
                             modifier = Modifier.size(28.dp),
@@ -1466,7 +1452,7 @@ private fun AttachmentView(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.AttachFile,
+                    imageVector = AgiIcons.AttachFile,
                     contentDescription = null,
                     tint = colors.textSecondary,
                     modifier = Modifier.size(18.dp),
@@ -1534,7 +1520,7 @@ private fun ProgressRow(item: ChatItem.Progress, modifier: Modifier = Modifier) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Outlined.Settings,
+            imageVector = AgiIcons.Settings,
             contentDescription = null,
             tint = colors.textSecondary,
             modifier = Modifier.size(14.dp),
@@ -1819,7 +1805,7 @@ private fun Composer(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Add,
+                                imageVector = AgiIcons.Add,
                                 contentDescription = stringResource(Res.string.cd_attach_file),
                                 tint = if (state.sending) colors.textTertiary else colors.textSecondary,
                             )
@@ -1896,7 +1882,7 @@ private fun Composer(
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Send,
+                                imageVector = AgiIcons.Send,
                                 contentDescription = stringResource(Res.string.cd_send),
                                 tint = if (state.canSend) colors.onAction else colors.textTertiary,
                                 modifier = Modifier.size(20.dp),
@@ -1927,7 +1913,7 @@ private fun StopAction(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Outlined.Stop,
+            imageVector = AgiIcons.Stop,
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(18.dp),
@@ -2014,7 +2000,7 @@ private fun PendingAttachmentChip(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Outlined.Close,
+                imageVector = AgiIcons.Close,
                 contentDescription = stringResource(Res.string.cd_remove),
                 tint = if (removeEnabled) colors.textSecondary else colors.textTertiary,
                 modifier = Modifier.size(16.dp),

@@ -16,10 +16,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.PersonOutline
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -38,6 +34,7 @@ import ru.agimate.mobile.core.ui.components.PrimaryButton
 import ru.agimate.mobile.core.ui.components.Skeleton
 import ru.agimate.mobile.core.ui.format.TimeFormat
 import org.jetbrains.compose.resources.stringResource
+import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
@@ -160,7 +157,7 @@ private fun ContactsHeader(
             )
             HeaderAction(onClick = onCreateAgent) {
                 Icon(
-                    imageVector = Icons.Outlined.Add,
+                    imageVector = AgiIcons.Add,
                     contentDescription = stringResource(Res.string.contacts_create),
                     tint = colors.textPrimary,
                 )
@@ -168,7 +165,7 @@ private fun ContactsHeader(
             Spacer(Modifier.width(AgiTheme.spacing.xs))
             HeaderAction(onClick = onProfile) {
                 Icon(
-                    imageVector = Icons.Outlined.PersonOutline,
+                    imageVector = AgiIcons.PersonOutline,
                     contentDescription = stringResource(Res.string.action_profile),
                     tint = colors.textPrimary,
                 )
@@ -191,7 +188,7 @@ private fun ContactsHeader(
             },
             leadingIcon = {
                 Icon(
-                    imageVector = Icons.Outlined.Search,
+                    imageVector = AgiIcons.Search,
                     contentDescription = null,
                     tint = colors.textTertiary,
                 )

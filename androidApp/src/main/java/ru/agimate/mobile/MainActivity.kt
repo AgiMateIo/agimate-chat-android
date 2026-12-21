@@ -24,6 +24,7 @@ import ru.agimate.mobile.core.ui.theme.AgiMateTheme
 import ru.agimate.mobile.core.ui.theme.AppThemes
 import ru.agimate.mobile.core.ui.theme.DarkColors
 import ru.agimate.mobile.core.ui.theme.LightColors
+import ru.agimate.mobile.core.ui.theme.LocalMotionScale
 import ru.agimate.mobile.navigation.AppRoot
 
 class MainActivity : ComponentActivity() {
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalMetroViewModelFactory provides host.graph.metroViewModelFactory,
                 LocalAppConfig provides host.config,
+                LocalMotionScale provides host.graph.motionScale,
             ) {
                 AgiMateTheme {
                     val session by viewModel.session.collectAsStateWithLifecycle()
