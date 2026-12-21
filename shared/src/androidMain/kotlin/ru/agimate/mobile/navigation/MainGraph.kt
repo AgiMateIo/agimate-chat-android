@@ -4,8 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
@@ -49,17 +47,17 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ru.agimate.mobile.core.auth.CustomTabs
 import ru.agimate.mobile.core.platform.LocalAppConfig
+import ru.agimate.mobile.core.platform.rememberFilePicker
 import ru.agimate.mobile.core.platform.rememberNotificationPermission
+import ru.agimate.mobile.core.platform.rememberPhotoPicker
 import ru.agimate.mobile.core.platform.rememberSaveGate
 import ru.agimate.mobile.core.push.PushChatTarget
-import ru.agimate.mobile.core.share.rememberPhotoCapture
 import ru.agimate.mobile.core.ui.AgiBackHandler
 import ru.agimate.mobile.core.ui.locale.LocalAppLocale
 import ru.agimate.mobile.core.ui.theme.AgiMotion
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.data.files.StoredFile
 import ru.agimate.mobile.feature.authmethods.AuthMethodsScreen
-import ru.agimate.mobile.feature.chat.ChatEffect
 import ru.agimate.mobile.feature.chat.ChatScreen
 import ru.agimate.mobile.feature.chat.ChatViewModel
 import ru.agimate.mobile.feature.chat.MessageActions
@@ -69,7 +67,6 @@ import ru.agimate.mobile.feature.contacts.ContactsViewModel
 import ru.agimate.mobile.feature.createagent.CreateAgentScreen
 import ru.agimate.mobile.feature.createagent.CreateAgentViewModel
 import ru.agimate.mobile.feature.files.FileActions
-import ru.agimate.mobile.feature.files.FilesEffect
 import ru.agimate.mobile.feature.files.FilesScope
 import ru.agimate.mobile.feature.files.FilesScreen
 import ru.agimate.mobile.feature.files.FilesViewModel
@@ -303,30 +300,20 @@ fun MainGraph(
                 // уже жалко.
                 LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.persistDraft() }
 
-                val picker = rememberLauncherForActivityResult(
-                    ActivityResultContracts.OpenMultipleDocuments()
-                ) { uris -> if (uris.isNotEmpty()) viewModel.addAttachments(uris) }
+                // Файлы и снимки приходят уже источниками загрузки: платформенный адрес остаётся
+                // внутри пикера, а до ViewModel доезжает общий `UploadSource`.
+                val picker = rememberFilePicker { sources -> viewModel.addAttachments(sources) }
 
                 // Снимок камерой — такой же источник вложения, как диск: дальше по конвейеру едет
-                // обычный content-адрес, и загрузке всё равно, откуда он взялся.
-                val camera = rememberPhotoCapture(
+                // обычный `UploadSource`, и загрузке всё равно, откуда он взялся.
+                val camera = rememberPhotoPicker(
                     onFailed = viewModel::onPhotoFailed,
-                    onPhoto = { uri -> viewModel.addAttachments(listOf(uri)) },
+                    onPhoto = { source -> viewModel.addAttachments(listOf(source)) },
                 )
 
-                // Диалог «поделиться» и открытие файла чужим приложением запускает экран: ViewModel
-                // собирает интент, но `startActivity` нужен контекст, и держать его во ViewModel
-                // значит держать там же утёкшую Activity.
                 val context = LocalContext.current
                 val siteOrigin = LocalAppConfig.current.siteOrigin
                 val language = LocalAppLocale.current
-                LaunchedEffect(viewModel) {
-                    viewModel.effects.collect { effect ->
-                        when (effect) {
-                            is ChatEffect.Launch -> context.startActivity(effect.intent)
-                        }
-                    }
-                }
 
                 // До Android 10 сохранение требует разрешения, и спросить его может только экран.
                 val save = rememberSaveGate(onDenied = viewModel::onSaveDenied)
@@ -415,7 +402,7 @@ fun MainGraph(
                     onInputChange = viewModel::onInputChange,
                     onSend = viewModel::send,
                     onStop = viewModel::stop,
-                    onAttachFile = { picker.launch(arrayOf("*/*")) },
+                    onAttachFile = picker,
                     onTakePhoto = camera,
                     onRemoveAttachment = viewModel::removeAttachment,
                     onLoadOlder = viewModel::loadOlder,
@@ -600,7 +587,7 @@ fun MainGraph(
 }
 
 /**
- * Экран файлов со всей обвязкой: запуск чужого приложения, разрешение на память, действия строки.
+ * Экран файлов со всей обвязкой: разрешение на память и действия строки.
  * Общий для двух мест, откуда он открывается, — иначе обвязку пришлось бы писать дважды.
  *
  * Область передаётся вызовом, а не берётся из аргументов маршрута: внутри переписки экран
@@ -617,15 +604,6 @@ private fun Files(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(viewModel, scope) { viewModel.scope(scope) }
-
-    val context = LocalContext.current
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                is FilesEffect.Launch -> context.startActivity(effect.intent)
-            }
-        }
-    }
 
     val save = rememberSaveGate(onDenied = viewModel::onSaveDenied)
     val actions = remember(viewModel, save) {

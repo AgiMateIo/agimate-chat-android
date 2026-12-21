@@ -23,51 +23,30 @@ import org.jetbrains.compose.resources.getString
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.files.FileDownloader
+import ru.agimate.mobile.core.files.FileStore
 import ru.agimate.mobile.core.network.ApiException
-import ru.agimate.mobile.core.platform.FileCache
+import ru.agimate.mobile.core.platform.CachedFile
 import ru.agimate.mobile.core.ui.text.uiText
 import java.io.File
 
-/** Файл вложения так, как его видит скачивание: готовый адрес, имя и тип. */
-data class RemoteFile(
-    /** Идентификатор файла на сервере — им же назван каталог в кэше. */
-    val id: String?,
-    val url: String,
-    val name: String?,
-    val mime: String?,
-    /**
-     * Версия содержимого. У вложения переписки она известна; листинг файлов её не отдаёт, и тогда
-     * версию называет сама ссылка — она подписана на одну версию.
-     */
-    val version: Int? = null,
-) {
-    val isImage: Boolean get() = mime?.startsWith("image/") == true
-}
-
-/** Куда лёг сохранённый файл — это же и говорим человеку. */
-enum class SavedTo { GALLERY, DOWNLOADS }
+/**
+ * Закэшированный файл Android: `content://`-адрес `FileProvider`, по которому чужое приложение
+ * читает копию из нашего кэша.
+ */
+class AndroidCachedFile(val uri: Uri) : CachedFile
 
 /**
- * Скачивание вложения: во временный файл, чтобы отдать другому приложению, или в общую память,
- * чтобы файл остался у человека.
- *
- * Сохранённый файл кладётся в общую память, а не в песочницу приложения: смысл «сохранить» ровно в
- * том, чтобы файл пережил удаление приложения и нашёлся галереей и файловым менеджером.
+ * Android-реализация [FileStore]: кэш в `cacheDir` за `FileProvider` и сохранение в общую память
+ * через MediaStore (или каталоги на старых версиях).
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class FileStore @Inject constructor(
+class AndroidFileStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val downloader: FileDownloader,
-) : FileCache {
+) : FileStore {
 
-    /**
-     * Копия файла в кэше и адрес к ней для чужого приложения.
-     *
-     * Отдать наружу исходную ссылку нельзя: она подписана, живёт пятнадцать минут и ведёт в наш
-     * контур — чужому приложению нужен файл, а не право сходить за ним от нашего имени.
-     */
-    suspend fun cache(file: RemoteFile): Uri = withContext(Dispatchers.IO) {
+    override suspend fun cache(file: RemoteFile): CachedFile = withContext(Dispatchers.IO) {
         val shared = File(context.cacheDir, SHARED_DIR)
         prune(shared)
 
@@ -95,11 +74,10 @@ class FileStore @Inject constructor(
             }
         }
 
-        FileProvider.getUriForFile(context, authority, target)
+        AndroidCachedFile(FileProvider.getUriForFile(context, authority, target))
     }
 
-    /** Сохранение в общую память: картинки — в галерею, остальное — в «Загрузки». */
-    suspend fun save(file: RemoteFile): SavedTo = withContext(Dispatchers.IO) {
+    override suspend fun save(file: RemoteFile): SavedTo = withContext(Dispatchers.IO) {
         val name = diskName(file)
         val where = if (file.isImage) SavedTo.GALLERY else SavedTo.DOWNLOADS
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

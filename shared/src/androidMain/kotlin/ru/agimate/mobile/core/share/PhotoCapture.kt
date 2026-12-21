@@ -121,7 +121,7 @@ private fun Context.hasBytes(uri: Uri): Boolean = runCatching {
  *
  * Удалять свой файл сразу после отправки нельзя: вложение висит в поле ввода, пока сообщение не
  * ушло, и адрес ему нужен всё это время. Поэтому по возрасту и при следующем снимке — так же, как
- * [FileStore] чистит отданное наружу.
+ * [ru.agimate.mobile.core.files.FileStore] чистит отданное наружу.
  */
 private fun prunePhotos(dir: File) {
     val deadline = System.currentTimeMillis() - PHOTO_TTL_MILLIS
@@ -130,7 +130,7 @@ private fun prunePhotos(dir: File) {
 
 /**
  * Подкаталог кэша под снимки. Он же объявлен в `res/xml/file_paths.xml` и стирается при выходе —
- * см. [FileStore.clear].
+ * см. [ru.agimate.mobile.core.platform.FileCache.clear].
  */
 internal const val CAMERA_DIR = "camera"
 

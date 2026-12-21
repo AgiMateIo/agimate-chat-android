@@ -1,7 +1,5 @@
 package ru.agimate.mobile.feature.chat
 
-import android.content.Intent
-import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
@@ -17,9 +15,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,27 +24,26 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import org.jetbrains.compose.resources.StringResource
 import ru.agimate.mobile.shared.generated.resources.*
+import ru.agimate.mobile.core.files.FileStore
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.toApiException
-import ru.agimate.mobile.core.push.PushNotifier
+import ru.agimate.mobile.core.platform.ExternalActions
+import ru.agimate.mobile.core.platform.UploadSource
+import ru.agimate.mobile.core.push.NotificationPresenter
 import ru.agimate.mobile.core.realtime.OpenChatTracker
 import ru.agimate.mobile.core.realtime.RealtimeClient
 import ru.agimate.mobile.core.realtime.RealtimeEvent
 import ru.agimate.mobile.core.realtime.RealtimeStatus
 import ru.agimate.mobile.core.realtime.WebchatMessagePayload
-import ru.agimate.mobile.core.share.AndroidUploadSources
 import ru.agimate.mobile.core.share.FileNotice
-import ru.agimate.mobile.core.share.FileStore
 import ru.agimate.mobile.core.share.RemoteFile
 import ru.agimate.mobile.core.share.SavedTo
-import ru.agimate.mobile.core.share.Sharing
 import ru.agimate.mobile.core.ui.format.TimeFormat
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
@@ -74,17 +69,6 @@ import ru.agimate.mobile.data.webchat.WebchatRepository
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
-
-/**
- * Разовое действие, которое экрану нужно совершить за ViewModel.
- *
- * Запуск чужого приложения — не состояние: показать диалог выбора второй раз после поворота экрана
- * было бы не восстановлением, а сюрпризом.
- */
-sealed interface ChatEffect {
-    /** Готовый интент: собрать его — дело ViewModel, запустить — экрана, у него есть контекст. */
-    data class Launch(val intent: Intent) : ChatEffect
-}
 
 enum class RenameTarget { AGENT, SESSION }
 
@@ -221,14 +205,13 @@ class ChatViewModel(
     private val repository: WebchatRepository,
     private val realtime: RealtimeClient,
     private val uploader: AttachmentUploader,
-    private val uploadSources: AndroidUploadSources,
     private val drafts: DraftStore,
     private val storedFiles: FilesRepository,
     private val files: FileStore,
-    private val sharing: Sharing,
+    private val externalActions: ExternalActions,
     private val origins: OriginProvider,
     private val openChats: OpenChatTracker,
-    private val notifications: PushNotifier,
+    private val notifications: NotificationPresenter,
     private val agents: AgentsRepository,
     private val agentNames: AgentNames,
     private val views: ViewsRepository,
@@ -264,9 +247,6 @@ class ChatViewModel(
         )
     )
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
-
-    private val _effects = Channel<ChatEffect>(Channel.BUFFERED)
-    val effects: Flow<ChatEffect> = _effects.receiveAsFlow()
 
     /** Лента хранится от новых к старым — как её отдаёт сервер и как рисует перевёрнутый список. */
     private var messages: List<ChatMessage> = emptyList()
@@ -1242,7 +1222,7 @@ class ChatViewModel(
 
     // ---------------------------------------------------------------- вложения
 
-    fun addAttachments(uris: List<Uri>) {
+    fun addAttachments(sources: List<UploadSource>) {
         if (_state.value.sending) return
         val key = draftKey.takeIf { it.isNotEmpty() } ?: return
         val current = _state.value.attachments
@@ -1252,10 +1232,10 @@ class ChatViewModel(
             return
         }
 
-        val selected = uris.take(room)
+        val selected = sources.take(room)
         viewModelScope.launch {
-            val accepted = selected.map { uri ->
-                uploader.describe(uploadSources.source(uri), Uuid.random().toString())
+            val accepted = selected.map { source ->
+                uploader.describe(source, Uuid.random().toString())
             }
             // Загрузку ведёт хранилище черновиков: в его области она переживает уход с экрана.
             drafts.attach(key, knownAgentId, accepted)
@@ -1305,24 +1285,24 @@ class ChatViewModel(
     /** Текст сообщения — наружу. Вложения у сообщения свои действия, они не про текст. */
     fun shareMessage(message: ChatMessage) {
         val text = message.text?.takeIf { it.isNotBlank() } ?: return
-        viewModelScope.launch { handOff(sharing.shareText(text)) }
+        viewModelScope.launch { externalActions.shareText(text) }
     }
 
     fun copyMessage(message: ChatMessage) {
         val text = message.text?.takeIf { it.isNotBlank() } ?: return
         viewModelScope.launch {
-            sharing.copy(text)
-            if (!sharing.clipboardConfirmsItself) notice(uiText(Res.string.file_copied))
+            externalActions.copyText(text)
+            if (!externalActions.clipboardConfirmsItself) notice(uiText(Res.string.file_copied))
         }
     }
 
     fun openAttachment(attachment: Attachment) = withFile(attachment, Res.string.file_opening) { file ->
-        handOff(sharing.openFile(files.cache(file), file.mime))
+        externalActions.openFile(files.cache(file), file.mime)
         null
     }
 
     fun shareAttachment(attachment: Attachment) = withFile(attachment, Res.string.file_preparing) { file ->
-        handOff(sharing.shareFile(files.cache(file), file.mime))
+        externalActions.shareFile(files.cache(file), file.mime)
         null
     }
 
@@ -1452,10 +1432,6 @@ class ChatViewModel(
 
     private fun Attachment.remote(address: String) =
         RemoteFile(id = fileId, url = address, name = name, mime = mime, version = version)
-
-    private fun handOff(intent: Intent) {
-        _effects.trySend(ChatEffect.Launch(intent))
-    }
 
     /** Строка о том, что уже случилось: гаснет сама — держать её на экране незачем. */
     private fun notice(text: UiText, failed: Boolean = false) {

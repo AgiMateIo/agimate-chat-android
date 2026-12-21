@@ -1,6 +1,5 @@
 package ru.agimate.mobile.feature.files
 
-import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -9,25 +8,22 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import ru.agimate.mobile.shared.generated.resources.*
+import ru.agimate.mobile.core.files.FileStore
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.toApiException
+import ru.agimate.mobile.core.platform.ExternalActions
 import ru.agimate.mobile.core.share.FileNotice
-import ru.agimate.mobile.core.share.FileStore
 import ru.agimate.mobile.core.share.RemoteFile
 import ru.agimate.mobile.core.share.SavedTo
-import ru.agimate.mobile.core.share.Sharing
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.files.FilesRepository
@@ -60,11 +56,6 @@ sealed interface FilesScope {
     data class Session(val sessionId: String) : FilesScope
 }
 
-/** Разовое действие экрана: запуск чужого приложения. `startActivity` нужен контекст, а не ViewModel. */
-sealed interface FilesEffect {
-    data class Launch(val intent: Intent) : FilesEffect
-}
-
 /**
  * Файлы пользователя.
  *
@@ -80,15 +71,12 @@ sealed interface FilesEffect {
 class FilesViewModel @Inject constructor(
     private val repository: FilesRepository,
     private val store: FileStore,
-    private val sharing: Sharing,
+    private val externalActions: ExternalActions,
     private val origins: OriginProvider,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(FilesUiState())
     val state: StateFlow<FilesUiState> = _state.asStateFlow()
-
-    private val _effects = Channel<FilesEffect>(Channel.BUFFERED)
-    val effects: Flow<FilesEffect> = _effects.receiveAsFlow()
 
     private var nextPage = 0
     private var listJob: Job? = null
@@ -186,12 +174,12 @@ class FilesViewModel @Inject constructor(
     }
 
     fun open(file: StoredFile) = withFile(file, Res.string.file_opening) { remote ->
-        handOff(sharing.openFile(store.cache(remote), remote.mime))
+        externalActions.openFile(store.cache(remote), remote.mime)
         null
     }
 
     fun share(file: StoredFile) = withFile(file, Res.string.file_preparing) { remote ->
-        handOff(sharing.shareFile(store.cache(remote), remote.mime))
+        externalActions.shareFile(store.cache(remote), remote.mime)
         null
     }
 
@@ -308,10 +296,6 @@ class FilesViewModel @Inject constructor(
 
     private fun StoredFile.remote(address: String) =
         RemoteFile(id = id, url = address, name = name, mime = mime)
-
-    private fun handOff(intent: Intent) {
-        _effects.trySend(FilesEffect.Launch(intent))
-    }
 
     private fun notice(text: UiText, failed: Boolean = false) {
         noticeJob?.cancel()
