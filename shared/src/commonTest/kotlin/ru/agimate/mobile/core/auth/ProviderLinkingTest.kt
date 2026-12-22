@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -21,6 +22,7 @@ import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.platform.DeviceInfo
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.testing.FakeCrypto
+import ru.agimate.mobile.testing.FakeOAuthRedirectConfig
 import ru.agimate.mobile.testing.FakeTokenStore
 import ru.agimate.mobile.testing.InMemorySettingsStore
 import ru.agimate.mobile.shared.generated.resources.*
@@ -36,7 +38,10 @@ class ProviderLinkingTest {
     private val marksFile = "provider_linking"
     private val proofLifetimeMs = 5 * 60 * 1000L
 
-    private fun repository(clock: TokenRefresher.Clock): AuthRepository {
+    private fun repository(
+        clock: TokenRefresher.Clock,
+        redirectConfig: OAuthRedirectConfig,
+    ): AuthRepository {
         val config = AppConfig(
             debug = false,
             apiOrigin = "https://api.agimate.io",
@@ -50,12 +55,12 @@ class ProviderLinkingTest {
             api = AuthApi(mockClient({ status(500) })),
             store = FakeTokenStore(null),
             origins = OriginProvider(InMemorySettingsStore(), config),
-            config = config,
             pkce = Pkce(FakeCrypto()),
             device = object : DeviceInfo {
                 override val name: String = "Pixel 8"
             },
             clock = clock,
+            redirectConfig = redirectConfig,
         )
     }
 
@@ -63,9 +68,10 @@ class ProviderLinkingTest {
         settings: InMemorySettingsStore,
         client: HttpClient,
         clock: TokenRefresher.Clock,
+        redirectConfig: OAuthRedirectConfig = FakeOAuthRedirectConfig(),
     ): ProviderLinking = ProviderLinking(
         settings = settings,
-        repository = repository(clock),
+        repository = repository(clock, redirectConfig),
         api = AuthMethodsApi(client),
         scope = backgroundScope,
         clock = clock,
@@ -218,5 +224,48 @@ class ProviderLinkingTest {
         assertFalse(linking.awaiting)
         assertEquals("github", settings.getString(marksFile, "provider"))
         assertEquals(1_000L, settings.getLong(marksFile, "started_at"))
+    }
+
+    @Test
+    fun `begin failure does not mark the round`() = runTest {
+        val settings = InMemorySettingsStore()
+        val client = mockClient({ status(500) })
+        val redirectConfig = FakeOAuthRedirectConfig()
+        redirectConfig.openError = IllegalStateException("bind failed")
+        val linking = linking(settings, client, TokenRefresher.Clock { 1_000L }, redirectConfig)
+
+        assertFailsWith<IllegalStateException> { linking.begin(AuthProvider.GITHUB) }
+
+        assertNull(settings.getString(marksFile, "provider"))
+        assertNull(settings.getString(marksFile, "started_at"))
+        assertFalse(linking.awaiting)
+    }
+
+    @Test
+    fun `abandon closes the pending redirect round`() = runTest {
+        val settings = InMemorySettingsStore()
+        val client = mockClient({ status(500) })
+        val redirectConfig = FakeOAuthRedirectConfig()
+        val linking = linking(settings, client, TokenRefresher.Clock { 1_000L }, redirectConfig)
+        linking.begin(AuthProvider.GITHUB)
+
+        linking.abandon()
+
+        assertEquals(1, redirectConfig.closed)
+        assertFalse(linking.awaiting)
+    }
+
+    @Test
+    fun `failed closes the pending redirect round`() = runTest {
+        val settings = InMemorySettingsStore()
+        val client = mockClient({ status(500) })
+        val redirectConfig = FakeOAuthRedirectConfig()
+        val linking = linking(settings, client, TokenRefresher.Clock { 1_000L }, redirectConfig)
+        linking.begin(AuthProvider.GITHUB)
+
+        linking.failed()
+
+        assertEquals(1, redirectConfig.closed)
+        assertFalse(linking.awaiting)
     }
 }

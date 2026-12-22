@@ -2,14 +2,19 @@ package ru.agimate.mobile.testing
 
 import kotlin.random.Random
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import okio.ByteString.Companion.toByteString
+import ru.agimate.mobile.core.auth.AuthConfig
+import ru.agimate.mobile.core.auth.OAuthRedirectConfig
 import ru.agimate.mobile.core.platform.Crypto
 import ru.agimate.mobile.core.platform.LocaleProvider
 import ru.agimate.mobile.core.platform.Logger
@@ -193,6 +198,43 @@ class FakePlatformFormatters(
     override fun fileSize(bytes: Long): String = "$bytes B"
 
     private fun Int.pad2(): String = toString().padStart(2, '0')
+}
+
+/**
+ * Платформенный адрес возврата для тестов.
+ *
+ * Отдаёт из [queue] заданный redirect, а без очереди — [redirect]; считает открытия и закрытия
+ * круга, умеет упасть на открытии ([openError]) и доставить колбэк в [callbacks].
+ */
+class FakeOAuthRedirectConfig(
+    var redirect: String = AuthConfig.schemeRedirect,
+    override val acceptsLoopbackRedirects: Boolean = false,
+) : OAuthRedirectConfig {
+    val opened = mutableListOf<String>()
+    var closed = 0
+    var openError: Throwable? = null
+    private val queue = ArrayDeque<String>()
+    private val channel = Channel<String>(Channel.BUFFERED)
+    override val callbacks: Flow<String> = channel.receiveAsFlow()
+
+    fun enqueue(redirect: String) {
+        queue.addLast(redirect)
+    }
+
+    override suspend fun openRound(): String {
+        openError?.let { throw it }
+        val next = queue.removeFirstOrNull() ?: redirect
+        opened += next
+        return next
+    }
+
+    override fun closeRound() {
+        closed++
+    }
+
+    fun deliver(url: String) {
+        channel.trySend(url)
+    }
 }
 
 /**

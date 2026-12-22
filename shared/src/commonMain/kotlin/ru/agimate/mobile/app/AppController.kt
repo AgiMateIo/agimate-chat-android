@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.toArgb
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.launch
 import ru.agimate.mobile.core.auth.AuthProvider
 import ru.agimate.mobile.core.auth.AuthRedirect
 import ru.agimate.mobile.core.auth.AuthRepository
+import ru.agimate.mobile.core.auth.OAuthRedirectConfig
 import ru.agimate.mobile.core.auth.PendingLoginLost
 import ru.agimate.mobile.core.auth.ProviderLinking
 import ru.agimate.mobile.core.auth.SessionManager
@@ -42,8 +44,17 @@ class AppController @Inject constructor(
     private val linking: ProviderLinking,
     private val onboarding: OnboardingStore,
     private val browser: BrowserLauncher,
+    private val redirectConfig: OAuthRedirectConfig,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
+
+    init {
+        // Desktop-колбэк приходит не через ОС, а от loopback-listener'а платформы: тот уже
+        // проверил path, state и Host, поэтому здесь остаётся разобрать URL как обычно.
+        scope.launch {
+            redirectConfig.callbacks.collect { onRedirect(it) }
+        }
+    }
 
     val session = sessionManager.state
 
@@ -65,12 +76,23 @@ class AppController @Inject constructor(
     /**
      * Начать вход через провайдера: адрес уходит платформенному браузеру, а неудача запуска
      * возвращает экран входа с объяснением, что браузера нет.
+     *
+     * Подготовка адреса может упасть и до браузера — например, desktop не смог открыть
+     * loopback-listener. Тогда экран возвращается в исходное состояние с сообщением, а не зависает
+     * в ожидании.
      */
     fun beginLogin(provider: AuthProvider) {
         _login.value = LoginUiState(phase = LoginPhase.WaitingForBrowser)
-        val url = authRepository.authorizationUri(provider)
-        // Обе цветовые схемы красит фон текущей темы приложения — как прежние Custom Tabs в Activity.
         scope.launch {
+            val url = try {
+                authRepository.authorizationUri(provider)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                onAuthStartFailed()
+                return@launch
+            }
+            // Обе цветовые схемы красит фон текущей темы приложения — как прежние Custom Tabs в Activity.
             val opened = browser.open(
                 url = url,
                 toolbarColor = LightColors.background.toArgb(),
@@ -88,6 +110,14 @@ class AppController @Inject constructor(
         )
     }
 
+    private fun onAuthStartFailed() {
+        authRepository.abandonPendingLogin()
+        _login.value = LoginUiState(
+            phase = LoginPhase.Idle,
+            message = uiText(Res.string.login_start_failed),
+        )
+    }
+
     /**
      * Пришли из браузера. Вход и привязка возвращаются в один и тот же адрес, и различать их
      * приходится по параметру: `code` — это вход, `link_proof` — это привязка.
@@ -96,7 +126,14 @@ class AppController @Inject constructor(
      * привязка знает, что круг за ней, а вход — что за ним.
      */
     fun onRedirect(url: String?) {
-        when (val redirect = AuthRedirect.parse(url)) {
+        // На Android loopback-адреса не принимаются вовсе: такой intent мог бы прислать кто угодно.
+        // На desktop их принимает собственный listener, уже сверивший state.
+        when (
+            val redirect = AuthRedirect.parse(
+                url,
+                allowLoopback = redirectConfig.acceptsLoopbackRedirects,
+            )
+        ) {
             null -> Unit
             is AuthRedirect.Failed -> {
                 if (linking.awaiting) {

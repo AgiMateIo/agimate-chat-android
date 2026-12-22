@@ -5,6 +5,7 @@ import io.ktor.http.Url
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -19,6 +20,7 @@ import ru.agimate.mobile.core.network.status
 import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.platform.DeviceInfo
 import ru.agimate.mobile.testing.FakeCrypto
+import ru.agimate.mobile.testing.FakeOAuthRedirectConfig
 import ru.agimate.mobile.testing.FakeTokenStore
 import ru.agimate.mobile.testing.InMemorySettingsStore
 
@@ -26,16 +28,18 @@ class AuthRepositoryTest {
 
     private val base64Url = Regex("^[A-Za-z0-9\\-_]{43}$")
 
+    private val loopbackRedirect = "http://127.0.0.1:41234/callback?state=abc"
+
     private val device = object : DeviceInfo {
         override val name: String = "Pixel 8"
     }
 
-    private fun config(useAppLink: Boolean) = AppConfig(
+    private val appConfig = AppConfig(
         debug = false,
         apiOrigin = "https://api.agimate.io",
         siteOrigin = "https://agimate.io",
         allowOriginOverride = false,
-        useAppLink = useAppLink,
+        useAppLink = false,
         rustoreProjectId = "",
         appVersionName = "1.0",
     )
@@ -43,42 +47,34 @@ class AuthRepositoryTest {
     private fun repository(
         client: HttpClient = mockClient({ status(500) }),
         store: TokenStore = FakeTokenStore(null),
-        useAppLink: Boolean = false,
+        redirectConfig: OAuthRedirectConfig = FakeOAuthRedirectConfig(loopbackRedirect),
         clock: TokenRefresher.Clock = TokenRefresher.Clock { 1_000L },
-    ): AuthRepository {
-        val appConfig = config(useAppLink)
-        return AuthRepository(
-            api = AuthApi(client),
-            store = store,
-            origins = OriginProvider(InMemorySettingsStore(), appConfig),
-            config = appConfig,
-            pkce = Pkce(FakeCrypto()),
-            device = device,
-            clock = clock,
-        )
-    }
+    ): AuthRepository = AuthRepository(
+        api = AuthApi(client),
+        store = store,
+        origins = OriginProvider(InMemorySettingsStore(), appConfig),
+        pkce = Pkce(FakeCrypto()),
+        device = device,
+        clock = clock,
+        redirectConfig = redirectConfig,
+    )
 
     @Test
-    fun `authorization uri carries the provider, redirect and PKCE challenge`() {
-        val uri = Url(repository().authorizationUri(AuthProvider.GOOGLE))
+    fun `authorization uri carries the provider, redirect from config and PKCE challenge`() = runTest {
+        val redirectConfig = FakeOAuthRedirectConfig(loopbackRedirect)
+        val uri = Url(repository(redirectConfig = redirectConfig).authorizationUri(AuthProvider.GOOGLE))
 
         assertEquals("https", uri.protocol.name)
         assertEquals("api.agimate.io", uri.host)
         assertEquals("/user/oauth2/authorization/google", uri.encodedPath)
-        assertEquals(AuthConfig.schemeRedirect, uri.parameters["redirect_to"])
+        assertEquals(loopbackRedirect, uri.parameters["redirect_to"])
         val challenge = uri.parameters["code_challenge"]
         assertTrue(base64Url.matches(challenge.orEmpty()), challenge.orEmpty())
+        assertEquals(listOf(loopbackRedirect), redirectConfig.opened)
     }
 
     @Test
-    fun `authorization uri follows the app link flag`() {
-        val uri = Url(repository(useAppLink = true).authorizationUri(AuthProvider.YANDEX))
-
-        assertEquals(AuthConfig.appLinkRedirect, uri.parameters["redirect_to"])
-    }
-
-    @Test
-    fun `referral code is sent only when it is not blank`() {
+    fun `referral code is sent only when it is not blank`() = runTest {
         val repository = repository()
 
         val without = Url(repository.authorizationUri(AuthProvider.GOOGLE, referralCode = "   "))
@@ -93,13 +89,15 @@ class AuthRepositoryTest {
     }
 
     @Test
-    fun `linking uri asks for a link and has no PKCE challenge`() {
-        val uri = Url(repository().linkingUri(AuthProvider.GITHUB))
+    fun `linking uri asks for a link with the configured redirect and no PKCE challenge`() = runTest {
+        val redirectConfig = FakeOAuthRedirectConfig(loopbackRedirect)
+        val uri = Url(repository(redirectConfig = redirectConfig).linkingUri(AuthProvider.GITHUB))
 
         assertEquals("/user/oauth2/authorization/github", uri.encodedPath)
         assertEquals("1", uri.parameters["link"])
-        assertEquals(AuthConfig.schemeRedirect, uri.parameters["redirect_to"])
+        assertEquals(loopbackRedirect, uri.parameters["redirect_to"])
         assertNull(uri.parameters["code_challenge"])
+        assertEquals(listOf(loopbackRedirect), redirectConfig.opened)
     }
 
     @Test
@@ -113,18 +111,21 @@ class AuthRepositoryTest {
     }
 
     @Test
-    fun `abandoning a login loses the verifier`() = runTest {
-        val repository = repository()
+    fun `abandoning a login closes the redirect round and loses the verifier`() = runTest {
+        val redirectConfig = FakeOAuthRedirectConfig(loopbackRedirect)
+        val repository = repository(redirectConfig = redirectConfig)
         repository.authorizationUri(AuthProvider.GOOGLE)
+
         repository.abandonPendingLogin()
 
+        assertEquals(1, redirectConfig.closed)
         val result = repository.exchangeCode("code-1")
 
         assertIs<PendingLoginLost>(result.exceptionOrNull())
     }
 
     @Test
-    fun `exchange spends the verifier once and uses the configured redirect`() = runTest {
+    fun `exchange spends the verifier once and uses the redirect from the started round`() = runTest {
         val store = FakeTokenStore(null)
         val client = mockClient({
             jsonResponse(
@@ -134,8 +135,10 @@ class AuthRepositoryTest {
                 """.trimIndent(),
             )
         })
-        val repository = repository(client = client, store = store, useAppLink = true)
+        val redirectConfig = FakeOAuthRedirectConfig(loopbackRedirect)
+        val repository = repository(client = client, store = store, redirectConfig = redirectConfig)
         repository.authorizationUri(AuthProvider.GOOGLE)
+        redirectConfig.redirect = "http://127.0.0.1:49999/callback?state=next"
 
         val result = repository.exchangeCode("code-1")
 
@@ -145,13 +148,56 @@ class AuthRepositoryTest {
         val body = ApiJson.decodeFromString(NativeTokenRequest.serializer(), request.bodyText())
         assertEquals("code-1", body.code)
         assertTrue(base64Url.matches(body.codeVerifier), body.codeVerifier)
-        assertEquals(AuthConfig.appLinkRedirect, body.redirectUri)
+        assertEquals(loopbackRedirect, body.redirectUri)
         assertEquals("Pixel 8", body.deviceName)
         assertEquals("access-1", store.load()?.accessToken)
+        assertTrue(redirectConfig.closed >= 1)
 
         val second = repository.exchangeCode("code-1")
         assertIs<PendingLoginLost>(second.exceptionOrNull())
         assertEquals(1, capturedRequests(client).size)
+    }
+
+    @Test
+    fun `open round failure propagates from authorization uri`() = runTest {
+        val redirectConfig = FakeOAuthRedirectConfig(loopbackRedirect)
+        redirectConfig.openError = IllegalStateException("bind failed")
+        val repository = repository(redirectConfig = redirectConfig)
+
+        val failure = assertFailsWith<IllegalStateException> {
+            repository.authorizationUri(AuthProvider.GOOGLE)
+        }
+        assertEquals("bind failed", failure.message)
+
+        val result = repository.exchangeCode("code-1")
+        assertIs<PendingLoginLost>(result.exceptionOrNull())
+    }
+
+    @Test
+    fun `failed new round drops the previous pending login and redirect round`() = runTest {
+        val redirectConfig = FakeOAuthRedirectConfig(loopbackRedirect)
+        val repository = repository(redirectConfig = redirectConfig)
+        repository.authorizationUri(AuthProvider.GOOGLE)
+
+        redirectConfig.openError = IllegalStateException("bind failed")
+        assertFailsWith<IllegalStateException> { repository.authorizationUri(AuthProvider.GOOGLE) }
+
+        val result = repository.exchangeCode("code-1")
+        assertIs<PendingLoginLost>(result.exceptionOrNull())
+        assertTrue(redirectConfig.closed >= 1)
+    }
+
+    @Test
+    fun `failed linking round also drops the previous pending login`() = runTest {
+        val redirectConfig = FakeOAuthRedirectConfig(loopbackRedirect)
+        val repository = repository(redirectConfig = redirectConfig)
+        repository.authorizationUri(AuthProvider.GOOGLE)
+
+        redirectConfig.openError = IllegalStateException("bind failed")
+        assertFailsWith<IllegalStateException> { repository.linkingUri(AuthProvider.GITHUB) }
+
+        val result = repository.exchangeCode("code-1")
+        assertIs<PendingLoginLost>(result.exceptionOrNull())
     }
 
     @Test

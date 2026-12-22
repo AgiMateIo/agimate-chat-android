@@ -4,6 +4,11 @@ package ru.agimate.mobile.core.platform
  * Что умеет платформа. Код проверяет объявленную возможность, а не платформу:
  * desktop скроет вью-пространство и пуши флагами, а не проверкой ОС.
  *
+ * `browserAuth` — провайдерский вход открывает системный браузер, а возврат идёт через
+ * платформенный redirect URI. На Android это App Link/схема, на desktop — loopback `127.0.0.1`
+ * (нужна поддержка в бэкенде, см. `docs/kmp-architecture.md` и локальный tmpspec
+ * `docs/tmpspec/desktop-oauth-loopback-backend.md`).
+ *
  * [blurEffects] — платформа умеет размывать элементы по-настоящему (Android 12+); без него
  * экран заменяет размытие более широким и мягким пятном.
  */
@@ -34,11 +39,12 @@ data class PlatformCapabilities(
         )
 
         /**
-         * Временный набор фаз 4 для desktop: push, вью и файлы появятся в фазе 5.
+         * Возможности desktop: push, вью и файловый выбор появятся в фазе 5 (`filePicker` остаётся
+         * `false` до Task 5).
          *
-         * `browserAuth = false`: OAuth через loopback-слушатель на desktop ещё не реализован,
-         * поэтому кнопки входа и привязки через провайдеров скрыты. Фаза 5 включит флаг вместе
-         * с loopback.
+         * `browserAuth = true`: провайдерский вход открывает системный браузер, а возврат приходит
+         * на временный loopback-listener `127.0.0.1` (нужна поддержка в бэкенде — см.
+         * `docs/kmp-architecture.md` и локальный `docs/tmpspec/desktop-oauth-loopback-backend.md`).
          */
         val Desktop = PlatformCapabilities(
             push = false,
@@ -48,7 +54,7 @@ data class PlatformCapabilities(
             filePicker = false,
             shareSheet = false,
             clipboard = true,
-            browserAuth = false,
+            browserAuth = true,
             appLink = false,
             blurEffects = true,
         )

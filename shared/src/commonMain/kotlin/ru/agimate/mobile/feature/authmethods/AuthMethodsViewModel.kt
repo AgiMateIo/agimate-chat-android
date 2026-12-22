@@ -171,15 +171,33 @@ class AuthMethodsViewModel @Inject constructor(
     /**
      * Круг к провайдеру: браузер открывается через платформенный контракт, без Android-контекста
      * в экране. Не открылся — экран должен показать отказ, а не молчать.
+     *
+     * Сбой подготовки адреса (на desktop — listener не поднялся) привязку не размечает, но экран
+     * всё равно обязан выйти из состояния ожидания и сказать, что вход не начался.
      */
     fun link(provider: AuthProvider) {
         viewModelScope.launch {
-            val opened = browser.open(
-                url = linking.begin(provider),
-                toolbarColor = LightColors.background.toArgb(),
-                darkToolbarColor = DarkColors.background.toArgb(),
-            )
-            if (!opened) onBrowserUnavailable()
+            when (
+                startLinkRound(
+                    begin = { linking.begin(provider) },
+                    open = { url ->
+                        browser.open(
+                            url = url,
+                            toolbarColor = LightColors.background.toArgb(),
+                            darkToolbarColor = DarkColors.background.toArgb(),
+                        )
+                    },
+                )
+            ) {
+                LinkStartResult.Started -> Unit
+                LinkStartResult.BrowserUnavailable -> onBrowserUnavailable()
+                LinkStartResult.StartFailed -> {
+                    linking.abandon()
+                    _state.update {
+                        it.copy(linking = false, error = uiText(Res.string.login_start_failed))
+                    }
+                }
+            }
         }
     }
 
@@ -307,5 +325,27 @@ class AuthMethodsViewModel @Inject constructor(
             email = dto.email?.takeIf { it.isNotBlank() },
             addedAt = dto.addedAt,
         )
+    }
+}
+
+/** Чем кончился запуск круга привязки. */
+internal enum class LinkStartResult { Started, BrowserUnavailable, StartFailed }
+
+/**
+ * Запуск круга привязки, вынесенный из ViewModel, чтобы отмена корутины не смешивалась с отказом:
+ * `CancellationException` пробрасывается, любой другой сбой подготовки или открытия становится
+ * [LinkStartResult.StartFailed].
+ */
+internal suspend fun startLinkRound(
+    begin: suspend () -> String,
+    open: suspend (String) -> Boolean,
+): LinkStartResult {
+    return try {
+        val url = begin()
+        if (open(url)) LinkStartResult.Started else LinkStartResult.BrowserUnavailable
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        LinkStartResult.StartFailed
     }
 }

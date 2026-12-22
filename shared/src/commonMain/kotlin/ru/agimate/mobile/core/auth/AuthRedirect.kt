@@ -31,10 +31,10 @@ sealed interface AuthRedirect {
          * параметру: `code` — это вход, `link_proof` — это привязка. Отдельного адреса под
          * привязку нет намеренно: их пришлось бы держать в белом списке сервера обоими.
          */
-        fun parse(url: String?): AuthRedirect? {
+        fun parse(url: String?, allowLoopback: Boolean = false): AuthRedirect? {
             if (url == null) return null
             val uri = runCatching { Url(url) }.getOrNull() ?: return null
-            if (!matchesRedirect(uri)) return null
+            if (!matchesRedirect(uri, allowLoopback)) return null
             uri.parameters["code"]?.takeIf { it.isNotBlank() }?.let { return Code(it) }
             uri.parameters["link_proof"]?.takeIf { it.isNotBlank() }?.let {
                 return LinkProof(it, AuthProvider.of(uri.parameters["provider"]))
@@ -43,14 +43,43 @@ sealed interface AuthRedirect {
             return Failed("invalid_request")
         }
 
-        private fun matchesRedirect(uri: Url): Boolean {
+        private fun matchesRedirect(uri: Url, allowLoopback: Boolean): Boolean {
             val scheme = uri.protocol.name
             if (scheme == AuthConfig.SCHEME_REDIRECT_SCHEME) {
                 return uri.host == AuthConfig.SCHEME_REDIRECT_HOST
             }
+            if (allowLoopback && matchesLoopbackRedirect(uri)) return true
             return scheme == "https" &&
                 "$scheme://${uri.host}${uri.encodedPath}" == AuthConfig.appLinkRedirect
         }
+
+        /**
+         * Loopback-адрес desktop-слушателя: только `http`, только `127.0.0.1`, только явный порт и
+         * только путь `/callback`. Адрес принимается лишь тогда, когда платформа сама слушает
+         * loopback (desktop): на Android такой intent мог бы прислать кто угодно.
+         *
+         * Query проверяется строго по сырому виду, как и в самом слушателе: один `state`, непустой,
+         * и ровно один исход из `code`/`link_proof`/`error`; лишние параметры и дубли — отказ.
+         */
+        private fun matchesLoopbackRedirect(uri: Url): Boolean {
+            if (uri.protocol.name != "http") return false
+            if (uri.host != "127.0.0.1") return false
+            if (uri.specifiedPort !in 1..65535) return false
+            if (uri.user != null || uri.password != null) return false
+            if (uri.fragment.isNotEmpty()) return false
+            if (uri.encodedPath != "/callback") return false
+
+            val entries = uri.parameters.entries()
+            if (entries.any { it.value.size != 1 }) return false
+            if (entries.any { (name, _) -> name !in LOOPBACK_PARAMETERS }) return false
+            if (uri.parameters["state"].isNullOrBlank()) return false
+            val completers = COMPLETER_PARAMETERS.mapNotNull { uri.parameters[it] }
+            if (completers.any { it.isBlank() }) return false
+            return completers.size == 1
+        }
+
+        private val LOOPBACK_PARAMETERS = setOf("state", "code", "link_proof", "error", "provider")
+        private val COMPLETER_PARAMETERS = setOf("code", "link_proof", "error")
     }
 }
 

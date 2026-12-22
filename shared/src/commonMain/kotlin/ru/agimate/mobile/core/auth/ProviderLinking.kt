@@ -100,13 +100,19 @@ class ProviderLinking @Inject constructor(
 
     val awaiting: Boolean get() = pending.load() != null
 
-    /** Адрес круга привязки. Открывать — в системном браузере, как и вход. */
-    fun begin(provider: AuthProvider): String {
+    /**
+     * Адрес круга привязки. Открывать — в системном браузере, как и вход.
+     *
+     * Круг тоже открывает платформенный redirect (на desktop — loopback-listener): адрес берётся
+     * до разметки круга, поэтому сбой listener'а не оставляет ни меток, ни ожидания.
+     */
+    suspend fun begin(provider: AuthProvider): String {
+        val url = repository.linkingUri(provider)
         pending.store(provider)
         settings.putString(MARKS, KEY_PROVIDER, provider.code)
         settings.putLong(MARKS, KEY_STARTED_AT, clock.nowMillis())
         _state.value = LinkState.Idle
-        return repository.linkingUri(provider)
+        return url
     }
 
     /**
@@ -118,10 +124,12 @@ class ProviderLinking @Inject constructor(
      */
     fun abandon() {
         pending.store(null)
+        repository.closeRedirectRound()
     }
 
     fun failed(text: UiText = uiText(Res.string.link_failed_retry)) {
         pending.store(null)
+        repository.closeRedirectRound()
         _state.value = LinkState.Failed(text)
     }
 

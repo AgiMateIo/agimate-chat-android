@@ -43,6 +43,7 @@
     <string name="login_with_provider">Sign in with %1$s</string>
     <string name="login_no_browser">No browser found to open the sign-in page</string>
     <string name="login_failed_retry">Sign-in failed — try again</string>
+    <string name="login_start_failed">Could not start sign-in — try again</string>
     <string name="login_not_finished_retry">Sign-in was not finished — try again</string>
     <string name="login_lost">Sign-in was not finished — start again</string>
     <string name="oauth_callback_done">Done. You can close this tab and return to the app.</string>

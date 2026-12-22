@@ -186,8 +186,8 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.md)) {
-                // Без браузерного входа (desktop фазы 4) привязку через провайдера не предлагаем:
-                // она открыла бы браузер, которого нет. Отвязка и действия с паролем остаются.
+                // Без браузерного входа привязку через провайдера не предлагаем: она открыла бы
+                // браузер, которого нет. Отвязка и действия с паролем остаются.
                 if (LocalPlatformCapabilities.current.browserAuth) {
                     state.linkable.forEach { provider ->
                         SecondaryButton(

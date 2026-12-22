@@ -36,6 +36,7 @@ import ru.agimate.mobile.data.user.UserApi
 import ru.agimate.mobile.data.webchat.WebchatApi
 import ru.agimate.mobile.data.webchat.WebchatRepository
 import ru.agimate.mobile.testing.FakeCrypto
+import ru.agimate.mobile.testing.FakeOAuthRedirectConfig
 import ru.agimate.mobile.testing.FakeRealtimeTransportFactory
 import ru.agimate.mobile.testing.FakeSecretCipher
 import ru.agimate.mobile.testing.FakeTokenStore
@@ -102,10 +103,10 @@ class SessionManagerTest {
             api = authApi,
             store = tokenStore,
             origins = origins,
-            config = config,
             pkce = Pkce(FakeCrypto()),
             device = device,
             clock = clock,
+            redirectConfig = FakeOAuthRedirectConfig(AuthConfig.redirectUri(config.useAppLink)),
         )
         val refresher = TokenRefresher(store = tokenStore, api = { authApi }, clock = clock)
         val realtimeTransports = FakeRealtimeTransportFactory()

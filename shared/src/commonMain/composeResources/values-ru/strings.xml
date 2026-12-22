@@ -41,6 +41,7 @@
     <string name="login_with_provider">Войти через %1$s</string>
     <string name="login_no_browser">Не нашли браузер, в котором открыть вход</string>
     <string name="login_failed_retry">Вход не удался. Попробуйте ещё раз.</string>
+    <string name="login_start_failed">Не удалось начать вход — попробуйте ещё раз</string>
     <string name="login_not_finished_retry">Вход не завершён. Попробуйте ещё раз.</string>
     <string name="login_lost">Вход не завершён — начните заново</string>
     <string name="oauth_callback_done">Готово. Можно закрыть вкладку и вернуться в приложение.</string>

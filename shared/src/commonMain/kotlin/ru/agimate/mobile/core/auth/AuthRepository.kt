@@ -10,7 +10,6 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.unwrap
-import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.platform.DeviceInfo
 
 /**
@@ -30,24 +29,33 @@ class AuthRepository @Inject constructor(
     private val api: AuthApi,
     private val store: TokenStore,
     private val origins: OriginProvider,
-    private val config: AppConfig,
     private val pkce: Pkce,
     private val device: DeviceInfo,
     private val clock: TokenRefresher.Clock,
+    private val redirectConfig: OAuthRedirectConfig,
 ) {
     /**
-     * Verifier живёт в памяти процесса на время входа: он существует минуты и переживать вход не
-     * должен. Плата — если систему прижмёт по памяти и процесс убьют, пока открыт браузер, вход
-     * придётся начать заново; [PendingLoginLost] описывает ровно этот случай.
+     * Verifier и адрес возврата живут в памяти процесса вместе на время входа: они существуют
+     * минуты и переживать вход не должны. Плата — если систему прижмёт по памяти и процесс убьют,
+     * пока открыт браузер, вход придётся начать заново; [PendingLoginLost] описывает ровно этот
+     * случай.
+     *
+     * Адрес хранится рядом с verifier'ом, а не берётся заново при обмене: на desktop его выдал
+     * loopback-listener этого круга с эфемерным портом и `state`, и другой адрес сервер отверг бы
+     * как несовпавший с `redirect_to` из старта.
      */
-    private val pendingVerifier = AtomicReference<String?>(null)
+    private val pendingLogin = AtomicReference<PendingLogin?>(null)
 
-    /** Адрес, который открываем в Custom Tabs. */
-    fun authorizationUri(provider: AuthProvider, referralCode: String? = null): String {
+    /** Адрес, который открываем в браузере. */
+    suspend fun authorizationUri(provider: AuthProvider, referralCode: String? = null): String {
         val verifier = pkce.createVerifier()
-        pendingVerifier.store(verifier)
+        // Прежний ожидающий вход гасим до открытия нового круга: если платформа не сможет
+        // поднять listener, старый verifier/redirect не должны пережить неудачный старт.
+        pendingLogin.store(null)
+        val redirect = openRedirectRound()
+        pendingLogin.store(PendingLogin(verifier = verifier, redirectUri = redirect))
 
-        return authorizationUri(provider) {
+        return authorizationUri(provider, redirect) {
             parameters.append("code_challenge", pkce.challengeOf(verifier))
             referralCode?.takeIf { it.isNotBlank() }
                 ?.let { parameters.append("ref", it) }
@@ -60,47 +68,80 @@ class AuthRepository @Inject constructor(
      *
      * PKCE здесь не нужен и не бывает: круг не выдаёт ни кода, ни токенов — только доказательство,
      * которое без `Authorization` владельца не обменивается ни на что.
+     *
+     * Ожидающий вход и платформенный круг сбрасываются до открытия круга привязки: если listener
+     * не поднялся, обмен старого кода всё равно невозможен, а вызывающий получит исключение до
+     * того, как разметит привязку.
      */
-    fun linkingUri(provider: AuthProvider): String = authorizationUri(provider) {
-        parameters.append("link", "1")
+    suspend fun linkingUri(provider: AuthProvider): String {
+        pendingLogin.store(null)
+        val redirect = openRedirectRound()
+
+        return authorizationUri(provider, redirect) {
+            parameters.append("link", "1")
+        }
+    }
+
+    /** Открыть круг платформы; при любом сбое закрыть его, чтобы listener не остался висеть. */
+    private suspend fun openRedirectRound(): String = try {
+        redirectConfig.openRound()
+    } catch (e: Throwable) {
+        redirectConfig.closeRound()
+        throw e
     }
 
     private fun authorizationUri(
         provider: AuthProvider,
+        redirectUri: String,
         extras: URLBuilder.() -> Unit,
     ): String = URLBuilder(origins.userBase).apply {
         appendPathSegments("oauth2", "authorization", provider.code)
-        parameters.append("redirect_to", AuthConfig.redirectUri(config.useAppLink))
+        parameters.append("redirect_to", redirectUri)
         extras()
     }.buildString()
 
     fun abandonPendingLogin() {
-        pendingVerifier.store(null)
+        pendingLogin.store(null)
+        redirectConfig.closeRound()
+    }
+
+    /** Закрыть платформенный круг возврата, не трогая ожидающий вход: им распоряжается [ProviderLinking]. */
+    fun closeRedirectRound() {
+        redirectConfig.closeRound()
     }
 
     /**
      * Обмен кода на токены. Verifier забирается ровно один раз: повторный обмен тем же кодом не
      * просто отказ — он **отзывает сессию**, которую выдал первый обмен. Поэтому запрос не
      * повторяется вслепую при сетевой ошибке: если ответ не дошёл, безопаснее начать вход заново.
+     *
+     * Круг возврата закрывается в любом исходе: слушатель desktop не должен пережить обмен.
      */
     suspend fun exchangeCode(code: String): Result<Unit> {
-        val verifier = pendingVerifier.exchange(null)
-            ?: return Result.failure(PendingLoginLost())
+        val pending = pendingLogin.exchange(null)
+        if (pending == null) {
+            redirectConfig.closeRound()
+            return Result.failure(PendingLoginLost())
+        }
 
         return runCatching {
-            val response = apiCall {
-                api.exchangeCode(
-                    NativeTokenRequest(
-                        code = code,
-                        codeVerifier = verifier,
-                        // Тот же адрес, что был в redirect_to при старте: несовпадение даёт 403.
-                        redirectUri = AuthConfig.redirectUri(config.useAppLink),
-                        deviceName = device.name,
+            try {
+                val response = apiCall {
+                    api.exchangeCode(
+                        NativeTokenRequest(
+                            code = code,
+                            codeVerifier = pending.verifier,
+                            // Тот же адрес, что был в redirect_to при старте: несовпадение даёт 403.
+                            redirectUri = pending.redirectUri,
+                            deviceName = device.name,
+                        )
                     )
-                )
-            }.unwrap("обмен кода на токены")
+                }.unwrap("обмен кода на токены")
 
-            keep(response)
+                keep(response)
+            } finally {
+                redirectConfig.closeRound()
+            }
         }
     }
 
@@ -170,6 +211,8 @@ class AuthRepository @Inject constructor(
     private fun keep(response: AuthResponseDto) {
         store.save(response.toTokens(clock.nowMillis()))
     }
+
+    private data class PendingLogin(val verifier: String, val redirectUri: String)
 }
 
 /**
