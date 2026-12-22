@@ -428,11 +428,11 @@ dev-конфигу); `NSAllowsArbitraryLoads` не включается; пуш�
 
 | Источник (пакет файла) | Запрещённые цели |
 |---|---|
-| `design` (`ru.agimate.mobile.design`) | любой внутренний пакет `ru.agimate.mobile.*` |
-| `data` (`ru.agimate.mobile.data.*`) | `feature.*`, `app.*`, `navigation.*`, `design`; `core.*` — всё, кроме `core.network`, `core.platform`, `core.ui.text`, `core.di`, `core.views` |
-| `feature` (`ru.agimate.mobile.feature.*`) | `app.*`, `navigation.*`, `design`, а также `feature.*` (только через allowlist) |
-| `core` (`ru.agimate.mobile.core.*`) | `feature.*`, `navigation.*`, `app.*`, `data.*` |
-| `app`, `navigation` | без ограничений (композиционные корни) |
+| `design` (`ru.agimate.mobile.design` и подпакеты) | любой внутренний пакет `ru.agimate.mobile.*` |
+| `data` (`ru.agimate.mobile.data` и подпакеты) | `feature.*`, `app.*`, `navigation.*`, `design`; `core.*` — всё, кроме `core.network`, `core.platform`, `core.ui.text`, `core.di`, `core.views` |
+| `feature` (`ru.agimate.mobile.feature` и подпакеты) | `app.*`, `navigation.*`, `design`, а также `feature.*` (только через allowlist) |
+| `core` (`ru.agimate.mobile.core` и подпакеты) | `feature.*`, `navigation.*`, `app.*`, `data.*` |
+| `app` (`ru.agimate.mobile.app` и подпакеты), `navigation` (`ru.agimate.mobile.navigation` и подпакеты) | без ограничений (композиционные корни) |
 
 Импорт нормализуется до внутреннего пакета по самому длинному совпадающему префиксу из
 объявленных в `commonMain` пакетов: `import ru.agimate.mobile.core.ui.text.UiText` относится к

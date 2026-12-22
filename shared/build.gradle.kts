@@ -413,12 +413,12 @@ val verifyLayering by tasks.registering {
             "ru.agimate.mobile.core.views",
         )
         fun scopeOf(pkg: String): String? = when {
-            pkg == "ru.agimate.mobile.design" -> "design"
-            pkg.startsWith("ru.agimate.mobile.data.") -> "data"
-            pkg.startsWith("ru.agimate.mobile.feature.") -> "feature"
-            pkg.startsWith("ru.agimate.mobile.core.") -> "core"
+            pkg == "ru.agimate.mobile.design" || pkg.startsWith("ru.agimate.mobile.design.") -> "design"
+            pkg == "ru.agimate.mobile.data" || pkg.startsWith("ru.agimate.mobile.data.") -> "data"
+            pkg == "ru.agimate.mobile.feature" || pkg.startsWith("ru.agimate.mobile.feature.") -> "feature"
+            pkg == "ru.agimate.mobile.core" || pkg.startsWith("ru.agimate.mobile.core.") -> "core"
             pkg == "ru.agimate.mobile.app" || pkg.startsWith("ru.agimate.mobile.app.") -> "app"
-            pkg.startsWith("ru.agimate.mobile.navigation.") -> "navigation"
+            pkg == "ru.agimate.mobile.navigation" || pkg.startsWith("ru.agimate.mobile.navigation.") -> "navigation"
             else -> null
         }
         fun ruleFor(fromPkg: String, toPkg: String): String? {
