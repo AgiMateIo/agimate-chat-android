@@ -9,6 +9,29 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-22
+
+### Added
+
+- Desktop-приложение для macOS, Windows и Linux: вход через браузер с loopback-возвратом, чат, файлы и real-time.
+- Системный выбор файлов на desktop, кэш и сохранение в `~/Downloads/AgiMate`.
+- Упаковка desktop: DMG для macOS, MSI для Windows, DEB для Linux.
+- Общий модуль `:shared` на Kotlin Multiplatform с логикой и Compose Multiplatform UI для Android и desktop.
+
+### Changed
+
+- Android переведён на общий код и Compose Multiplatform; формат данных и вход сохранены.
+- DI переведён с Hilt на Metro, сеть — с Retrofit на Ktor.
+- Строки вынесены в Compose Resources, иконки — в Material Symbols, шрифты и тема общие.
+- Версия приложения задаётся в одном месте — `agimateVersion` в `gradle.properties`.
+- Недавние чаты в пустом чате — только заголовки без превью сообщений.
+
+### Fixed
+
+- Уведомления: слушатель стартует синхронно, показ идёт по порядку.
+- Имя файла в multipart-запросе экранируется.
+- Время сброса и короткие даты — в 24-часовом формате.
+
 ## [0.5.0] - 2026-12-18
 
 ### Added

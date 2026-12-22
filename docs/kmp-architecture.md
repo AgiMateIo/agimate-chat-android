@@ -211,9 +211,9 @@ loopback-путь настраивается отдельным свойство
 `validatePackageVersions()` Compose Desktop, patch ≤ 999 — разрядность формулы `versionCode`:
 `major * 1_000_000 + minor * 1_000 + patch`). Android берёт из неё `versionName`/`versionCode`,
 desktop — `packageVersion` и `BuildInfo.VERSION_NAME`. jpackage на macOS отклоняет app-version с
-первым числом `0`, поэтому для macOS-пакета при `agimateVersion` вида `0.x.y` подставляется
-`1.0.0`: CFBundle-версия и имя DMG будут `1.0.0`, а версия приложения, Android и `BuildInfo`
-остаётся `0.x.y`; при версии `>= 1.0.0` значения совпадают.
+первым числом `0`, поэтому для `agimateVersion` вида `0.x.y` в macOS-пакет подставлялась версия
+`1.0.0` (CFBundle и имя DMG — `1.0.0`, остальные — `0.x.y`); начиная с `1.0.0` значения
+совпадают.
 
 ## Чистота commonMain и `verifyCommonPurity`
 

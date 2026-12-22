@@ -74,9 +74,9 @@ task.
 ./gradlew :desktopApp:packageDeb           # Linux
 ```
 
-macOS `jpackage` rejects an app version whose first number is 0, so for `0.x` versions the DMG and
-its `CFBundle` version are built as `1.0.0` while the app, Android and `BuildInfo` version stays
-`0.x.y` — every `0.x` release produces `AgiMate-1.0.0.dmg`; from `1.0.0` on the versions match.
+macOS `jpackage` rejects an app version whose first number is 0, so earlier `0.x` releases built the
+DMG and its `CFBundle` version as `1.0.0` while the app, Android and `BuildInfo` version stayed
+`0.x.y` — every `0.x` release produced `AgiMate-1.0.0.dmg`. From `1.0.0` on the versions match.
 
 ### What the repository does not contain: `androidApp/google-services.json`
 
