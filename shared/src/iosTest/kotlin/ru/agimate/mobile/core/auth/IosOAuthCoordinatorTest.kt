@@ -23,6 +23,7 @@ internal class FakeIosAuthSession : IosAuthSession {
     var cancelCount: Int = 0
         private set
     var startResult: Boolean = true
+    var onCancel: (() -> Unit)? = null
 
     override fun start(
         url: String,
@@ -37,6 +38,7 @@ internal class FakeIosAuthSession : IosAuthSession {
 
     override fun cancel() {
         cancelCount++
+        onCancel?.invoke()
     }
 
     fun emit(outcome: IosAuthSessionOutcome) {
@@ -106,6 +108,34 @@ class IosOAuthCoordinatorTest {
 
         session.emit(IosAuthSessionOutcome.Callback("agimate://auth?code=late"))
         assertNull(withTimeoutOrNull(100) { coordinator.callbacks.first() })
+    }
+
+    @Test
+    fun `closeRound with synchronous completion from cancel does not deadlock and ignores stale outcome`() = runTest {
+        val session = FakeIosAuthSession()
+        session.onCancel = {
+            session.emit(IosAuthSessionOutcome.Callback("agimate://auth?code=stale"))
+        }
+        val coordinator = IosOAuthCoordinator({ session }, Dispatchers.Unconfined, false)
+        assertTrue(coordinator.startAuth(AUTH_URL))
+        coordinator.closeRound()
+        assertEquals(1, session.cancelCount)
+        assertNull(withTimeoutOrNull(100) { coordinator.callbacks.first() })
+    }
+
+    @Test
+    fun `openRound drains callback queued from previous round`() = runTest {
+        val session = FakeIosAuthSession()
+        val coordinator = IosOAuthCoordinator({ session }, Dispatchers.Unconfined, false)
+        assertTrue(coordinator.startAuth(AUTH_URL))
+        session.emit(IosAuthSessionOutcome.Callback("agimate://auth?code=old"))
+        assertEquals("agimate://auth", coordinator.openRound())
+        assertNull(withTimeoutOrNull(100) { coordinator.callbacks.first() })
+
+        assertTrue(coordinator.startAuth(AUTH_URL))
+        val received = async { coordinator.callbacks.first() }
+        session.emit(IosAuthSessionOutcome.Callback("agimate://auth?code=new"))
+        assertEquals("agimate://auth?code=new", received.await())
     }
 
     @Test

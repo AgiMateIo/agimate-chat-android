@@ -126,29 +126,29 @@ class IosOAuthCoordinator(
     }
 
     private fun onSessionOutcome(round: Round, outcome: IosAuthSessionOutcome) {
-        val accepted = synchronized(lock) {
-            if (currentRound !== round) {
-                false
-            } else {
-                currentRound = null
-                true
-            }
-        }
+        val callback = callbackFor(outcome)
+        // Проверка круга и постановка колбэка в очередь — в одном критическом блоке: либо
+        // trySend происходит до захвата лока `closeRound`/`startAuth`, и тогда `drainCallbacks`
+        // нового круга его удалит, либо после — и тогда `currentRound !== round`, отправки нет.
         // Stale-колбэк отменённой/прошлой сессии не трогает новый круг и его callbacks.
-        if (!accepted) return
-
-        val callback = when (outcome) {
-            is IosAuthSessionOutcome.Callback -> if (isValidCallbackUrl(outcome.url)) {
-                outcome.url
-            } else {
-                ERROR_UNAVAILABLE
+        synchronized(lock) {
+            if (currentRound === round) {
+                currentRound = null
+                callbackChannel.trySend(callback)
             }
-
-            IosAuthSessionOutcome.Cancelled -> "${AuthConfig.schemeRedirect}?error=cancelled"
-
-            is IosAuthSessionOutcome.Failed -> ERROR_UNAVAILABLE
         }
-        callbackChannel.trySend(callback)
+    }
+
+    private fun callbackFor(outcome: IosAuthSessionOutcome): String = when (outcome) {
+        is IosAuthSessionOutcome.Callback -> if (isValidCallbackUrl(outcome.url)) {
+            outcome.url
+        } else {
+            ERROR_UNAVAILABLE
+        }
+
+        IosAuthSessionOutcome.Cancelled -> "${AuthConfig.schemeRedirect}?error=cancelled"
+
+        is IosAuthSessionOutcome.Failed -> ERROR_UNAVAILABLE
     }
 
     private fun isValidCallbackUrl(url: String): Boolean {
