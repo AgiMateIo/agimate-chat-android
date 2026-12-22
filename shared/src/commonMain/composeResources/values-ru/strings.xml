@@ -231,6 +231,7 @@
     <string name="file_chooser_open_file">Открыть файл</string>
     <string name="file_clip_label">Сообщение</string>
     <string name="file_default_name">файл</string>
+    <string name="file_picker_title">Выберите файлы</string>
 
     <!-- Файлы пользователя -->
     <string name="files_title">Файлы</string>

@@ -39,8 +39,8 @@ data class PlatformCapabilities(
         )
 
         /**
-         * Возможности desktop: push, вью и файловый выбор появятся в фазе 5 (`filePicker` остаётся
-         * `false` до Task 5).
+         * Возможности desktop: файлы выбираются системным `JFileChooser`; камера, share-sheet,
+         * вью и пуши отсутствуют.
          *
          * `browserAuth = true`: провайдерский вход открывает системный браузер, а возврат приходит
          * на временный loopback-listener `127.0.0.1` (нужна поддержка в бэкенде — см.
@@ -51,7 +51,7 @@ data class PlatformCapabilities(
             agentViews = false,
             inlineViews = false,
             photoCapture = false,
-            filePicker = false,
+            filePicker = true,
             shareSheet = false,
             clipboard = true,
             browserAuth = true,

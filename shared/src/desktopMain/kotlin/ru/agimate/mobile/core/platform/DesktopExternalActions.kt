@@ -17,17 +17,17 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission
 
 /**
- * Временная desktop-реализация фазы 4: [ExternalActions] на AWT `Desktop` и системном буфере
- * обмена.
+ * Постоянная desktop-реализация [ExternalActions] на AWT `Desktop` и системном буфере обмена.
  *
- * «Поделиться» пока копирует текст в буфер: системного диалога выбора приложения на desktop в
- * фазе 4 нет. Сохранённые и закэшированные файлы открываются в системном приложении, но проверка
- * перед `Desktop.open` закрытая (fail-closed): файл обязан быть обычным, не симлинком, без
- * executable-бита; расширение должно быть в белом списке безопасных типов и давать ту же
- * категорию, что и известный mime. Пустое или неизвестное расширение, пустой или неизвестный
- * mime, их расхождение и макросодержащие форматы отвергаются; опасные и исполняемые расширения
- * перечислены отдельно. Загрузки пишутся с правами `0600` и без права запуска;
- * sandbox-просмотрщик и системные диалоги придут в фазе 5.
+ * `copyText` и `shareText` работают с системным буфером: отдельного share-листа на desktop нет
+ * (`PlatformCapabilities.Desktop.shareSheet = false`), поэтому «поделиться» текстом — это копия.
+ * `openUrl` открывает только https. Сохранённые и закэшированные файлы открываются в системном
+ * приложении, но проверка перед `Desktop.open` закрытая (fail-closed): файл обязан быть обычным,
+ * не симлинком, без executable-бита; расширение должно быть в белом списке безопасных типов и
+ * давать ту же категорию, что и известный mime. Пустое или неизвестное расширение, пустой или
+ * неизвестный mime, их расхождение и макросодержащие форматы отвергаются; опасные и исполняемые
+ * расширения перечислены отдельно. `shareFile` открывает каталог файла. Загрузки пишутся с
+ * правами `0600` и без права запуска.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -41,7 +41,7 @@ class DesktopExternalActions @Inject constructor() : ExternalActions {
         }
     }
 
-    /** Временная фаза 4: «поделиться» текстом — это копия в буфер обмена. */
+    /** «Поделиться» текстом на desktop — это копия в буфер обмена: share-листа нет. */
     override suspend fun shareText(text: String) {
         copyText(text)
     }
@@ -69,7 +69,7 @@ class DesktopExternalActions @Inject constructor() : ExternalActions {
 
     // ---------------------------------------------------------------- проверка файла
 
-    private fun isSafeToOpen(file: File, mime: String?): Boolean =
+    internal fun isSafeToOpen(file: File, mime: String?): Boolean =
         runCatching { isSafeToOpenUnchecked(file, mime) }.getOrDefault(false)
 
     private fun isSafeToOpenUnchecked(file: File, mime: String?): Boolean {
