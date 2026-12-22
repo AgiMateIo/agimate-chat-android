@@ -14,21 +14,20 @@ import platform.Foundation.preferredLanguages
 private const val APPLE_LANGUAGES = "AppleLanguages"
 
 private fun systemLocaleTag(): String =
-    NSLocale.preferredLanguages.firstOrNull() as? String ?: "en"
+    (NSLocale.preferredLanguages.firstOrNull() as? String)?.takeIf { it.isNotBlank() } ?: "en"
 
-private val systemTag: String = systemLocaleTag()
-
-private val LocalCurrent = staticCompositionLocalOf { systemTag }
+private val LocalCurrent = staticCompositionLocalOf { systemLocaleTag() }
 
 /**
  * iOS-реализация [LocalAppLocale] по рецепту Compose Multiplatform: выбранный язык передаётся
  * UIKit/Foundation через `AppleLanguages` в стандартных `NSUserDefaults`, а Compose Resources
  * пересчитываются за счёт `key(value)`.
  *
- * Исходный системный тег запоминается в [remember], а `AppleLanguages` пишется/удаляется только
- * в `remember(value)` — при смене выбора, а не на каждую рекомпозицию. При `value == null`
- * композиции сразу отдаётся запомненный системный тег, не дожидаясь немедленного эффекта
- * удаления ключа.
+ * `AppleLanguages` пишется/удаляется только в `remember(value)` — при смене выбора, а не на
+ * каждую рекомпозицию. При `value == null` ключ удаляется и синхронизируется, и системный тег
+ * читается заново в этот момент: после выбора языка `AppleLanguages` хранится между запусками,
+ * поэтому тег, снятый на первой композиции, был бы уже выбранным языком, а не системным.
+ * [remember] системного тега остаётся только запасным вариантом, если список пуст.
  */
 actual object LocalAppLocale {
     actual val current: String @Composable get() = LocalCurrent.current
@@ -45,7 +44,7 @@ actual object LocalAppLocale {
                 defaults.setObject(NSArray.arrayWithObject(value), forKey = APPLE_LANGUAGES)
             }
             defaults.synchronize()
-            if (value == null) rememberedSystemTag else systemLocaleTag()
+            if (value == null) systemLocaleTag().ifBlank { rememberedSystemTag } else value
         }
         CompositionLocalProvider(LocalCurrent provides tag) {
             key(value) {

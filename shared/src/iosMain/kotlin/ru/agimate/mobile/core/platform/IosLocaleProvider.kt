@@ -23,8 +23,10 @@ import ru.agimate.mobile.core.ui.locale.AppLanguage
  * (`listOf(tag)`), откат «как в системе» — удаление ключа; `UIKit` сам перерисует Compose через
  * `LocalAppLocale.Provider`/`key`, поэтому [choose] всегда возвращает `false`.
  *
- * Системный язык запоминается в конструкторе до первой подмены `AppleLanguages`: иначе «как в
- * системе» после выбора вернуло бы последний выбранный язык, а не исходный системный.
+ * Системный язык читается динамически, а не кешируется на старте: после выбора язык хранится в
+ * `AppleLanguages`, поэтому при следующем запуске `preferredLanguages` уже равен выбранному, и
+ * кеш выдал бы его за системный. «Как в системе» удаляет ключ и синхронизирует домен, после чего
+ * `preferredLanguages` снова отражает системный язык.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -32,13 +34,12 @@ class IosLocaleProvider @Inject constructor(
     private val settings: SettingsStore,
 ) : LocaleProvider {
 
-    private val systemLanguage: String = currentPreferredLanguage()
     private val _selected = MutableStateFlow(readStored())
 
     override val selected: StateFlow<String?> = _selected.asStateFlow()
 
     override val preferredTag: String
-        get() = _selected.value ?: systemLanguage
+        get() = _selected.value ?: currentPreferredLanguage()
 
     override val systemTags: List<String>
         get() = NSLocale.preferredLanguages.mapNotNull { it as? String }
@@ -77,7 +78,7 @@ class IosLocaleProvider @Inject constructor(
     }
 
     private fun currentPreferredLanguage(): String =
-        NSLocale.preferredLanguages.firstOrNull() as? String ?: "en"
+        (NSLocale.preferredLanguages.firstOrNull() as? String)?.takeIf { it.isNotBlank() } ?: "en"
 
     private companion object {
         const val PREFS = "agimate.language"
