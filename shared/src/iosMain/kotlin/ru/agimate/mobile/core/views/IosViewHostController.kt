@@ -115,13 +115,12 @@ internal class IosViewHostController(
         scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]),
     )
 
-    private val schemeHandler = IosViewSchemeHandler(
-        IosViewSchemeResponder(
-            wrapper = { wrapperHtml },
-            view = { viewHtml },
-            policy = { policy },
-        ),
+    private val schemeResponder = IosViewSchemeResponder(
+        wrapper = { wrapperHtml },
+        view = { viewHtml },
+        policy = { policy },
     )
+    private val schemeHandler = IosViewSchemeHandler(schemeResponder)
     private val messageHandler = IosViewMessageHandler(::onScriptMessage)
     private val navigationDelegate = IosNavigationDelegate(::decideNavigation, onRendererGone)
     private val uiDelegate = IosUiDelegate()
@@ -172,10 +171,15 @@ internal class IosViewHostController(
         bridge = null
         wrapperHtml = null
         viewHtml = null
+        // Снять обработчик схемы с WKWebViewConfiguration нельзя: повторный setURLSchemeHandler
+        // с тем же именем (даже nil) бросает NSInvalidArgumentException и роняет процесс. Поэтому
+        // цикл контроллер → схема → responder → контроллер рвём очисткой лямбд responder'а.
+        schemeResponder.release()
+        messageHandler.release()
+        navigationDelegate.release()
         runOnMain {
             webView.configuration.userContentController
                 .removeScriptMessageHandlerForName(IosViewWrapper.BRIDGE_NAME)
-            webView.configuration.setURLSchemeHandler(null, IosViewWrapper.SCHEME)
             webView.stopLoading()
             webView.navigationDelegate = null
             webView.UIDelegate = null
@@ -430,33 +434,63 @@ private fun Color.toUIColor(): UIColor = UIColor(
     alpha = alpha.toDouble(),
 )
 
-/** `WKScriptMessageHandler` — отдельный `NSObject`: Kotlin/Native не смешивает его с классом. */
+/**
+ * `WKScriptMessageHandler` — отдельный `NSObject`: Kotlin/Native не смешивает его с классом.
+ * Колбэк сменный: `WKUserContentController` держит обработчик, поэтому после release() ссылка на
+ * контроллер из него убирается явно, даже если WebKit ещё не отпустил обработчик.
+ */
 private class IosViewMessageHandler(
-    private val onMessage: (WKScriptMessage) -> Unit,
+    onMessage: (WKScriptMessage) -> Unit,
 ) : NSObject(), WKScriptMessageHandlerProtocol {
+
+    @Volatile
+    private var onMessage: ((WKScriptMessage) -> Unit)? = onMessage
+
+    fun release() {
+        onMessage = null
+    }
+
     override fun userContentController(
         userContentController: WKUserContentController,
         didReceiveScriptMessage: WKScriptMessage,
     ) {
-        onMessage(didReceiveScriptMessage)
+        onMessage?.invoke(didReceiveScriptMessage)
     }
 }
 
+/**
+ * Делегат навигации с очищаемыми колбэками: после release() он больше не держит контроллер,
+ * даже если `WKWebView` ещё не отпустил делегата (у `navigationDelegate` ссылка слабая, но
+ * контроллер и делегат не должны образовывать цикл).
+ */
 private class IosNavigationDelegate(
-    private val onAction: (WKNavigationAction) -> WKNavigationActionPolicy,
-    private val onRendererGone: () -> Unit,
+    onAction: (WKNavigationAction) -> WKNavigationActionPolicy,
+    onRendererGone: () -> Unit,
 ) : NSObject(), WKNavigationDelegateProtocol {
+
+    @Volatile
+    private var onAction: ((WKNavigationAction) -> WKNavigationActionPolicy)? = onAction
+
+    @Volatile
+    private var onRendererGone: (() -> Unit)? = onRendererGone
+
+    fun release() {
+        onAction = null
+        onRendererGone = null
+    }
 
     override fun webView(
         webView: WKWebView,
         decidePolicyForNavigationAction: WKNavigationAction,
         decisionHandler: (WKNavigationActionPolicy) -> Unit,
     ) {
-        decisionHandler(onAction(decidePolicyForNavigationAction))
+        val decision = onAction?.invoke(decidePolicyForNavigationAction)
+            ?: WKNavigationActionPolicy.WKNavigationActionPolicyCancel
+        decisionHandler(decision)
     }
 
     override fun webViewWebContentProcessDidTerminate(webView: WKWebView) {
-        onRendererGone()
+        onRendererGone?.invoke()
     }
 }
 

@@ -6,6 +6,7 @@
 
 package ru.agimate.mobile.core.views
 
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.cinterop.BetaInteropApi
@@ -41,22 +42,47 @@ internal sealed interface IosSchemeResponse {
  * документом конкурентно.
  */
 internal class IosViewSchemeResponder(
-    private val wrapper: () -> String?,
-    private val view: () -> String?,
-    private val policy: () -> ViewPolicy,
+    wrapper: () -> String?,
+    view: () -> String?,
+    policy: () -> ViewPolicy,
 ) {
+    /*
+     * Источники документов — сменные и очищаемые: их лямбды захватывают контроллер, а
+     * `WKURLSchemeHandler` от `WKWebViewConfiguration` не отцепить (повторная регистрация схемы
+     * бросает исключение, снятия нет). Поэтому после release() контроллер отпускается здесь, и
+     * удержание `configuration` → handler → responder больше не держит его живым.
+     */
+    @Volatile
+    private var wrapper: (() -> String?)? = wrapper
+
+    @Volatile
+    private var view: (() -> String?)? = view
+
+    @Volatile
+    private var policy: (() -> ViewPolicy)? = policy
+
     private val wrapperServed = AtomicBoolean(false)
     private val viewServed = AtomicBoolean(false)
+
+    /** Отпускает источники документов; после этого ответы — `Forbidden`. Повторный вызов безопасен. */
+    fun release() {
+        wrapper = null
+        view = null
+        policy = null
+    }
 
     fun respond(url: String, method: String): IosSchemeResponse {
         val isGet = method.equals("GET", ignoreCase = true)
         return when (url) {
             IosViewWrapper.URL ->
-                if (isGet) oneShot(wrapperServed, wrapper, IosViewWrapper.WRAPPER_CSP)
+                if (isGet) oneShot(wrapperServed, { wrapper?.invoke() }, IosViewWrapper.WRAPPER_CSP)
                 else IosSchemeResponse.Forbidden("not served")
-            IosViewWrapper.VIEW_URL ->
-                if (isGet) oneShot(viewServed, view, policy().header)
-                else IosSchemeResponse.Forbidden("not served")
+            IosViewWrapper.VIEW_URL -> if (isGet) {
+                val csp = policy?.invoke()?.header ?: ViewCsp.policy(null).header
+                oneShot(viewServed, { view?.invoke() }, csp)
+            } else {
+                IosSchemeResponse.Forbidden("not served")
+            }
             else -> IosSchemeResponse.Forbidden("not served")
         }
     }

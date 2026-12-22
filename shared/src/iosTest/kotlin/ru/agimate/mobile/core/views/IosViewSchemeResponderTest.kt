@@ -43,6 +43,22 @@ class IosViewSchemeResponderTest {
     }
 
     @Test
+    fun `released responder forbids documents and drops its sources`() {
+        var wrapper: String? = "<html>host</html>"
+        var view: String? = "<html>page</html>"
+        val responder = IosViewSchemeResponder({ wrapper }, { view }, { ViewCsp.policy(null) })
+        responder.release()
+
+        assertIs<IosSchemeResponse.Forbidden>(responder.respond(IosViewWrapper.URL, "GET"))
+        assertIs<IosSchemeResponse.Forbidden>(responder.respond(IosViewWrapper.VIEW_URL, "GET"))
+        wrapper = "<html>host2</html>"
+        view = "<html>page2</html>"
+        assertIs<IosSchemeResponse.Forbidden>(responder.respond(IosViewWrapper.URL, "GET"))
+        assertIs<IosSchemeResponse.Forbidden>(responder.respond(IosViewWrapper.VIEW_URL, "GET"))
+        responder.release()
+    }
+
+    @Test
     fun `missing document is forbidden and does not consume later success`() {
         var wrapper: String? = null
         var view: String? = null
