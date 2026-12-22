@@ -187,6 +187,11 @@ class ChatFileActionsControllerTest {
         val controller = controller(this, onUrlPatched = { id, version, url ->
             patched += Triple(id, version, url)
         })
+        var historyCalls = 0
+        handler = {
+            if (historyCalls++ == 0) jsonResponse(HISTORY_WITH_ATTACHMENT)
+            else jsonResponse(HISTORY_WITH_VERSION_3)
+        }
 
         controller.onImageFailed(attachment)
         controller.onImageFailed(attachment)
@@ -199,7 +204,10 @@ class ChatFileActionsControllerTest {
         advanceUntilIdle()
 
         assertEquals(2, requests().size)
-        assertEquals(1, patched.size)
+        assertEquals(
+            listOf(Triple("f-1", 2, "/fresh"), Triple("f-1", 3, "/fresh-3")),
+            patched,
+        )
     }
 
     @Test
@@ -309,6 +317,8 @@ class ChatFileActionsControllerTest {
 
         const val HISTORY_WITH_ATTACHMENT =
             """{"response":{"content":[{"id":"m-1","parts":[{"fileId":"f-1","version":2,"url":"/fresh"}]}],"number":0,"totalPages":1}}"""
+        const val HISTORY_WITH_VERSION_3 =
+            """{"response":{"content":[{"id":"m-1","parts":[{"fileId":"f-1","version":3,"url":"/fresh-3"}]}],"number":0,"totalPages":1}}"""
         const val EMPTY_HISTORY =
             """{"response":{"content":[],"number":0,"totalPages":0}}"""
     }
