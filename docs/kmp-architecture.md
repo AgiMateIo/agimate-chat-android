@@ -358,9 +358,10 @@ sheet (`ASWebAuthenticationSession`, share-sheet), иначе висящий `Wa
 `NSAllowsLocalNetworking` включён в `Info.plist.in` для всех сборок (localhost нужен только
 dev-конфигу); `NSAllowsArbitraryLoads` не включается; пушей/background mode ключей нет.
 `Info.plist.in` также задаёт `CFBundleURLTypes` со схемой `agimate`, `UIFileSharingEnabled`,
-`LSSupportsOpeningDocumentsInPlace`. Локальные тексты разрешений камеры и Photos лежат отдельно
-в `iosApp/iosApp/en.lproj/InfoPlist.strings` и `iosApp/iosApp/ru.lproj/InfoPlist.strings` (не
-внутри `Info.plist.in`).
+`LSSupportsOpeningDocumentsInPlace`. Английские тексты разрешений камеры и Photos по умолчанию
+заданы в `Info.plist.in` (`NSCameraUsageDescription`/`NSPhotoLibraryAddUsageDescription`), а
+локализованные переопределения лежат в `iosApp/iosApp/en.lproj/InfoPlist.strings` и
+`iosApp/iosApp/ru.lproj/InfoPlist.strings`.
 
 ## Чистота commonMain и `verifyCommonPurity`
 
