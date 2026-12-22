@@ -1311,6 +1311,7 @@ class ChatViewModel(
             when (files.save(file)) {
                 SavedTo.GALLERY -> Res.string.file_saved_gallery
                 SavedTo.DOWNLOADS -> Res.string.file_saved_downloads
+                SavedTo.DOCUMENTS -> Res.string.file_saved_documents
             }
         )
     }

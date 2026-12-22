@@ -224,6 +224,7 @@
     <string name="file_saving">Сохраняю…</string>
     <string name="file_saved_gallery">Сохранено в галерею</string>
     <string name="file_saved_downloads">Сохранено в «Загрузки»</string>
+    <string name="file_saved_documents">Сохранено в «Файлы»</string>
     <string name="file_save_denied">Без доступа к памяти сохранять некуда</string>
     <string name="file_not_uploaded_yet">Файл ещё не доехал до сервера</string>
     <string name="file_chooser_share_message">Поделиться сообщением</string>

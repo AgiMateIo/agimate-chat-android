@@ -229,6 +229,7 @@
     <string name="file_saving">Saving…</string>
     <string name="file_saved_gallery">Saved to the gallery</string>
     <string name="file_saved_downloads">Saved to Downloads</string>
+    <string name="file_saved_documents">Saved to Files</string>
     <string name="file_save_denied">Without access to storage there is nowhere to save</string>
     <string name="file_not_uploaded_yet">The file has not reached the server yet</string>
     <string name="file_chooser_share_message">Share the message</string>

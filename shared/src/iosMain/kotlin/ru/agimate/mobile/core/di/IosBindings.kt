@@ -11,6 +11,9 @@ import ru.agimate.mobile.app.IosPlatformDeps
 import ru.agimate.mobile.app.PlatformDeps
 import ru.agimate.mobile.core.auth.IosOAuthCoordinator
 import ru.agimate.mobile.core.auth.IosWebAuthSession
+import ru.agimate.mobile.core.files.IosPaths
+import ru.agimate.mobile.core.files.IosPhotoSaver
+import ru.agimate.mobile.core.files.PhotosLibrarySaver
 import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.platform.AppVisibility
 import ru.agimate.mobile.core.platform.IosKeyStore
@@ -68,4 +71,18 @@ object IosBindings {
 
     @Provides
     fun iosUrlOpener(): IosUrlOpener = UiApplicationUrlOpener()
+
+    /**
+     * Каталоги файловых хранилищ iOS: оба нужны [ru.agimate.mobile.core.files.IosFileStore] и
+     * пикеру камеры (`cache/camera`). В `@Inject`-конструкторе не подставляются — Metro не любит
+     * значения по умолчанию, поэтому провайдер явный, как `DesktopPaths` на desktop.
+     */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun iosPaths(): IosPaths = IosPaths.default()
+
+    /** Галерея Photos (add-only) для сохранения картинок из `IosFileStore.save`. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun iosPhotoSaver(): IosPhotoSaver = PhotosLibrarySaver()
 }

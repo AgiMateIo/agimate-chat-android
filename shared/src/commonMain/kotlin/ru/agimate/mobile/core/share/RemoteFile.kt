@@ -17,4 +17,4 @@ data class RemoteFile(
 }
 
 /** Куда лёг сохранённый файл — это же и говорим человеку. */
-enum class SavedTo { GALLERY, DOWNLOADS }
+enum class SavedTo { GALLERY, DOWNLOADS, DOCUMENTS }

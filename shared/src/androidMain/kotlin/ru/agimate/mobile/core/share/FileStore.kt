@@ -102,6 +102,7 @@ class AndroidFileStore @Inject constructor(
         val collection = when (where) {
             SavedTo.GALLERY -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             SavedTo.DOWNLOADS -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            SavedTo.DOCUMENTS -> error("unsupported on Android")
         }
         val resolver = context.contentResolver
         val row = ContentValues().apply {
@@ -239,6 +240,7 @@ class AndroidFileStore @Inject constructor(
     private fun publicDir(where: SavedTo) = when (where) {
         SavedTo.GALLERY -> Environment.DIRECTORY_PICTURES
         SavedTo.DOWNLOADS -> Environment.DIRECTORY_DOWNLOADS
+        SavedTo.DOCUMENTS -> error("unsupported on Android")
     }
 
     private companion object {
