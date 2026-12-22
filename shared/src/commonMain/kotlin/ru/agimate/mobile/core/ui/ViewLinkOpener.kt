@@ -1,4 +1,4 @@
-package ru.agimate.mobile.feature.views
+package ru.agimate.mobile.core.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
 import ru.agimate.mobile.core.ui.icons.AgiIcons
+import ru.agimate.mobile.core.ui.rememberViewLinkOpener
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.components.ErrorState
 import ru.agimate.mobile.core.ui.locale.LocalAppLocale

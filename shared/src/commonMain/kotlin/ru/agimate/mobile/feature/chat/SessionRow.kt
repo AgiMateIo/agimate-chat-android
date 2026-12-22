@@ -1,4 +1,4 @@
-package ru.agimate.mobile.feature.sessions
+package ru.agimate.mobile.feature.chat
 
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat

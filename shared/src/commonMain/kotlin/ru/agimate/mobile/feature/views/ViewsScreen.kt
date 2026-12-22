@@ -40,6 +40,7 @@ import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.backdrop
 import ru.agimate.mobile.core.ui.AgiBackHandler
+import ru.agimate.mobile.core.ui.rememberViewLinkOpener
 import ru.agimate.mobile.core.views.PlatformViewHost
 import ru.agimate.mobile.core.views.ViewCsp
 import ru.agimate.mobile.core.views.rememberPlatformViewAvailable

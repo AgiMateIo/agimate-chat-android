@@ -1,4 +1,4 @@
-package ru.agimate.mobile.feature.sessions
+package ru.agimate.mobile.feature.chat
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

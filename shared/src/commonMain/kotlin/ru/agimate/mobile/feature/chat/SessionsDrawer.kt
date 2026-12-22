@@ -49,7 +49,6 @@ import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.data.drafts.Draft
-import ru.agimate.mobile.feature.sessions.SessionRow
 
 private val DRAWER_WIDTH = 288.dp
 private const val DRAWER_ANIM_MS = 200

@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
 import ru.agimate.mobile.core.platform.LocalPlatformCapabilities
 import ru.agimate.mobile.core.ui.AgiBackHandler
+import ru.agimate.mobile.core.ui.rememberViewLinkOpener
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.realtime.RealtimeStatus
 import ru.agimate.mobile.core.ui.components.ErrorState
@@ -68,7 +69,6 @@ import ru.agimate.mobile.data.webchat.Attachment
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.ChatSession
 import ru.agimate.mobile.data.webchat.WebchatRepository
-import ru.agimate.mobile.feature.views.rememberViewLinkOpener
 
 /**
  * Что можно сделать с сообщением и его файлами.

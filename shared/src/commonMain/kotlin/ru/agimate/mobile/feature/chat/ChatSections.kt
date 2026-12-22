@@ -53,7 +53,6 @@ import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.data.agents.Starter
 import ru.agimate.mobile.data.drafts.Draft
 import ru.agimate.mobile.data.webchat.ChatSession
-import ru.agimate.mobile.feature.sessions.SessionRow
 
 /** Сколько последних переписок показывается на экране нового чата. */
 internal const val RECENT_SESSIONS = 4
