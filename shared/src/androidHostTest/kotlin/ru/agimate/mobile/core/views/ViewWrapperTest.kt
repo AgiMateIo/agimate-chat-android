@@ -25,7 +25,7 @@ class ViewWrapperTest {
             </html>
         """.trimIndent()
 
-        val html = ViewWrapper.build(
+        val html = buildViewWrapper(
             hostHtml = template,
             viewUrl = ViewWrapper.VIEW_URL,
             token = "8a1b6c9e-token",
@@ -48,15 +48,16 @@ class ViewWrapperTest {
     }
 
     @Test
-    fun `the host asset carries every placeholder build substitutes`() {
+    fun `the host template carries every placeholder build substitutes`() {
+        // Шаблон общий для платформ и живёт в Compose Resources, а не в Android assets.
         // Рабочий каталог юнит-тестов — каталог модуля `:shared`, но на всякий случай ищем и от корня.
-        val asset = listOf(
-            File("src/androidMain/assets/views/host.html"),
-            File("shared/src/androidMain/assets/views/host.html"),
+        val template = listOf(
+            File("src/commonMain/composeResources/files/views/host.html"),
+            File("shared/src/commonMain/composeResources/files/views/host.html"),
         ).firstOrNull { it.exists() }
-        assertNotNull("host.html не найден от ${File(".").absolutePath}", asset)
+        assertNotNull("host.html не найден от ${File(".").absolutePath}", template)
 
-        val html = asset!!.readText()
+        val html = template!!.readText()
         listOf("__TOKEN__", "__BACKGROUND__", "__VIEW_URL__").forEach { placeholder ->
             assertTrue("в host.html нет $placeholder", html.contains(placeholder))
         }

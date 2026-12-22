@@ -75,9 +75,13 @@
 
   if (overMessages) {
     host.onmessage = function (event) { receive(event.data); };
-  } else {
-    window.__agimateHostReceive = receive;
   }
+  /*
+   * Общий вход есть на всех платформах: Android с WebMessageListener шлёт через host.postMessage
+   * и слушает host.onmessage, а iOS-натив зовёт __agimateHostReceive(json) из evaluateJavaScript —
+   * объекта host.onmessage там нет. Второй путь для Android безвреден: он ведёт в тот же receive.
+   */
+  window.__agimateHostReceive = receive;
 
   send({ type: "hello", token: TOKEN });
 

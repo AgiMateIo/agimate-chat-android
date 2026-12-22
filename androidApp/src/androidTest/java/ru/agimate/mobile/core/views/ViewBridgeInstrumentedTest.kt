@@ -7,6 +7,7 @@ import android.webkit.WebViewClient
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -182,6 +183,7 @@ class ViewBridgeInstrumentedTest {
         onHello: () -> Unit,
         onRpc: (JsonObject) -> Unit,
     ) {
+        val hostHtml = runBlocking { loadViewHostTemplate() }
         scenario.onActivity { activity ->
             val view = WebView(activity)
             view.settings.javaScriptEnabled = true
@@ -207,7 +209,7 @@ class ViewBridgeInstrumentedTest {
             viewBridge.install(view)
             activity.setContentView(view)
             val wrapper = ViewWrapper.build(
-                hostHtml = ViewWrapper.hostHtml(activity),
+                hostHtml = hostHtml,
                 viewUrl = ViewWrapper.VIEW_URL,
                 token = TOKEN,
                 background = BACKGROUND,

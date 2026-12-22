@@ -7,12 +7,7 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.put
 import org.json.JSONObject
-import ru.agimate.mobile.core.network.ApiJson
 
 /** Канал, которым обёртка говорит с нативом. */
 enum class ViewBridgeMode {
@@ -91,16 +86,13 @@ class ViewBridge private constructor(
      * WebMessage ещё не выдан. Для хоста это не ограничение — он отвечает на уже полученное.
      */
     fun send(message: JsonObject) {
-        val envelope = buildJsonObject {
-            put("type", "rpc")
-            put("message", message)
-        }
+        val envelope = encodeViewBridgeRpc(message)
         when (mode) {
             ViewBridgeMode.WEB_MESSAGE -> post {
                 replyProxy?.postMessage(envelope.toString())
             }
             ViewBridgeMode.JS_INTERFACE -> post {
-                val script = "window.__agimateHostReceive(${JSONObject.quote(envelope.toString())})"
+                val script = "window.__agimateHostReceive(${JSONObject.quote(envelope)})"
                 webView?.evaluateJavascript(script, null)
             }
         }
@@ -130,13 +122,10 @@ class ViewBridge private constructor(
 
     private fun handle(envelope: String) {
         if (released) return
-        val parsed = runCatching { ApiJson.parseToJsonElement(envelope) }.getOrNull()
-        val message = parsed as? JsonObject ?: return
-        val incoming = (message["token"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return
-        if (incoming != token) return
-        when ((message["type"] as? JsonPrimitive)?.contentOrNull) {
-            "hello" -> onHello()
-            "rpc" -> (message["message"] as? JsonObject)?.let(onRpc)
+        when (val incoming = parseViewBridgeEnvelope(envelope, token)) {
+            ViewBridgeIncoming.Hello -> onHello()
+            is ViewBridgeIncoming.Rpc -> onRpc(incoming.message)
+            ViewBridgeIncoming.Ignore -> Unit
         }
     }
 

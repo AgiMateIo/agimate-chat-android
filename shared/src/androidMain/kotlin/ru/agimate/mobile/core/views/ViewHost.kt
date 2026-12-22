@@ -1,14 +1,15 @@
 package ru.agimate.mobile.core.views
 
 import android.webkit.WebView
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -272,21 +273,28 @@ fun AgentViewHost(
     /** Куда страница просит высоту; лаунчер и полный экран это игнорируют. */
     onResize: (Double) -> Unit = {},
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // Шаблон обёртки не меняется между перезагрузками — читается один раз на композицию.
-    val hostHtml = remember { ViewWrapper.hostHtml(context) }
     // `factory` и `onRelease` — разные лямбды AndroidView, и общая ссылка нужна им одна.
     val controller = remember { AtomicReference<ViewHostController?>() }
     // Лямбда переживает рекомпозиции внутри контроллера — читаем актуальную через State.
     val currentOnResize by rememberUpdatedState(onResize)
+
+    // Шаблон читается из Compose Resources асинхронно: синхронное открытие assets на UI-потоке
+    // тормозило бы первый кадр. Пока шаблона нет, хост держит пустое место.
+    val hostHtml by produceState<String?>(null) {
+        value = loadViewHostTemplate()
+    }
+    val ready = hostHtml ?: run {
+        Box(modifier)
+        return
+    }
 
     AndroidView(
         factory = { viewContext ->
             WebView(viewContext).also { webView ->
                 val host = ViewHostController(
                     webView = webView,
-                    hostHtml = hostHtml,
+                    hostHtml = ready,
                     content = content,
                     hostContext = hostContext,
                     background = background,

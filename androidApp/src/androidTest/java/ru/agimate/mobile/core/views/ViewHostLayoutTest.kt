@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -57,12 +58,13 @@ class ViewHostLayoutTest {
     @Test
     fun iframeFillsTheHostViewport() {
         val loaded = CountDownLatch(1)
+        val hostHtml = runBlocking { loadViewHostTemplate() }
 
         scenario.onActivity { activity ->
             val view = WebView(activity).also(webViews::add)
             val host = ViewHostController(
                 webView = view,
-                hostHtml = ViewWrapper.hostHtml(activity),
+                hostHtml = hostHtml,
                 content = LOADED_FIXTURE,
                 hostContext = TEST_HOST,
                 background = Color.Black,

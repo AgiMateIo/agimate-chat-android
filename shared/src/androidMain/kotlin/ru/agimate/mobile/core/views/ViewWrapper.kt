@@ -1,7 +1,5 @@
 package ru.agimate.mobile.core.views
 
-import android.content.Context
-
 /**
  * Доверенный документ, в котором живёт страница коннектора.
  *
@@ -19,21 +17,13 @@ object ViewWrapper {
     const val URL = "$ORIGIN/views/host.html"
     const val VIEW_URL = "$ORIGIN/views/page.html"
 
-    private const val ASSET = "views/host.html"
-
     /**
      * Подставляет в шаблон токен канала, цвет фона и адрес вью.
      *
      * HTML вью сюда не попадает: его отдаёт отдельный ответ на отдельном адресе, поэтому
-     * подставить в обёртку чужую разметку структурно невозможно.
+     * подставить в обёртку чужую разметку структурно невозможно. Сама подстановка общая с iOS —
+     * шаблон и контракт обёртки у платформ одни.
      */
     fun build(hostHtml: String, viewUrl: String, token: String, background: String): String =
-        hostHtml
-            .replace("__TOKEN__", token)
-            .replace("__BACKGROUND__", background)
-            .replace("__VIEW_URL__", viewUrl)
-
-    /** Читает шаблон обёртки из assets. */
-    fun hostHtml(context: Context): String =
-        context.assets.open(ASSET).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        buildViewWrapper(hostHtml, viewUrl, token, background)
 }
