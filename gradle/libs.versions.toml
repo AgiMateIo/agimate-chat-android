@@ -39,6 +39,8 @@ centrifuge = "0.8.1"
 coil = "3.6.3"
 markdown = "0.46.0"
 rustorePush = "7.6.1"
+# Совпадает с версией slf4j-api, которую резолвит ktor-client-core 3.6.3.
+slf4j = "2.0.20"
 # Не прямая зависимость, а пин транзитивной: пуш-SDK тянет WorkManager 2.7.1, а тот — Room 2.2.5,
 # чьи consumer-правила держат класс базы, но не его конструктор. R8 в full mode конструктор
 # вырезает, и релизная сборка падала на старте процесса, не дойдя ни до одной нашей строки:
@@ -112,6 +114,8 @@ rustore-universalpush = { group = "ru.rustore.sdk", name = "universalpush", vers
 rustore-universalrustore = { group = "ru.rustore.sdk", name = "universalrustore", version.ref = "rustorePush" }
 rustore-universalfcm = { group = "ru.rustore.sdk", name = "universalfcm", version.ref = "rustorePush" }
 androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
+# Ktor тянет только slf4j-api; без провайдера SLF4J пишет в консоль предупреждение о NOP-логгере.
+slf4j-simple = { group = "org.slf4j", name = "slf4j-simple", version.ref = "slf4j" }
 
 metro-runtime = { group = "dev.zacsweers.metro", name = "runtime", version.ref = "metro" }
 metro-viewmodel-compose = { group = "dev.zacsweers.metro", name = "metrox-viewmodel-compose", version.ref = "metro" }

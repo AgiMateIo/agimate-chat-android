@@ -60,6 +60,8 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation(libs.metro.viewmodel.compose)
     implementation(libs.navigationevent.compose)
+    // Ktor логирует через SLF4J, но свою реализацию не тянет.
+    runtimeOnly(libs.slf4j.simple)
 }
 
 kotlin {
@@ -81,6 +83,14 @@ java {
 compose.desktop {
     application {
         mainClass = "ru.agimate.mobile.desktop.MainKt"
+        // JDK 25 предупреждает о restricted/terminally deprecated методах:
+        // Skiko грузит нативную библиотеку через System.load, а protobuf-javalite из
+        // centrifuge-java зовёт sun.misc.Unsafe::arrayBaseOffset. Флаги глушат шум;
+        // убрать второй можно, когда protobuf перестанет ходить в Unsafe.
+        jvmArgs += listOf(
+            "--enable-native-access=ALL-UNNAMED",
+            "--sun-misc-unsafe-memory-access=allow",
+        )
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "AgiMate"
