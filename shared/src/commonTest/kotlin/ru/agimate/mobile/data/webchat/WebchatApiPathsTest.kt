@@ -131,13 +131,6 @@ class WebchatApiPathsTest {
         assertEquals("/control/manage/runs/sessions/s-1/cancel", target())
     }
 
-    @Test
-    fun `user channel token endpoint`() = runTest {
-        ok("""{"response":{"connectionToken":"c","subscriptionToken":"s","channel":"user:1","wsUrl":"ws://x/connection/websocket"}}""")
-        api.userToken()
-        assertEquals("/control/manage/centrifugo/token", target())
-    }
-
     /** Закрытие — действие над сессией, а не удаление: `POST .../close`, а не `DELETE`. */
     @Test
     fun `closing a session posts to the close action`() = runTest {

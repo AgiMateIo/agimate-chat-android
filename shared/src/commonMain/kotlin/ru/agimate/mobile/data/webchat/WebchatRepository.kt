@@ -103,9 +103,6 @@ class WebchatRepository @Inject constructor(
     suspend fun cancelSession(sessionId: String): CancelSessionDto =
         apiCall { api.cancelSession(sessionId) }.unwrap("остановка ответа")
 
-    suspend fun userChannelToken(): CentrifugoTokenDto =
-        apiCall { api.userToken() }.unwrap("токен личного канала")
-
     private fun <D, T> PageEnvelope<D>.toPaged(map: (D) -> T) = Paged(
         items = content.map(map),
         isLast = isLastPage,

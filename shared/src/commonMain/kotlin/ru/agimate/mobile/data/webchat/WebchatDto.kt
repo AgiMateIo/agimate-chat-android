@@ -235,15 +235,6 @@ data class SendMessageResponseDto(
 data class MarkReadRequest(val lastReadMessageId: String? = null)
 
 @Serializable
-data class CentrifugoTokenDto(
-    val connectionToken: String,
-    val subscriptionToken: String,
-    val channel: String,
-    /** Брать из ответа, не зашивать. */
-    val wsUrl: String,
-)
-
-@Serializable
 data class CancelSessionDto(
     val sessionId: String? = null,
     /** Сколько запусков попало под отмену. */

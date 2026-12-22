@@ -19,9 +19,6 @@ import ru.agimate.mobile.core.network.jsonResponse
 import ru.agimate.mobile.core.network.mockClient
 import ru.agimate.mobile.core.network.status
 import ru.agimate.mobile.core.platform.AppConfig
-import ru.agimate.mobile.data.webchat.CentrifugoTokenDto
-import ru.agimate.mobile.data.webchat.WebchatApi
-import ru.agimate.mobile.data.webchat.WebchatRepository
 import ru.agimate.mobile.testing.FakeRealtimeTransport
 import ru.agimate.mobile.testing.FakeRealtimeTransportFactory
 import ru.agimate.mobile.testing.InMemorySettingsStore
@@ -69,7 +66,7 @@ class RealtimeClientTest {
         })
         val origins = OriginProvider(InMemorySettingsStore(), config)
         return RealtimeClient(
-            repository = WebchatRepository(WebchatApi(http)),
+            tokens = RealtimeTokenApi(http),
             urls = RealtimeUrl(origins, config),
             network = network,
             transportFactory = transportFactory,

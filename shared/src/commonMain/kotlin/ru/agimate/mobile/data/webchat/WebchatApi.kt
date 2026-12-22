@@ -22,7 +22,7 @@ import ru.agimate.mobile.core.network.pathSegment
  * Пакет назван по коннектору, а не по ресурсу, и имя выглядит устаревшим сильнее, чем оно есть:
  * `webchat` — живое значение `connectorCode`, которым сервер отличает эти переписки от
  * мессенджеров и IDE, и половина путей ниже по-прежнему с него начинается. Переименовать пакет в
- * `sessions` значит разойтись и с адресами внутри, и с содержимым: здесь ещё контакты и токены.
+ * `sessions` значит разойтись и с адресами внутри, и с содержимым: здесь ещё контакты.
  *
  * Путей два семейства, и делятся они не по экранам, а по природе. Сама переписка — один ресурс
  * `/manage/sessions` независимо от того, чем она идёт: листинг, история, отметка прочтения и
@@ -173,15 +173,6 @@ class WebchatApi @Inject constructor(
                     text,
                 )
             },
-        )
-
-    /** Токены на личный канал пользователя: `user:{userId}`. Одна подписка на всё приложение. */
-    suspend fun userToken(): ApiEnvelope<CentrifugoTokenDto> =
-        requestApi(
-            client = client,
-            method = HttpMethod.Post,
-            path = "control/manage/centrifugo/token",
-            decode = envelope(CentrifugoTokenDto.serializer()),
         )
 
     /**

@@ -31,7 +31,6 @@ import ru.agimate.mobile.core.network.ApiJson
 import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.platform.Logger
 import ru.agimate.mobile.core.platform.NetworkMonitor
-import ru.agimate.mobile.data.webchat.WebchatRepository
 
 /**
  * Real-time поверх Centrifugo.
@@ -51,7 +50,7 @@ import ru.agimate.mobile.data.webchat.WebchatRepository
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class RealtimeClient @Inject constructor(
-    private val repository: WebchatRepository,
+    private val tokens: RealtimeTokenApi,
     private val urls: RealtimeUrl,
     private val network: NetworkMonitor,
     private val transportFactory: RealtimeTransportFactory,
@@ -166,7 +165,7 @@ class RealtimeClient @Inject constructor(
 
         // Первый токен нужен до создания транспорта: из этого же ответа берутся адрес WebSocket и
         // имя личного канала.
-        val bootstrap = runCatching { repository.userChannelToken() }.getOrElse {
+        val bootstrap = runCatching { tokens.userChannelToken() }.getOrElse {
             warn(it) { "токен личного канала: не получен" }
             connectionStatus.value = RealtimeStatus.Disconnected
             return null
@@ -387,13 +386,13 @@ class RealtimeClient @Inject constructor(
     /** Провайдер токена соединения: ошибка логируется и пробрасывается транспорту. */
     private fun connectionTokenProvider(): suspend () -> String =
         loggingTokenProvider("токен соединения") {
-            repository.userChannelToken().connectionToken
+            tokens.userChannelToken().connectionToken
         }
 
     /** Провайдер токена подписки: сервер мог сменить имя канала на лету — это видно в логе. */
     private fun subscriptionTokenProvider(channel: String): suspend () -> RealtimeSubscriptionToken =
         loggingTokenProvider("токен $channel") {
-            val issued = repository.userChannelToken()
+            val issued = tokens.userChannelToken()
             // Сервер сменил имя канала на лету — подписка уже заведена на прежнее, и
             // свежий грант к ней не подойдёт.
             if (issued.channel != channel) warn { "$channel: токен выписан на ${issued.channel}" }

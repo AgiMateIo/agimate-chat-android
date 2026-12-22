@@ -30,6 +30,7 @@ import ru.agimate.mobile.core.push.PushSubscriptions
 import ru.agimate.mobile.core.push.PushTransport
 import ru.agimate.mobile.core.push.SettingsPushRegistrationLog
 import ru.agimate.mobile.core.realtime.RealtimeClient
+import ru.agimate.mobile.core.realtime.RealtimeTokenApi
 import ru.agimate.mobile.core.realtime.RealtimeUrl
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.data.session.SessionManager
@@ -39,8 +40,6 @@ import ru.agimate.mobile.data.files.FilesApi
 import ru.agimate.mobile.data.files.FilesRepository
 import ru.agimate.mobile.data.push.PushApi
 import ru.agimate.mobile.data.user.UserApi
-import ru.agimate.mobile.data.webchat.WebchatApi
-import ru.agimate.mobile.data.webchat.WebchatRepository
 import ru.agimate.mobile.shared.generated.resources.Res
 import ru.agimate.mobile.shared.generated.resources.login_start_failed
 import ru.agimate.mobile.testing.FakeCrypto
@@ -111,7 +110,7 @@ class AuthMethodsViewModelTest {
         )
         val refresher = TokenRefresher(store = tokenStore, api = { authApi }, clock = clock)
         val realtime = RealtimeClient(
-            repository = WebchatRepository(WebchatApi(http)),
+            tokens = RealtimeTokenApi(http),
             urls = RealtimeUrl(origins, config),
             network = MutableNetworkMonitor(),
             transportFactory = FakeRealtimeTransportFactory(),
