@@ -497,8 +497,9 @@ CompositionLocals и `expect`-функций, а не `feature:*` сразу.
   в `jvmShared` и Swift-мост в `iosApp` уже покрывают цели.
 - `:shared` не дробится на Gradle-модули, пока не сработал ни один из триггеров выше.
 - `PushSubscriptions` не переносится в `data/push`, `RealtimeEvents` не выносится из
-  `core.realtime`, `RealtimeTokenApi` не выносится в отдельный модуль — это принятые исключения
-  и текущая раскладка `core/realtime` (см. `layeringAllowlist`).
+  `core.realtime` — это принятые исключения из правил границ пакетов (см. `layeringAllowlist`).
+  `RealtimeTokenApi` остаётся в `core.realtime`, а не выносится в отдельный модуль, — это его
+  текущая раскладка, в allowlist он не входит.
 - `FilesViewModel` с тем же паттерном `withFile`/`withFreshLink`/`notice`/`working`/`clearNotice`/
   `refreshedImages`, что вынесен из `ChatViewModel` в `ChatFileActionsController`, не сводится с
   контроллером в этой серии — отдельный follow-up, чтобы не расширять скоуп.
@@ -654,7 +655,7 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
   `IosPickerSourcesTest`, `IosFileStoreTest`, `IosUploadSourceTest`,
   `IosBrowserLauncherTest`, `IosOAuthCoordinatorTest`, `IosViewBridgeTest`,
   `IosViewSchemeResponderTest`, `IosViewHostControllerReleaseTest`, `IosViewNavigatorTest`,
-  `IosRealtimeTransportTest`. `commonTest` там тоже исполняется — всего 764 теста, один `@Ignore`
+  `IosRealtimeTransportTest`. `commonTest` там тоже исполняется; в `iosTest` один `@Ignore`
   (реальный Keychain требует app-bundle с подписью).
 - **`androidApp/src/androidTest/java`** — инструментальные тесты на устройстве/эмуляторе (живой
   WebView); компилируются задачей `:androidApp:compileDevDebugAndroidTestKotlin`.
@@ -663,11 +664,12 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
 `commonTest` и `desktopTest`, `iosSimulatorArm64Test` — `commonTest` и `iosTest`.
 
 **CI.** Джоба `build` в `.github/workflows/ci.yml` на Ubuntu гоняет
-`:shared:verifyCommonPurity`, `:shared:compileKotlinDesktop`, `:shared:desktopTest`,
-`:shared:testAndroidHostTest`, `:androidApp:lintDevDebug`, `:androidApp:assembleProdDebug`,
-`:androidApp:assembleProdRelease`, `:androidApp:compileDevDebugAndroidTestKotlin` и
-`:desktopApp:compileKotlin`. Джоба `ios` на `macos-latest` проверяет arm64, Xcode и iOS Simulator
-runtime, затем гоняет `:shared:verifyCommonPurity`, `:shared:compileKotlinIosArm64`,
+`:shared:verifyCommonPurity`, `:shared:verifyLayering`, `:shared:compileKotlinDesktop`,
+`:shared:desktopTest`, `:shared:testAndroidHostTest`, `:androidApp:lintDevDebug`,
+`:androidApp:assembleProdDebug`, `:androidApp:assembleProdRelease`,
+`:androidApp:compileDevDebugAndroidTestKotlin` и `:desktopApp:compileKotlin`. Джоба `ios` на
+`macos-latest` проверяет arm64, Xcode и iOS Simulator runtime, затем гоняет
+`:shared:verifyCommonPurity`, `:shared:verifyLayering`, `:shared:compileKotlinIosArm64`,
 `:shared:linkDebugFrameworkIosSimulatorArm64`, `:shared:iosSimulatorArm64Test` и собирает Debug под
 симулятор через `xcodebuild` (`CODE_SIGNING_ALLOWED=NO`, `generic/platform=iOS Simulator`).
 Локально `ios`-джоба до пуша/PR не проверяется; TestFlight и подпись в CI не входят (нужны

@@ -33,9 +33,9 @@ in `commonMain`; Android, desktop and iOS implementations of the platform contra
 `actual` UI capabilities live in `androidMain`, `desktopMain` and `iosMain`. `androidApp`,
 `desktopApp` and `iosApp` are thin shells; `iosApp` also holds the SwiftUI entry point and the
 `centrifuge-swift` bridge. Package boundaries inside `commonMain` are enforced by
-`:shared:verifyLayering`; the layer rules and the allowlisted exceptions are in
-[docs/kmp-architecture.md](docs/kmp-architecture.md), which to read before adding a platform
-contract, a string, a screen, or logic to an already migrated layer.
+`:shared:verifyLayering`. Read [docs/kmp-architecture.md](docs/kmp-architecture.md) — it holds the
+layer rules and the allowlisted exceptions — before adding a platform contract, a string, a
+screen, or logic to an already migrated layer.
 
 The iOS application is built from `iosApp/iosApp.xcodeproj` (open it in Xcode and Run to debug on a
 simulator); the `Compile Kotlin Framework` build phase runs
