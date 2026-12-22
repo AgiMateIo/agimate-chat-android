@@ -10,8 +10,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpTimeoutConfig
 import kotlinx.serialization.json.Json
-import ru.agimate.mobile.core.auth.TokenRefresher
-import ru.agimate.mobile.core.auth.TokenStore
 import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.platform.HttpEngine
 import ru.agimate.mobile.core.platform.LocaleProvider
@@ -87,8 +85,7 @@ object NetworkModule {
     fun authedClient(
         engine: HttpEngine,
         origins: OriginProvider,
-        store: TokenStore,
-        refresher: TokenRefresher,
+        tokens: AuthTokenProvider,
         locales: LocaleProvider,
         logger: Logger,
         config: AppConfig,
@@ -102,7 +99,7 @@ object NetworkModule {
         }
         install(retryPlugin())
         install(originPlugin(origins))
-        install(authPlugin(store, refresher))
+        install(authPlugin(tokens))
         install(acceptLanguagePlugin(locales))
         install(foreignResponsePlugin())
         install(loggingPlugin(logger, config.debug))

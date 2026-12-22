@@ -35,7 +35,7 @@ class AuthPluginTest {
     ): Pair<io.ktor.client.HttpClient, io.ktor.client.HttpClient> {
         val resetClient = mockClient(resetHandler)
         val refresher = TokenRefresher(store, { AuthApi(resetClient) }, clock = { 0L })
-        val resourceClient = mockClient(resourceHandler, authPlugin(store, refresher))
+        val resourceClient = mockClient(resourceHandler, authPlugin(refresher))
         return resourceClient to resetClient
     }
 
@@ -154,7 +154,7 @@ class AuthPluginTest {
             now += 120_000
             now
         })
-        val client = mockClient({ status(401) }, authPlugin(store, refresher))
+        val client = mockClient({ status(401) }, authPlugin(refresher))
 
         val response = client.get("http://origin.invalid/me")
 
@@ -260,7 +260,7 @@ class AuthPluginTest {
                 if (calls == 1) status(502) else jsonResponse("{}")
             },
             retryPlugin(delaysMillis = listOf(0, 0)),
-            authPlugin(store, refresher),
+            authPlugin(refresher),
         )
 
         client.get("http://origin.invalid/me")

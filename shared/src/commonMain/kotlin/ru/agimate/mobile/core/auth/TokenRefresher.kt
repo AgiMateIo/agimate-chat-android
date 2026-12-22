@@ -1,6 +1,7 @@
 package ru.agimate.mobile.core.auth
 
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
@@ -8,6 +9,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ru.agimate.mobile.core.network.ApiEnvelope
+import ru.agimate.mobile.core.network.AuthTokenProvider
+import ru.agimate.mobile.core.network.RefreshOutcome
 
 /**
  * Обновление токенов — однопоточное (single-flight).
@@ -18,11 +21,12 @@ import ru.agimate.mobile.core.network.ApiEnvelope
  * повторяются с новым токеном.
  */
 @SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class TokenRefresher @Inject constructor(
     private val store: TokenStore,
     private val api: () -> AuthApi,
     private val clock: Clock = Clock.System,
-) {
+) : AuthTokenProvider {
     fun interface Clock {
         fun nowMillis(): Long
 
@@ -58,6 +62,16 @@ class TokenRefresher @Inject constructor(
         }
         perform(current)
     }
+
+    override fun currentAccessToken(): String? = store.load()?.accessToken
+
+    override suspend fun refreshTokens(staleAccessToken: String?): RefreshOutcome =
+        when (val outcome = refresh(staleAccessToken)) {
+            is Outcome.Refreshed -> RefreshOutcome.Refreshed(outcome.accessToken)
+            Outcome.SessionDead -> RefreshOutcome.SessionDead
+            Outcome.Offline -> RefreshOutcome.Offline
+            Outcome.NotSignedIn -> RefreshOutcome.NotSignedIn
+        }
 
     /**
      * Обновиться заранее, не дожидаясь 401. Зовётся при возвращении в приложение: часовой токен
