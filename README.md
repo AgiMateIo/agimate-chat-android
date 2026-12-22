@@ -21,18 +21,26 @@ AGIMATE_DEV=1 ./gradlew :desktopApp:run  # desktop against local backend and sit
 ./gradlew :shared:verifyCommonPurity  # commonMain must not import platform packages
 ./gradlew :shared:desktopTest  # common tests on a JVM without Android
 ./gradlew :shared:testAndroidHostTest # common tests + Android-host tests, including translation parity
+./gradlew :shared:iosSimulatorArm64Test     # shared tests on the iOS simulator (arm64 macOS)
+./gradlew :shared:compileKotlinIosArm64     # Kotlin/Native compile for device (no linking to app)
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
 ```
 
 You need JDK 17 or newer and the Android SDK with platform 37. Gradle brings the rest, including
-its own daemon toolchain (25) with `jpackage` for desktop packages.
+its own daemon toolchain (25) with `jpackage` for desktop packages. Building for iOS additionally
+needs macOS with Xcode and an installed iOS Simulator runtime.
+
+The CI job for iOS builds and tests on `macos-latest`; see `.github/workflows/ci.yml`.
 
 ### Desktop
 
 The Compose UI, view models and navigation live in `shared/src/commonMain/kotlin` and build for
-Android and desktop from the same code. `desktopApp` is a thin JVM entry point that opens a window
-with `:shared`. The desktop implementations in `shared/src/desktopMain/kotlin` are permanent: the
-app supports password sign-in and provider sign-in, chat, files, the system file picker, realtime
-over Centrifuge and settings (theme and language, including back to the system language). Push
+Android, desktop and iOS from the same code. `desktopApp` is a thin JVM entry point that opens a
+window with `:shared`. The desktop implementations in `shared/src/desktopMain/kotlin` are
+permanent: the app supports password sign-in and provider sign-in, chat, files, the system file
+picker, realtime over Centrifuge and settings (theme and language, including back to the system
+language). Push
 notifications, the views space, inline views and camera capture are not available; they are hidden
 through `PlatformCapabilities.Desktop` flags (`push = false`, `agentViews = false`,
 `inlineViews = false`, `photoCapture = false`, `shareSheet = false`).
@@ -77,6 +85,59 @@ task.
 macOS `jpackage` rejects an app version whose first number is 0, so earlier `0.x` releases built the
 DMG and its `CFBundle` version as `1.0.0` while the app, Android and `BuildInfo` version stayed
 `0.x.y` — every `0.x` release produced `AgiMate-1.0.0.dmg`. From `1.0.0` on the versions match.
+
+### iOS
+
+Building for iOS needs macOS with Xcode and an installed iOS Simulator runtime, plus JDK 17 or
+newer. The project was verified on Xcode 27.3; the specification minimum is Xcode 26.4. Only
+`iosArm64` and `iosSimulatorArm64` targets are declared (no Intel simulator target), so
+`iosSimulatorArm64Test` needs an arm64 Mac.
+
+`iosApp` is a thin SwiftUI shell over the static `Shared.framework` built from `:shared`. Open
+`iosApp/iosApp.xcodeproj` in Xcode, choose the `iosApp` scheme and a simulator, and Run to debug;
+the "Compile Kotlin Framework" build phase runs `./gradlew
+:shared:embedAndSignAppleFrameworkForXcode` for you. From the command line, use
+`generic/platform=iOS Simulator` rather than a simulator name — the available devices depend on
+the installed runtime:
+
+```
+./gradlew :shared:iosSimulatorArm64Test             # shared tests on the iOS simulator
+./gradlew :shared:compileKotlinIosArm64             # Kotlin/Native compile for device
+./gradlew :shared:linkDebugFrameworkIosSimulatorArm64
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
+  -sdk iphoneos -destination 'generic/platform=iOS' build CODE_SIGNING_ALLOWED=NO
+```
+
+The `ios` job in `.github/workflows/ci.yml` runs on a macOS runner: it checks arm64, Xcode and the
+iOS Simulator runtime, compiles and tests the iOS targets and builds the simulator app. Signing
+and TestFlight are not part of CI.
+
+On iOS the app supports password sign-in, sign-in by letter, provider sign-in through
+`ASWebAuthenticationSession` returning to `agimate://auth`, chat, files (system document picker,
+camera on a real device, images saved to Photos and other files to `Documents/AgiMate`, visible in
+the Files app), the share sheet, realtime over `centrifuge-swift` 0.11.0, agent views in a
+`WKWebView` sandbox, and language selection through `AppleLanguages`. The simulator has no camera,
+so the photo picker is not offered there. Push notifications are absent in v1
+(`PlatformCapabilities.Ios.push = false`): APNs is a separate project. Universal links are not
+used (`appLink = false`). App Transport Security allows only local networking for the dev config;
+`NSAllowsArbitraryLoads` is not enabled.
+
+The dev config (`http://localhost:8000` / `http://localhost:3000`, with origin override) is chosen
+at Gradle build time with `AGIMATE_DEV=1` or `-PagimateDev=true`, as on desktop; prod is the
+default. The flag and the version are baked into the generated `IosBuildInfo`; nothing is read
+from the environment at runtime.
+
+The version comes from `agimateVersion` in `gradle.properties`. Xcode's "Generate Info.plist"
+build phase substitutes it into the gitignored `iosApp/iosApp/Info.plist` from
+`iosApp/iosApp/Info.plist.in`, and Gradle does the same for `IosBuildInfo`.
+
+Signing and TestFlight are manual: they need an Apple Developer account (team ID, certificates,
+provisioning profiles, App Store Connect credentials), none of which live in this repository.
+Unsigned builds (`CODE_SIGNING_ALLOWED=NO`) compile and launch on the simulator, but lack the
+application-identifier entitlement, so Keychain writes fail with `-34018` and sign-in needs a
+normally signed build launched from Xcode.
 
 ### What the repository does not contain: `androidApp/google-services.json`
 
@@ -123,9 +184,9 @@ that is a known gap, not a misconfiguration.
 ### Version
 
 The version is set by hand in one place — `agimateVersion` in `gradle.properties` — and it is
-semver. Both shells derive from it: Android `versionName`/`versionCode` and the desktop
-`packageVersion`/`BuildInfo`. `versionCode` is derived from it, three digits per field: `0.3.1` →
-`3001`, `1.0.0` → `1000000`. `settings.gradle.kts` validates the format before configuring
+semver. All three shells derive from it: Android `versionName`/`versionCode`, the desktop
+`packageVersion`/`BuildInfo`, and iOS `Info.plist`/`IosBuildInfo`. `versionCode` is derived from
+it, three digits per field: `0.3.1` → `3001`, `1.0.0` → `1000000`. `settings.gradle.kts` validates the format before configuring
 projects: major and minor up to 255 (the Windows MSI ceiling in Compose Desktop) and patch up to
 999 (the `versionCode` formula). Two numbers side by side drift apart sooner or later — you raise
 one and forget the other, and the store tells you about it after the upload.
@@ -305,10 +366,11 @@ without it both requests answer 503, and the app hides both doors until a restar
 
 The Compose UI, view models, navigation and platform-independent logic live in
 `shared/src/commonMain/kotlin`. Platform implementations of the contracts and the `actual` UI
-capabilities live in `shared/src/androidMain/kotlin` and `shared/src/desktopMain/kotlin`; the
-JVM realtime transport shared by Android and desktop lives in `shared/src/jvmShared/kotlin`.
-`androidApp` and `desktopApp` are thin shells. The split and the rules for adding code are in
-[docs/kmp-architecture.md](docs/kmp-architecture.md).
+capabilities live in `shared/src/androidMain/kotlin`, `shared/src/desktopMain/kotlin` and
+`shared/src/iosMain/kotlin`; the JVM realtime transport shared by Android and desktop lives in
+`shared/src/jvmShared/kotlin`. `androidApp`, `desktopApp` and `iosApp` are thin shells; `iosApp`
+also carries the SwiftUI entry point and the `centrifuge-swift` bridge. The split and the rules for
+adding code are in [docs/kmp-architecture.md](docs/kmp-architecture.md).
 
 ```
 core/network/    Ktor client and plugins, the {response}/{error} envelope, a tolerant date parser,
@@ -329,7 +391,7 @@ data/            DTOs, models and repositories: contacts, conversations, message
                  files, presets, agents, profile, devices
 feature/         screens and view models: onboarding, login, authmethods, settings, pending,
                  contacts, sessions, chat, files, createagent, views, profile
-app/             AppHost, AppController, PlatformDeps — one host shared by both shells
+app/             AppHost, AppController, PlatformDeps — one host shared by all three shells
 navigation/      the root fork and the graph inside the product
 ```
 
@@ -385,6 +447,13 @@ copies have had time to update.
 Desktop has no custom scheme to claim: it listens on a loopback address for one round (RFC 8252),
 and the backend has to allow the loopback path through `app.oauth.loopback-redirect-paths` — see
 Desktop above.
+
+On iOS provider sign-in runs in `ASWebAuthenticationSession` with the callback scheme `agimate`,
+and the `agimate://auth` callback is delivered by that session's completion (`callbacks`), not by
+`onOpenURL`; an `agimate://` link arriving through `onOpenURL` is ignored. The session is opened
+only for the configured user API origin and the `/user/oauth2/authorization/<provider>` path with
+a single `redirect_to=agimate://auth`, so a view or other link cannot arm it. Universal links are
+not used (`appLink = false`).
 
 ## What the app does not have, and should not
 

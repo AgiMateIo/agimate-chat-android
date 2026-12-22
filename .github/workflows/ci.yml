@@ -75,3 +75,63 @@ jobs:
             shared/build/reports/
             androidApp/build/intermediates/lint_intermediate_text_report/
           retention-days: 7
+
+  # The macOS job is needed for both Kotlin/Native iOS targets (compileKotlinIosArm64,
+  # linkDebugFrameworkIosSimulatorArm64) and xcodebuild. iosSimulatorArm64Test requires an arm64
+  # macOS runner with Xcode >= 26.4 and an iOS Simulator runtime: the preflight step fails loudly
+  # instead of surfacing a cryptic Kotlin/Native or xcodebuild error. If macos-latest is ever
+  # x86_64 or lacks the needed Xcode/runtime, pin a concrete arm64 runner image or Xcode version
+  # in runs-on — do not remove the preflight check or the iOS tests. TestFlight and signing are
+  # deliberately not part of CI: they need Apple Developer credentials kept outside the repo.
+  ios:
+    # Requires an arm64 macOS runner with Xcode >= 26.4 and an iOS Simulator runtime.
+    # The preflight step fails loudly instead of a cryptic Kotlin/Native or xcodebuild error.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Xcode, architecture and iOS runtime
+        run: |
+          uname -m | grep -qx arm64 || { echo "arm64 macOS runner required for iosSimulatorArm64Test"; exit 1; }
+          xcodebuild -version
+          xcrun simctl list runtimes | grep -q "iOS" || { echo "iOS Simulator runtime is not installed"; exit 1; }
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Put the google-services stub in place
+        run: cp .github/google-services.stub.json androidApp/google-services.json
+      - name: Compile and test iOS targets
+        run: |
+          set -o pipefail
+          ./gradlew \
+            :shared:verifyCommonPurity \
+            :shared:compileKotlinIosArm64 \
+            :shared:linkDebugFrameworkIosSimulatorArm64 \
+            :shared:iosSimulatorArm64Test
+      - name: Build iOS app for simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -resultBundlePath "$RUNNER_TEMP/agimate-ios.xcresult" \
+            -derivedDataPath "$RUNNER_TEMP/agimate-ios-derived" \
+            build CODE_SIGNING_ALLOWED=NO | tee ios-build.log
+      - name: Keep iOS reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-reports
+          path: |
+            shared/build/reports/
+            shared/build/test-results/
+            ios-build.log
+            ${{ runner.temp }}/agimate-ios.xcresult
+          retention-days: 7

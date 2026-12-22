@@ -6,7 +6,8 @@ Thanks for taking the time. Issues and pull requests are welcome.
 
 Android Studio, or the Gradle wrapper and a JDK 17 or newer (Gradle fetches its own daemon
 toolchain, 25, which includes `jpackage`). The build needs the Android SDK with platform 37 and
-targets `minSdk 26`.
+targets `minSdk 26`. Building the iOS target additionally needs macOS with Xcode and an installed
+iOS Simulator runtime (verified on Xcode 27.3; specification minimum 26.4).
 
 ```bash
 ./gradlew assembleDevDebug     # points at a local backend
@@ -20,20 +21,37 @@ AGIMATE_DEV=1 ./gradlew :desktopApp:run  # desktop against local backend and sit
 ./gradlew :shared:desktopTest  # common tests on a JVM without Android
 ./gradlew :shared:testAndroidHostTest # common tests + Android-host tests, including translation parity
 ./gradlew lintDevDebug         # lint on the androidApp shell
+./gradlew :shared:iosSimulatorArm64Test     # shared tests on the iOS simulator (arm64 macOS)
+./gradlew :shared:compileKotlinIosArm64     # Kotlin/Native compile for device (no linking to app)
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
 ```
 
 The `:shared` module keeps the Compose UI, view models, navigation and platform-independent logic
-in `commonMain`; Android and desktop implementations of the platform contracts and the `actual` UI
-capabilities live in `androidMain` and `desktopMain`. `androidApp` and `desktopApp` are thin
-shells. Read [docs/kmp-architecture.md](docs/kmp-architecture.md) before adding a platform
-contract, a string, a screen, or logic to an already migrated layer.
+in `commonMain`; Android, desktop and iOS implementations of the platform contracts and the
+`actual` UI capabilities live in `androidMain`, `desktopMain` and `iosMain`. `androidApp`,
+`desktopApp` and `iosApp` are thin shells; `iosApp` also holds the SwiftUI entry point and the
+`centrifuge-swift` bridge. Read [docs/kmp-architecture.md](docs/kmp-architecture.md) before adding
+a platform contract, a string, a screen, or logic to an already migrated layer.
+
+The iOS application is built from `iosApp/iosApp.xcodeproj` (open it in Xcode and Run to debug on a
+simulator); the `Compile Kotlin Framework` build phase runs
+`:shared:embedAndSignAppleFrameworkForXcode`, and `Generate Info.plist` derives the bundle version
+from `agimateVersion`. The app supports password and provider sign-in (`ASWebAuthenticationSession`
+with `agimate://auth`), chat, files, camera on device, share sheet, realtime and agent views;
+push notifications and universal links are absent (`push = false`, `appLink = false`). The iOS
+simulator has no camera, and Keychain — hence real sign-in — requires a normally signed app bundle
+(`CODE_SIGNING_ALLOWED=NO` builds lack the entitlement and get `-34018`). Signing and TestFlight
+are manual and require an Apple Developer account; certificates and profiles do not live in the
+repository. The `ios` CI job builds and tests on a macOS runner; see the README and
+`.github/workflows/ci.yml`.
 
 The desktop application is a finished target: the window opens the shared Compose UI and supports
 password sign-in and provider sign-in, chat, files, the system file picker, realtime and settings.
 Push notifications, views and camera capture are intentionally absent on desktop and hidden by
 `PlatformCapabilities.Desktop`. The `desktopMain` implementations are permanent and live next to
-their Android counterparts; the Centrifuge realtime transport shared by Android and desktop sits
-in `shared/src/jvmShared/kotlin`. The desktop app uses the prod config by default; pass
+their Android and iOS counterparts; the Centrifuge realtime transport shared by Android and
+desktop sits in `shared/src/jvmShared/kotlin`. The desktop app uses the prod config by default; pass
 `AGIMATE_DEV=1` (or `-PagimateDev=true`) at build time for the local backend and site — the flag is
 baked into the generated `BuildInfo` at configuration time and is not read at runtime.
 

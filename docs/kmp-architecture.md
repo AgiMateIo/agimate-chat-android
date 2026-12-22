@@ -3,16 +3,22 @@
 `:shared` разделён на `commonMain` — общий Compose-интерфейс, ViewModel-и, навигация, логика и
 контракты платформ, — и платформенные наборы. `androidMain` содержит Android-реализации
 контрактов и `actual`-реализации UI-возможностей; `desktopMain` — desktop-реализации и `actual`
-для UI-возможностей. Есть ещё `jvmShared`: код, общий для JVM- и Android-цели
-(`CentrifugeRealtimeTransport`). `androidApp` — тонкая Android-оболочка (Application, Activity,
-флейворы, `BuildConfig`, ресурсы приложения, androidTest). `desktopApp` — тонкий JVM-модуль с
-`main()`, который открывает окно с общим `AppHost.App()`. Цели iOS пока нет — она в фазе 6.
+для UI-возможностей; `iosMain` — постоянные iOS-реализации и `actual`-реализации UI-возможностей.
+Есть ещё `jvmShared`: код, общий для JVM- и Android-цели (`CentrifugeRealtimeTransport`).
+`androidApp` — тонкая Android-оболочка (Application, Activity, флейворы, `BuildConfig`, ресурсы
+приложения, androidTest). `desktopApp` — тонкий JVM-модуль с `main()`, который открывает окно с
+общим `AppHost.App()`. `iosApp` — Xcode-проект с тонкой SwiftUI-оболочкой над статическим
+`Shared.framework` и Swift-мостом `centrifuge-swift`. Цели iOS (`iosArm64`, `iosSimulatorArm64`)
+добавлены фазой 6 и работают в общем графе с Android и desktop.
 
 ## Слои и направление зависимостей
 
 ```
 androidApp            оболочка Android: Activity/Application, флейворы, BuildConfig, res, androidTest
 desktopApp            оболочка desktop: main(), Window, NavigationEventDispatcherOwner
+iosApp                оболочка iOS: Xcode-проект, SwiftUI-шелл (iOSApp.swift, AppModel.swift,
+    │                 ContentView.swift), Swift-мост SwiftCentrifugeRealtimeTransport над
+    │                 centrifuge-swift 0.11.0, Info.plist.in → генерируемый Info.plist
     │
     ▼
 :shared androidMain   реализации core/platform, Android-транспорты (Centrifuge, пуши), CustomTabs,
@@ -22,6 +28,10 @@ desktopApp            оболочка desktop: main(), Window, NavigationEventD
     │                 файле ключа, файловый кэш и загрузки, браузер, внешние действия, опрос сети,
     │                 HTTP-движок, loopback OAuth, пикеры; заглушки push/вью; actual тех же
     │                 UI-возможностей
+:shared iosMain       постоянные реализации: NSUserDefaults-suite, Keychain и CommonCrypto, файлы в
+    │                 кэше/Documents/Photos, пикеры, внешние действия, Darwin HTTP, ASWebAuthenticationSession
+    │                 OAuth, WKWebView-хост вью, NWPathMonitor, форматтеры/локаль; заглушки push;
+    │                 actual тех же UI-возможностей; генерируемый IosBuildInfo
 :shared jvmShared      Centrifuge-транспорт realtime; каталог подключён `kotlin.srcDir` к
     │                 androidMain и desktopMain и компилируется дважды (Kotlin не поддерживает
     │                 общий source set JVM+Android)
@@ -32,9 +42,10 @@ desktopApp            оболочка desktop: main(), Window, NavigationEventD
                       (протокол и CSP), core/ui/text (UiText), data/*, feature/*
 ```
 
-Зависимости идут только сверху вниз. `commonMain` не знает ни об `androidMain`, ни об
-`desktopMain`, ни о шеллах: вместо `Context`, `Intent`, `Uri`, `BuildConfig` и `R` он получает
-платформенные возможности через интерфейсы `core/platform`/`core/files`/`core/share`, граф DI
+Зависимости идут только сверху вниз. `commonMain` не знает ни об `androidMain`, ни о
+`desktopMain`, ни об `iosMain`, ни о шеллах: вместо `Context`, `Intent`, `Uri`, `BuildConfig` и
+`R` он получает платформенные возможности через интерфейсы
+`core/platform`/`core/files`/`core/share`, граф DI
 (Metro, `AppScope`) и `CompositionLocal` из `AppHost.App()`, строки — через `composeResources` и
 `UiText`. Внешние зависимости `commonMain` — только мультиплатформенные библиотеки:
 `kotlinx.coroutines`, `kotlinx.serialization`, `kotlinx.datetime`, `kotlinx-io`, `okio`, `atomicfu`,
@@ -48,7 +59,7 @@ desktopApp            оболочка desktop: main(), Window, NavigationEventD
 ### Возможности, а не платформа
 
 `PlatformCapabilities` (`core/platform/PlatformCapabilities.kt`) — часть `PlatformDeps`. Код
-проверяет объявленную возможность, а не ОС: в экранах нет `isDesktop`/`isAndroid`. Android
+проверяет объявленную возможность, а не ОС: в экранах нет `isDesktop`/`isAndroid`/`isIOS`. Android
 объявляет все возможности включёнными (кроме `blurEffects` ниже Android 12 — там размытие
 заменяется более широким пятном). Desktop объявляет:
 `agentViews = false`, `inlineViews = false`, `push = false`, `photoCapture = false`,
@@ -57,16 +68,22 @@ desktopApp            оболочка desktop: main(), Window, NavigationEventD
 меню, маршруты и экраны вью, inline-карточки — от сводки вызова инструмента остаётся только она),
 разрешения/настройки пушей и съёмка камерой; share-sheet заменяется копией в буфер; вход и
 привязка через провайдера доступны — браузер открывается системный (`Desktop.browse`), а возврат
-идёт на loopback `127.0.0.1` (подробнее ниже). Флаги меняются в одном месте —
-`PlatformCapabilities.Desktop` и `AndroidPlatformDeps`; экраны трогать не нужно.
+идёт на loopback `127.0.0.1` (подробнее ниже). iOS объявляет:
+`push = false`, `agentViews = true`, `inlineViews = true`, `photoCapture = true`,
+`filePicker = true`, `shareSheet = true`, `clipboard = true`, `browserAuth = true`,
+`appLink = false`, `blurEffects = true`. Поэтому на iOS скрыты только пуши и universal links (v1
+без APNs, `appLink = false`); вью, камера (на устройстве; в симуляторе picker возвращает `null`),
+файлы и share-sheet доступны. Флаги меняются в одном месте — `PlatformCapabilities.Desktop`,
+`PlatformCapabilities.Ios` и `*PlatformDeps`; экраны трогать не нужно.
 
 ### `expect/actual` — только для `@Composable`-возможностей
 
 Список закрытый: `LocalAppLocale` (`core/ui/locale/AppLanguage.kt`), `PlatformViewHost` и
 `rememberPlatformViewAvailable` (`core/views/PlatformViewHost.kt`), `rememberFilePicker`,
 `rememberPhotoPicker`, `rememberNotificationPermission`, `rememberSaveGate`
-(`core/platform/PlatformPickers.kt`). Каждый `actual` лежит в файле `*.android.kt`/`*.desktop.kt`
-в том же пакете в `androidMain`/`desktopMain`. Новая `expect`-функция вводится только если через
+(`core/platform/PlatformPickers.kt`). Каждый `actual` лежит в файле
+`*.android.kt`/`*.desktop.kt`/`*.ios.kt` в том же пакете в
+`androidMain`/`desktopMain`/`iosMain`. Новая `expect`-функция вводится только если через
 границу обязан пройти платформенный view или activity-result; остальное — интерфейс в
 `core/platform` с реализацией в платформенном наборе и `CompositionLocal`-провайдером из графа:
 `LocalAppConfig`, `LocalPlatformCapabilities`, `LocalTimeFormat`, `LocalMotionScale`,
@@ -92,10 +109,14 @@ desktopApp            оболочка desktop: main(), Window, NavigationEventD
   сохраняет `LocaleManager` на 13+ и device-protected prefs + `attachBaseContext` на <13, а в
   композиции подменяет `LocalConfiguration` и `LocalContext` через `ContextWrapper`; desktop
   `actual` выставляет `Locale.setDefault` и пересоздаёт `content` через `key(value)`, возвращая
-  системную локаль при выборе `System`.
+  системную локаль при выборе `System`; iOS `actual` (`LocalAppLocale.ios.kt`) записывает
+  выбранный тег в `AppleLanguages` стандартных `NSUserDefaults` и удаляет ключ для «как в
+  системе», а Compose пересобирает через `key(value)`; системный тег запоминается до подмены.
+  `IosLocaleProvider` хранит выбор в `agimate.language`/`language` и по той же причине всегда
+  возвращает `choose() = false` (UIKit перерисует через `LocalAppLocale`).
 - **Тема и пересоздание** — `AgiMateTheme` читает `LocalMotionScale`; после смены темы или языка
   до Android 13 экран зовёт `LocalAppRecreate`, на Android это `Activity.recreate()`, на desktop
-  по умолчанию пустое действие.
+  и iOS по умолчанию пустое действие (iOS перерисовывает Compose через `LocalAppLocale.Provider`).
 - **Картинки и markdown** — Coil 3 (`AsyncImage`/`SubcomposeAsyncImage` поверх
   `coil-network-ktor3`) и `com.mikepenz.markdown.m3` (`MarkdownText`); это общие библиотеки,
   android-only артефактов (`coil-compose` Android, `multiplatform-markdown-renderer-android`)
@@ -168,6 +189,11 @@ BuildInfo.VERSION_NAME)))`. `desktopAppConfig` по умолчанию прод�
   отдаёт URL колбэка в `callbacks` (`Flow<String>`) и закрывается. `AppController` подписан на
   `callbacks` и передаёт URL в `onRedirect`. Это осознанное упрощение дизайна §11: отдельный
   `OAuthCallbackReceiver` не вводится, его роль выполняет `OAuthRedirectConfig.callbacks`.
+- **iOS** — `IosSchemeOAuthRedirectConfig` делегирует `IosOAuthCoordinator`: фиксированный
+  redirect URI `agimate://auth`, `callbacks` (`Flow<String>`) получает URL из completion'а текущей
+  `ASWebAuthenticationSession` (а не из `onOpenURL`/`onDeepLink`), `acceptsLoopbackRedirects =
+  false`; круг защищён сверкой идентичности, чтобы stale-колбэк прошлого круга не завершил новый.
+  `appLink = false`. Подробнее — в разделе iOS.
 
 `AuthRepository` хранит verifier и `redirectUri` круга вместе и отправляет тот же `redirectUri`
 (включая `?state=…`) в `POST /user/oauth2/native/token`: сервер сравнивает его с сохранённым
@@ -206,14 +232,132 @@ loopback-путь настраивается отдельным свойство
 `:desktopApp:packageDeb` (Linux); быстрый образ без пакета — `./gradlew :desktopApp:createDistributable`.
 Пакеты неподписанные и без нотаризации — подпись и нотаризация отдельная задача.
 
-Версия одна на Android и desktop — `agimateVersion` в `gradle.properties` (semver `M.m.p`);
+Версия одна на Android, desktop и iOS — `agimateVersion` в `gradle.properties` (semver `M.m.p`);
 `settings.gradle.kts` проверяет её до настройки проектов (major/minor ≤ 255 — предел Windows MSI в
 `validatePackageVersions()` Compose Desktop, patch ≤ 999 — разрядность формулы `versionCode`:
 `major * 1_000_000 + minor * 1_000 + patch`). Android берёт из неё `versionName`/`versionCode`,
-desktop — `packageVersion` и `BuildInfo.VERSION_NAME`. jpackage на macOS отклоняет app-version с
-первым числом `0`, поэтому для `agimateVersion` вида `0.x.y` в macOS-пакет подставлялась версия
-`1.0.0` (CFBundle и имя DMG — `1.0.0`, остальные — `0.x.y`); начиная с `1.0.0` значения
-совпадают.
+desktop — `packageVersion` и `BuildInfo.VERSION_NAME`, iOS — `CFBundleShortVersionString`/
+`CFBundleVersion` в генерируемом `Info.plist` и `IosBuildInfo.VERSION_NAME`. jpackage на macOS
+отклоняет app-version с первым числом `0`, поэтому для `agimateVersion` вида `0.x.y` в macOS-пакет
+подставлялась версия `1.0.0` (CFBundle и имя DMG — `1.0.0`, остальные — `0.x.y`); начиная с
+`1.0.0` значения совпадают.
+
+### iOS
+
+`iosArm64()` и `iosSimulatorArm64()` (без `iosX64`) объявлены в `shared/build.gradle.kts`; обе цели
+собирают статический `Shared.framework` (`baseName = "Shared"`, `isStatic = true`) — Xcode линкует
+его напрямую, без встраивания dynamic-бинаря и отдельной подписи. Deployment target 16.0, bundle
+id `ru.agimate.chat`, продукт `AgiMate.app`; единственная новая Gradle-зависимость —
+`ktor-client-darwin`. Xcode-проект `iosApp/iosApp.xcodeproj` написан вручную (pbxproj, общая
+схема, `Package.resolved`), в нём две скрипт-фазы: «Generate Info.plist» (подставляет
+`agimateVersion` из `gradle.properties` в gitignored `iosApp/iosApp/Info.plist` из
+`Info.plist.in`) и «Compile Kotlin Framework» (`./gradlew :shared:embedAndSignAppleFrameworkForXcode`).
+Версия и dev-флаг зашиваются в генерируемый `IosBuildInfo` задачей `generateIosBuildInfo` из
+`AGIMATE_DEV=1`/`-PagimateDev=true`, как `BuildInfo` на desktop; `iosAppConfig` по умолчанию prod
+(`https://api.agimate.io` / `https://www.agimate.io`), dev — `http://localhost:8000` /
+`http://localhost:3000` с `allowOriginOverride = true`; в рантайме переменные окружения не читаются.
+
+`IosPlatformDeps(config, realtimeBridgeFactory, visibility)` передаёт в граф `AppConfig`,
+`PlatformCapabilities.Ios` и фабрику моста realtime; `IosBindings` — единственный
+`@BindingContainer` iOS (явные `@Provides` для `AppConfig`, `RealtimeTransportFactory`,
+`AppVisibility`, `IosKeyStore`, `IosOAuthCoordinator`, `IosUrlOpener`, `IosPaths`, `IosPhotoSaver`),
+остальные контракты приходят `@ContributesBinding`-реализациями из `iosMain`.
+
+**Хранилища и секреты.** `IosSettingsStore` отображает каждый файл настроек в отдельный suite
+`NSUserDefaults` с именем `ru.agimate.<file>` (префикс не совпадает с bundle id, как требует Apple):
+имена файлов и ключей те же, что на Android/desktop, `clear(file)` удаляет только свой persistent
+domain, `sync` вызывает `synchronize()`, `Int` и `Long` идут через 64-битный `NSInteger`. Ключ
+шифра секретов — 32 случайных байта в Keychain (`kSecClassGenericPassword`, service
+`ru.agimate.chat.secret`, account = alias, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`: ключ
+не уезжает в бэкап на другое устройство); `KeychainIosKeyStore.readOrCreate` при гонке
+`errSecDuplicateItem` перечитывает/обновляет item, `drop` удаляет его. `IosSecretCipher` шифрует
+AES-256-CBC + PKCS7 со случайным 16-байтным IV и HMAC-SHA256 (encrypt-then-MAC, сравнение
+constant-time) через CommonCrypto; формат `v1.<iv>.<ciphertext>.<mac>` в base64url без паддинга;
+любая ошибка расшифровки/подмены/чужого ключа — `null`, `dropKey` удаляет ключ. Токены — через
+общий `KeystoreTokenStore` над `IosSettingsStore` + `IosSecretCipher`. `IosCrypto` — SHA-256 через
+CommonCrypto (`CC_SHA256`) и `SecRandomCopyBytes`.
+
+**Платформа и ввод.** `IosDeviceInfo`, `IosLogger`, `IosMotionScale`
+(`UIAccessibilityIsReduceMotionEnabled`), `IosPlatformFormatters`
+(`NSDateFormatter`/`NSByteCountFormatter`), `IosLocaleProvider` + `LocalAppLocale.ios.kt`
+(`AppleLanguages`), `IosAppVisibility` (scene phase), `IosNetworkMonitor` (`NWPathMonitor`),
+`IosHttpEngine` (Ktor Darwin), `IosUploadSource` (ленивое чтение `NSData` на IO, security-scoped
+доступ для пикера), `IosExternalActions` (`UIPasteboard`, `UIActivityViewController` для
+share-sheet, `QLPreviewController` для открытия файла, `UIApplication.openURL` для https-ссылок;
+`clipboardConfirmsItself = false`), `PlatformPickers.ios.kt` (`UIDocumentPickerViewController` с
+`asCopy = true`; `UIImagePickerController` только при доступной камере — на симуляторе
+`rememberPhotoPicker` возвращает `null`; `rememberNotificationPermission` — no-op;
+`rememberSaveGate` выполняет действие сразу). `IosPushTransport` и `IosNotificationPresenter` —
+осознанные no-op заглушки: пушей в iOS v1 нет (`push = false`), APNs и entitlement-ы не
+подключаются; `UNUserNotificationCenter` и `registerForRemoteNotifications` не вызываются.
+
+**Файлы.** `IosPaths` задаёт `Library/Caches/AgiMate` (кэш) и `Documents/AgiMate` (документы;
+`UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace` в Info.plist делают его видимым в
+«Файлах»). `IosFileStore` кэширует вложения по ключу `id@версия` (`.part` → атомарный перенос),
+`save()` картинки сохраняет через Photos с доступом add-only (`PHAccessLevelAddOnly`,
+`NSPhotoLibraryAddUsageDescription`), остальные файлы — в `Documents/AgiMate` с уникальными именами
+и `SavedTo.DOCUMENTS`; `clear()` стирает кэш и кэши Coil, но не сохранённые документы. Камера пишет
+снимок в `cache/camera/IMG_<uuid>.jpg`. `IosCachedFile` — обёртка над `NSURL`; `PhotosLibrarySaver`
+— сохранение в галерею.
+
+**Вью.** `PlatformViewHost.ios.kt` строит `IosViewHostController` поверх `WKWebView` (в
+`UIKitView`, `key(controller)`), шаблон `host.html` читается асинхронно из общего ресурса
+`composeResources/files/views/host.html` (`loadViewHostTemplate`), а не из строки в платформе.
+Собственная схема `agimateview://views` (`host.html` и `page.html`, origin сверяется равенством,
+без поддоменов) обслуживается `WKURLSchemeHandler`: `IosViewSchemeHandler` отдаёт
+`NSHTTPURLResponse` с заголовком `Content-Security-Policy` (`WRAPPER_CSP` для обёртки,
+`ViewCsp.policy`/`ViewPolicy` для страницы) и `Cache-Control: no-store`, обёртку и страницу — по
+одному разу на экземпляр, остальное — `403`; отсутствующий документ одноразовую выдачу не сжигает.
+`WKWebsiteDataStore.nonPersistentDataStore()` не персистит данные сайта. Мост — общий
+`ViewBridgeCodec` (`parseViewBridgeEnvelope`/`encodeViewBridgeRpc`, экранирование JS-литерала):
+только `hello`/`rpc` с верным токеном экземпляра из main-frame и точного origin; навигация наружу
+только `https` через `onOpenLink`, окна/алерты/файловые пикеры JS подавлены (`WKUIDelegate`);
+`rememberPlatformViewAvailable() = true`. `IosViewSchemeResponder`, `IosViewBridge` и
+`decideIosNavigation` покрыты `iosTest`; enforcement CSP и inline-скриптов на кастомной схеме
+проверен живьём в симуляторе (strict 0/0, разрешённые origin 4/4, чужие 0/0).
+
+**Вход через провайдера.** `IosSchemeOAuthRedirectConfig` делегирует `IosOAuthCoordinator`:
+`openRound()` возвращает `AuthConfig.schemeRedirect` (`agimate://auth`), `callbacks` — поток URL из
+completion'а текущей `ASWebAuthenticationSession`, `acceptsLoopbackRedirects = false`. Колбэк
+приходит не через `AppHost.onDeepLink`/`onOpenURL`, а только completion'ом сессии; координатор
+держит текущий круг и сверяет его по идентичности, поэтому запоздалый/отменённый колбэк прошлого
+круга не завершает новый. `IosWebAuthSession` запускает `ASWebAuthenticationSession` на main-потоке
+с callback-схемой `agimate` (`prefersEphemeralWebBrowserSession = false`, чтобы делить cookie с
+Safari), отмена/ошибка/`?error=` дают исход `Cancelled`/`Failed`. `IosBrowserLauncher` сначала
+проверяет `isSafeWebUrl` (`http` только dev-конфиг с `allowOriginOverride`, иначе только `https`), а
+затем `isIosOAuthUrl`: auth-сессия вооружается только для URL старта OAuth2 строго на
+`OriginProvider.userBase` (схема, хост, эффективный порт), путь
+`<userBase>/oauth2/authorization/<провайдер>` (один сегмент `[A-Za-z0-9_-]+`) и ровно один
+`redirect_to=agimate://auth`; все остальные ссылки (планы, ссылки из вью, чужой origin) открываются
+системным браузером через `UIApplication.openURL`. Universal links не используются
+(`appLink = false`, associated domains не добавляются); бэкенд для iOS не меняется — `agimate://auth`
+уже разрешён. `AppModel.open(url:)` в Swift игнорирует схему `agimate`, чтобы посторонний deep
+link не обходил сессию и не трогал её круг.
+
+**Realtime.** Kotlin-фасад `IosRealtimeBridgeFactory`/`IosRealtimeBridge`/`IosRealtimeNativeSubscription`
+(плюс `IosRealtimeTokenRequester`, слушатели соединения и подписки) намеренно не-suspend, чтобы
+Swift не видел `KotlinSuspendFunction*`, `KotlinByteArray`, `KotlinThrowable` и переименование
+`new*`. `IosRealtimeTransport` (Kotlin) переводит этот фасад в общий `RealtimeTransport`:
+suspend-провайдеры токенов идут через `IosRealtimeTokenRequester`, `NSData` публикаций — в
+`ByteArray`, события/коды/`recovered`/`wasRecovering` передаются без искажений, `close()` рвёт
+реконнект. Единственный Swift-код, реализующий Kotlin-интерфейс, — `SwiftCentrifugeRealtime.swift`
+(`SwiftCentrifugeRealtimeFactory`/`SwiftCentrifugeRealtimeTransport`/`SwiftCentrifugeSubscription`)
+поверх `centrifuge-swift` 0.11.0 (SwiftPM, версия закреплена в `Package.resolved`; транзитивный
+`swift-protobuf` 1.44.0). Логика адаптера проверена `IosRealtimeTransportTest` на фейковом мосте,
+Swift-мост компилируется и линкуется в Debug/Release-сборках; живое realtime против бэкенда без
+бэкенда не проверялось.
+
+**SwiftUI-оболочка и жизненный цикл.** `iOSApp.swift` — одно-параметрический `.onChange(of:
+scenePhase)` (iOS 16), `onAppear { model.appeared() }`, `.onOpenURL`; `ContentView.swift` —
+`UIViewControllerRepresentable` над `MainViewController(host:)`; `AppModel` владеет
+`IosPlatformDeps` и `AppHost`. `onAppResumed()` вызывается при первом `.active` (явно из `onAppear`,
+не полагаясь на `onChange`) и при переходе background → active, но не при inactive → active вокруг
+системных sheet (`ASWebAuthenticationSession`, share-sheet), иначе висящий `WaitingForBrowser`
+сбросился бы до прихода колбэка; `visibility.visible` ложна в background/inactive. ATS в
+`Info.plist.in` разрешает только `NSAllowsLocalNetworking` (dev localhost), `NSAllowsArbitraryLoads`
+не включается; пушей/background mode ключей нет. `Info.plist.in` также задаёт `CFBundleURLTypes`
+со схемой `agimate`, `UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace` и локальные
+`InfoPlist.strings` (`en`/`ru`) для текстов разрешений камеры и Photos.
 
 ## Чистота commonMain и `verifyCommonPurity`
 
@@ -223,7 +367,9 @@ desktop — `packageVersion` и `BuildInfo.VERSION_NAME`. jpackage на macOS о
 `R` и `BuildConfig`. `coil3.*` разрешён: Coil 3 — мультиплатформенная библиотека. Вместо JVM-API —
 общие: `kotlin.time.Instant` (не `java.time.Instant`), `kotlin.uuid.Uuid` (не `java.util.UUID`),
 `okio` для потоков и байтов, `kotlinx.datetime` для дат, `kotlinx.atomicfu` для синхронных
-блокировок.
+блокировок. Всё iOS-специфичное (`platform.*`, `Foundation`, `UIKit`, `Security`, `WebKit`,
+`NS*`, `kotlinx.cinterop`) живёт только в `shared/src/iosMain` и `shared/src/iosTest`; Swift —
+только в `iosApp`.
 
 Тот же шаг ловит скрытые платформенные вызовы, которых не видно по импортам: запрещены
 `System.currentTimeMillis()`, `LocalContext`, `LocalConfiguration`, `LocalActivity`,
@@ -249,9 +395,9 @@ desktop — `packageVersion` и `BuildInfo.VERSION_NAME`. jpackage на macOS о
 
 1. **Контракт** — в `shared/src/commonMain/kotlin/ru/agimate/mobile/core/platform/`. Интерфейс
    (при необходимости с чистыми функциями рядом) и KDoc: смысл, семантика ошибок и отсутствия
-   значения, строка со ссылкой на реализации — «Временная Android-реализация — `ИмяКласса`» и
-   «Desktop-реализация — `ИмяКласса`». В сигнатурах только общие типы: `String`, `ByteArray`,
-   доменные модели, suspend-функции для ввода-вывода.
+   значения, строки со ссылками на реализации — «Android-реализация — `ИмяКласса`»,
+   «Desktop-реализация — `ИмяКласса`», «iOS-реализация — `ИмяКласса`». В сигнатурах только общие
+   типы: `String`, `ByteArray`, доменные модели, suspend-функции для ввода-вывода.
 2. **Android-реализация** — в `shared/src/androidMain/kotlin/ru/agimate/mobile/core/platform/` (или
    в пакете своей подсистемы, как `core/network/AndroidNetworkMonitor`). Класс с
    `@Inject constructor(...)`, помеченный `@SingleIn(AppScope::class)` и
@@ -267,15 +413,27 @@ desktop — `packageVersion` и `BuildInfo.VERSION_NAME`. jpackage на macOS о
    по флагу `PlatformCapabilities.Desktop`, а не по `if (desktop)`. Код, общий для Android- и
    desktop-целей и зависящий от JVM-библиотек (как Centrifuge-транспорт), кладут в
    `shared/src/jvmShared/kotlin` — каталог подключён `kotlin.srcDir` к обеим целям.
-4. **Фейк** — в `shared/src/commonTest/kotlin/ru/agimate/mobile/testing/Fakes.kt` (там уже лежат
+4. **iOS-реализация** — постоянная, в `shared/src/iosMain/kotlin/ru/agimate/mobile/core/...`, по тем
+   же правилам Metro; `platform.*`-импорты допустимы только здесь. Если возможности на iOS v1 нет
+   (как пуши), реализация — осознанная no-op заглушка, а экран скрывает функцию по флагу
+   `PlatformCapabilities.Ios`, а не по проверке ОС. Явные `@Provides` (если супертипов несколько
+   или нужен один экземпляр между графом и Swift-оболочкой) — в `IosBindings`. Realtime-мосты,
+   требующие Swift API, описываются не-suspend фасадом в `core/realtime` и реализуются в
+   `iosApp` (как `IosRealtimeBridge`) — Swift не должен видеть `KotlinSuspendFunction*`,
+   `KotlinByteArray`, `KotlinThrowable`.
+5. **Фейк** — в `shared/src/commonTest/kotlin/ru/agimate/mobile/testing/Fakes.kt` (там уже лежат
    `InMemorySettingsStore`, `FakeSecretCipher`, `FakeCrypto`, `RecordingLogger`,
    `FakeLocaleProvider`, `MutableNetworkMonitor`, `FakeRealtimeTransport`, `FakeTokenStore`). Фейк
    повторяет контракт, включая имена файлов/ключей хранения и смысл «секрета нет».
-5. **Тесты** — общая логика проверяется в `commonTest` с фейком; то, что проверяется только на
-   Android-рантайме или связано с Android-хостом, остаётся в `androidHostTest`/`androidTest`.
-6. **Проверка** — `:shared:compileKotlinDesktop`, `:shared:desktopTest`,
-   `:shared:verifyCommonPurity`, `:desktopApp:compileKotlin`, затем сборка Android-цели; на macOS
-   дополнительно `:desktopApp:createDistributable` или `:desktopApp:packageDmg`.
+6. **Тесты** — общая логика проверяется в `commonTest` с фейком; то, что проверяется только на
+   Android-рантайме или связано с Android-хостом, остаётся в `androidHostTest`/`androidTest`;
+   iOS-специфичное — в `shared/src/iosTest`.
+7. **Проверка** — `:shared:compileKotlinDesktop`, `:shared:desktopTest`,
+   `:shared:verifyCommonPurity`, `:desktopApp:compileKotlin`,
+   `:shared:compileKotlinIosArm64`, `:shared:compileKotlinIosSimulatorArm64`,
+   `:shared:iosSimulatorArm64Test` (arm64 macOS с симулятором), затем сборка Android-цели; на macOS
+   дополнительно `:desktopApp:createDistributable` или `:desktopApp:packageDmg`, а для iOS —
+   `xcodebuild` Debug (симулятор) и Release (устройство, `CODE_SIGNING_ALLOWED=NO`).
 
 ## Как добавить строку
 
@@ -308,7 +466,9 @@ desktop — `packageVersion` и `BuildInfo.VERSION_NAME`. jpackage на macOS о
 `desktopTest` проверяет, что ресурсы сгенерированы и читаются на JVM; Android-хост-JVM не умеет
 читать Compose-ресурсы, поэтому на Android они проверяются сборкой и устройством. Для новой
 локали, кроме папки `values-<code>`, обновите `localeFilters` в `androidApp/build.gradle.kts`,
-`AppLanguage` и `TranslationParityTest`.
+`AppLanguage` и `TranslationParityTest`. Манифестные строки iOS (имя приложения и тексты
+разрешений камеры/Photos) живут отдельно в `iosApp/iosApp/{en,ru}.lproj/InfoPlist.strings` и в
+`Info.plist.in`, а не в `composeResources`.
 
 ## Ktor-плагины и их порядок
 
@@ -344,8 +504,9 @@ socket 30 с (у авторизованного — 90 с из-за синхро
 файлового — 120 с). `FileClient` не получает `origin`, `auth`, `accept-language` и
 `foreignResponse`: пресигненная ссылка не должна переписываться, а по её адресу лежит файл, а не
 JSON. Движок приходит через контракт `HttpEngine`: в `androidMain` это `OkHttpHttpEngine`, в
-`desktopMain` — `DesktopHttpEngine` (оба поверх Ktor OkHttp), в тестах — `MockEngine` (`mockClient`
-в `commonTest/core/network/TestHttp.kt`). Ошибки статуса `requestApi`/`requestApiContent`/
+`desktopMain` — `DesktopHttpEngine` (оба поверх Ktor OkHttp), в `iosMain` — `IosHttpEngine` (Ktor
+Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
+`commonTest/core/network/TestHttp.kt`). Ошибки статуса `requestApi`/`requestApiContent`/
 `requestRaw` превращают в `ApiException.of` с текстом сервера, обрывы — в `ApiException.Offline`.
 
 Новый плагин добавляют в `commonMain` (`core/network/`), ставят в `NetworkModule` на нужное место
@@ -353,11 +514,12 @@ JSON. Движок приходит через контракт `HttpEngine`: в
 
 ## Где лежат тесты
 
-- **`shared/src/commonTest/kotlin`** — тесты общей логики. Их прогоняют обе цели:
-  `./gradlew :shared:desktopTest` (чистая JVM) и `./gradlew :shared:testAndroidHostTest` (JVM
-  Android-хоста). Ассерты — `kotlin.test`, сеть — `MockEngine`, платформы — фейки из
-  `testing/`. Здесь нельзя опираться на JVM-классы (`java.time`, `java.util.UUID`, JUnit4) и
-  Android-хост.
+- **`shared/src/commonTest/kotlin`** — тесты общей логики. Их прогоняют три цели:
+  `./gradlew :shared:desktopTest` (чистая JVM), `./gradlew :shared:testAndroidHostTest` (JVM
+  Android-хоста) и `./gradlew :shared:iosSimulatorArm64Test` (бинарник на iOS-симуляторе; нужен
+  arm64 macOS с Xcode и iOS Simulator runtime). Ассерты — `kotlin.test`, сеть — `MockEngine`,
+  платформы — фейки из `testing/`. Здесь нельзя опираться на JVM-классы (`java.time`,
+  `java.util.UUID`, JUnit4) и Android-хост.
 - **`shared/src/androidHostTest/kotlin`** — только то, что требует Android-хоста: JUnit4,
   `java.io`/`javax.xml`, разбор ресурсов (`TranslationParityTest`), сборка обёртки вью
   (`ViewWrapperTest`). Android-хост-JVM — не рантайм Android: `R` и resource-таблицы доступны
@@ -368,22 +530,51 @@ JSON. Движок приходит через контракт `HttpEngine`: в
   `LoopbackOAuthRedirectConfig`, `CentrifugeRealtimeTransport`, `DesktopUploadSource`) и
   `ComposeResourcesSmokeTest`: Compose-ресурсы читаются на desktop-JVM и не читаются в
   Android-хост-тесте.
+- **`shared/src/iosTest/kotlin`** — тесты iOS-цели: `IosTargetTest`, `IosGraphTest`, `IosConfigTest`,
+  `IosSettingsStoreTest`, `IosCryptoTest`, `IosSecretCipherTest`, `IosTokenStoreTest`,
+  `IosLocaleProviderTest`, `IosPlatformFormattersTest`, `IosNetworkTransitionTest`,
+  `IosPickerSourcesTest`, `IosFileStoreTest`, `IosUploadSourceTest`,
+  `IosBrowserLauncherTest`, `IosOAuthCoordinatorTest`, `IosViewBridgeTest`,
+  `IosViewSchemeResponderTest`, `IosViewHostControllerReleaseTest`, `IosViewNavigatorTest`,
+  `IosRealtimeTransportTest`. `commonTest` там тоже исполняется — всего 764 теста, один `@Ignore`
+  (реальный Keychain требует app-bundle с подписью).
 - **`androidApp/src/androidTest/java`** — инструментальные тесты на устройстве/эмуляторе (живой
   WebView); компилируются задачей `:androidApp:compileDevDebugAndroidTestKotlin`.
 
 `:shared:testAndroidHostTest` запускает `commonTest` и `androidHostTest` вместе, `desktopTest` —
-`commonTest` и `desktopTest`. CI гоняет оба набора, `:desktopApp:compileKotlin` и
-`:androidApp:compileDevDebugAndroidTestKotlin`.
+`commonTest` и `desktopTest`, `iosSimulatorArm64Test` — `commonTest` и `iosTest`.
+
+**CI.** Джоба `build` в `.github/workflows/ci.yml` на Ubuntu гоняет
+`:shared:verifyCommonPurity`, `:shared:compileKotlinDesktop`, `:shared:desktopTest`,
+`:shared:testAndroidHostTest`, `:androidApp:lintDevDebug`, `:androidApp:assembleProdDebug`,
+`:androidApp:assembleProdRelease`, `:androidApp:compileDevDebugAndroidTestKotlin` и
+`:desktopApp:compileKotlin`. Джоба `ios` на `macos-latest` проверяет arm64, Xcode и iOS Simulator
+runtime, затем гоняет `:shared:verifyCommonPurity`, `:shared:compileKotlinIosArm64`,
+`:shared:linkDebugFrameworkIosSimulatorArm64`, `:shared:iosSimulatorArm64Test` и собирает Debug под
+симулятор через `xcodebuild` (`CODE_SIGNING_ALLOWED=NO`, `generic/platform=iOS Simulator`).
+Локально `ios`-джоба до пуша/PR не проверяется; TestFlight и подпись в CI не входят (нужны
+секреты Apple Developer вне репозитория).
+
+**Ручные ограничения iOS-проверки.** В симуляторе нет камеры (`rememberPhotoPicker` возвращает
+`null`); Keychain (а значит и реальный вход) работает только в приложении с подписью — сборка
+`CODE_SIGNING_ALLOWED=NO` не имеет entitlement `application-identifier` и получает `-34018`
+(`errSecMissingEntitlement`); подпись и TestFlight выполняются вручную владельцем Apple Developer
+аккаунта (сертификаты/профили в репозиторий не попадают). Живые вход через провайдера,
+сохранение в Photos, камера и realtime против бэкенда требуют внешних условий и, если не
+проверены, честно отмечаются как непроверенные; `xcodebuild` Release без подписи проверяется
+локально. Живое исполнение `WKWebView`-хоста с CSP проверено в симуляторе (см. раздел iOS).
 
 ## Правило для нового кода
 
 **Новая возможность пишется по правилам `commonMain`.** Весь UI, ViewModel-и и навигация живут в
-`commonMain`; `androidMain`/`desktopMain` — только платформенные реализации контрактов,
+`commonMain`; `androidMain`/`desktopMain`/`iosMain` — только платформенные реализации контрактов,
 `actual`-возможности и оболочки. Новая логика идёт в `commonMain`, платформенное — через контракт
 `core/platform`, строки — через `composeResources` и `UiText`. Не добавляйте в `commonMain` прямые
-зависимости от Android, `okhttp`, `Retrofit`, `java.*`, `R`, `LocalContext`. Если экрану нужна
-платформенная операция, сначала заведите контракт и реализуйте его в обеих платформах; если
-функции на desktop нет — спрячьте её флагом `PlatformCapabilities`, а не проверкой ОС.
+зависимости от Android, iOS-фреймворков (`platform.*`, `Foundation`, `UIKit`, `Security`,
+`WebKit`, `kotlinx.cinterop`), `okhttp`, `Retrofit`, `java.*`, `R`, `LocalContext`; Swift-код
+живёт только в `iosApp`. Если экрану нужна платформенная операция, сначала заведите контракт и
+реализуйте его на всех платформах; если функции на платформе нет — спрячьте её флагом
+`PlatformCapabilities`, а не проверкой ОС.
 
 ## Чек-лист ревью
 
@@ -393,9 +584,9 @@ JSON. Движок приходит через контракт `HttpEngine`: в
       `centrifugal`, `rustore`, `org.json`, `R`, `BuildConfig`, `LocalContext`,
       `LocalConfiguration`, `LocalActivity`, `System.currentTimeMillis()`, `String.format(`.
 - [ ] В коде `:shared` нет `R.string`/`R.plurals` и захардкоженных строк для человека.
-- [ ] Новый контракт — в `core/platform`, KDoc со ссылкой на Android- и desktop-реализации;
-      привязка в Metro (`@ContributesBinding` или `AndroidBindings`/`DesktopBindings`), фейк в
-      `commonTest/testing`, тесты в `commonTest`; синглтон не держит `Activity`. Новая
+- [ ] Новый контракт — в `core/platform`, KDoc со ссылкой на Android-, desktop- и iOS-реализации;
+      привязка в Metro (`@ContributesBinding` или `AndroidBindings`/`DesktopBindings`/`IosBindings`),
+      фейк в `commonTest/testing`, тесты в `commonTest`; синглтон не держит `Activity`. Новая
       `expect`-функция — только из закрытого списка UI-возможностей выше.
 - [ ] Экран не использует `LocalContext`/`Intent`/`Uri`/`BackHandler` из `androidx.activity`,
       иконки — из `AgiIcons`, системный back — через `AgiBackHandler`, платформенная функция
@@ -408,12 +599,16 @@ JSON. Движок приходит через контракт `HttpEngine`: в
       `FileClient` без auth/origin, пути с учётом слэша и кодирования сегментов; покрытие —
       `mockClient`.
 - [ ] Тест лежит в правильном наборе: `commonTest` — общая логика, `androidHostTest` — только
-      Android-хост, `desktopTest` — только desktop, `androidTest` — живое устройство.
+      Android-хост, `desktopTest` — только desktop, `iosTest` — только iOS, `androidTest` — живое
+      устройство.
 - [ ] Проверки проходят: `:shared:verifyCommonPurity`, `:shared:compileKotlinDesktop`,
       `:shared:desktopTest`, `:shared:testAndroidHostTest`, `:desktopApp:compileKotlin`,
       `:androidApp:lintDevDebug`, `:androidApp:assembleDevDebug`,
       `:androidApp:assembleProdDebug`, `:androidApp:assembleProdRelease`,
-      `:androidApp:compileDevDebugAndroidTestKotlin`; на macOS — `:desktopApp:createDistributable`
-      и `:desktopApp:packageDmg`.
+      `:androidApp:compileDevDebugAndroidTestKotlin`, `:shared:compileKotlinIosArm64`,
+      `:shared:compileKotlinIosSimulatorArm64`, `:shared:iosSimulatorArm64Test`,
+      `:shared:linkDebugFrameworkIosSimulatorArm64`; на macOS — `:desktopApp:createDistributable`
+      и `:desktopApp:packageDmg`, а для iOS — `xcodebuild` Debug под симулятор и Release под
+      устройство без подписи.
 - [ ] Комментарии и `docs/` — по-русски, коммит — по-английски и по `CLAUDE.md` (тип, объект,
       дельта, ≤72 символа, без scope и `Co-Authored-By`).
