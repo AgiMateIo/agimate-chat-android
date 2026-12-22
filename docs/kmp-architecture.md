@@ -348,16 +348,19 @@ Swift-мост компилируется и линкуется в Debug/Release
 бэкенда не проверялось.
 
 **SwiftUI-оболочка и жизненный цикл.** `iOSApp.swift` — одно-параметрический `.onChange(of:
-scenePhase)` (iOS 16), `onAppear { model.appeared() }`, `.onOpenURL`; `ContentView.swift` —
-`UIViewControllerRepresentable` над `MainViewController(host:)`; `AppModel` владеет
-`IosPlatformDeps` и `AppHost`. `onAppResumed()` вызывается при первом `.active` (явно из `onAppear`,
-не полагаясь на `onChange`) и при переходе background → active, но не при inactive → active вокруг
-системных sheet (`ASWebAuthenticationSession`, share-sheet), иначе висящий `WaitingForBrowser`
-сбросился бы до прихода колбэка; `visibility.visible` ложна в background/inactive. ATS в
-`Info.plist.in` разрешает только `NSAllowsLocalNetworking` (dev localhost), `NSAllowsArbitraryLoads`
-не включается; пушей/background mode ключей нет. `Info.plist.in` также задаёт `CFBundleURLTypes`
-со схемой `agimate`, `UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace` и локальные
-`InfoPlist.strings` (`en`/`ru`) для текстов разрешений камеры и Photos.
+scenePhase)` (iOS 16), `onAppear { model.appeared() }`, `.onOpenURL`; `ContentView.swift`
+объявляет `ComposeView: UIViewControllerRepresentable` над `MainViewController(host:)`, который
+`iOSApp.swift` использует как корень; `AppModel` владеет `IosPlatformDeps` и `AppHost`.
+`onAppResumed()` вызывается при первом `.active` (явно из `onAppear`, не полагаясь на
+`onChange`) и при переходе background → active, но не при inactive → active вокруг системных
+sheet (`ASWebAuthenticationSession`, share-sheet), иначе висящий `WaitingForBrowser` сбросился
+бы до прихода колбэка; `visibility.visible` ложна в background/inactive.
+`NSAllowsLocalNetworking` включён в `Info.plist.in` для всех сборок (localhost нужен только
+dev-конфигу); `NSAllowsArbitraryLoads` не включается; пушей/background mode ключей нет.
+`Info.plist.in` также задаёт `CFBundleURLTypes` со схемой `agimate`, `UIFileSharingEnabled`,
+`LSSupportsOpeningDocumentsInPlace`. Локальные тексты разрешений камеры и Photos лежат отдельно
+в `iosApp/iosApp/en.lproj/InfoPlist.strings` и `iosApp/iosApp/ru.lproj/InfoPlist.strings` (не
+внутри `Info.plist.in`).
 
 ## Чистота commonMain и `verifyCommonPurity`
 
@@ -395,8 +398,10 @@ scenePhase)` (iOS 16), `onAppear { model.appeared() }`, `.onOpenURL`; `ContentVi
 
 1. **Контракт** — в `shared/src/commonMain/kotlin/ru/agimate/mobile/core/platform/`. Интерфейс
    (при необходимости с чистыми функциями рядом) и KDoc: смысл, семантика ошибок и отсутствия
-   значения, строки со ссылками на реализации — «Android-реализация — `ИмяКласса`»,
-   «Desktop-реализация — `ИмяКласса`», «iOS-реализация — `ИмяКласса`». В сигнатурах только общие
+   значения, строка со ссылкой на реализации — для новых контрактов «Android-реализация —
+   `ИмяКласса`», «Desktop-реализация — `ИмяКласса`» и «iOS-реализация — `ИмяКласса`» (в уже
+   существующих контрактах остался исторический KDoc «Временная Android-реализация —
+   `ИмяКласса`»; переписывать его не обязательно). В сигнатурах только общие
    типы: `String`, `ByteArray`, доменные модели, suspend-функции для ввода-вывода.
 2. **Android-реализация** — в `shared/src/androidMain/kotlin/ru/agimate/mobile/core/platform/` (или
    в пакете своей подсистемы, как `core/network/AndroidNetworkMonitor`). Класс с

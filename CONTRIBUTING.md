@@ -37,8 +37,9 @@ a platform contract, a string, a screen, or logic to an already migrated layer.
 The iOS application is built from `iosApp/iosApp.xcodeproj` (open it in Xcode and Run to debug on a
 simulator); the `Compile Kotlin Framework` build phase runs
 `:shared:embedAndSignAppleFrameworkForXcode`, and `Generate Info.plist` derives the bundle version
-from `agimateVersion`. The app supports password and provider sign-in (`ASWebAuthenticationSession`
-with `agimate://auth`), chat, files, camera on device, share sheet, realtime and agent views;
+from `agimateVersion`. The app supports password, letter and provider sign-in
+(`ASWebAuthenticationSession` with `agimate://auth`), chat, files, camera on device, share sheet,
+realtime and agent views;
 push notifications and universal links are absent (`push = false`, `appLink = false`). The iOS
 simulator has no camera, and Keychain — hence real sign-in — requires a normally signed app bundle
 (`CODE_SIGNING_ALLOWED=NO` builds lack the entitlement and get `-34018`). Signing and TestFlight

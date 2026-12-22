@@ -10,14 +10,17 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # 17 is the floor the build declares; 21 is what it is developed on.
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
@@ -25,11 +28,11 @@ jobs:
       # Only for the command-line tools and the accepted licences: the platform and the build
       # tools are downloaded by the Android Gradle plugin itself, so the versions live in one
       # place — the build script — and not here as well.
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           packages: ''
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       # The google-services plugin refuses to run without the file, and that refusal is
       # deliberate: an app silently built without half its delivery is worse than a build that
@@ -67,7 +70,7 @@ jobs:
 
       - name: Keep the reports of a failed run
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: reports
           path: |
@@ -88,20 +91,25 @@ jobs:
     # The preflight step fails loudly instead of a cryptic Kotlin/Native or xcodebuild error.
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Check Xcode, architecture and iOS runtime
         run: |
           uname -m | grep -qx arm64 || { echo "arm64 macOS runner required for iosSimulatorArm64Test"; exit 1; }
           xcodebuild -version
+          XCODE_VERSION="$(xcodebuild -version | awk 'NR==1 {print $2}')"
+          awk -v v="$XCODE_VERSION" 'BEGIN {
+            split(v, p, ".");
+            if (p[1] + 0 < 26 || (p[1] + 0 == 26 && p[2] + 0 < 4)) exit 1;
+          }' || { echo "Xcode >= 26.4 is required, found: ${XCODE_VERSION:-unknown}"; exit 1; }
           xcrun simctl list runtimes | grep -q "iOS" || { echo "iOS Simulator runtime is not installed"; exit 1; }
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           packages: ''
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       - name: Put the google-services stub in place
         run: cp .github/google-services.stub.json androidApp/google-services.json
       - name: Compile and test iOS targets
@@ -126,7 +134,7 @@ jobs:
             build CODE_SIGNING_ALLOWED=NO | tee ios-build.log
       - name: Keep iOS reports of a failed run
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ios-reports
           path: |

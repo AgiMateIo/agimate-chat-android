@@ -121,8 +121,8 @@ the Files app), the share sheet, realtime over `centrifuge-swift` 0.11.0, agent 
 `WKWebView` sandbox, and language selection through `AppleLanguages`. The simulator has no camera,
 so the photo picker is not offered there. Push notifications are absent in v1
 (`PlatformCapabilities.Ios.push = false`): APNs is a separate project. Universal links are not
-used (`appLink = false`). App Transport Security allows only local networking for the dev config;
-`NSAllowsArbitraryLoads` is not enabled.
+used (`appLink = false`). `NSAllowsLocalNetworking` is set in `Info.plist` for all builds; only
+the dev config points at localhost. `NSAllowsArbitraryLoads` is not enabled.
 
 The dev config (`http://localhost:8000` / `http://localhost:3000`, with origin override) is chosen
 at Gradle build time with `AGIMATE_DEV=1` or `-PagimateDev=true`, as on desktop; prod is the
