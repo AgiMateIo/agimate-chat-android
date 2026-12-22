@@ -1,8 +1,9 @@
-# AgiMate for Android
+# AgiMate
 
-A messenger for your own AI agents: the agent list reads as a contact list, and you talk to
-them. Everything complicated — integrations, skills, access policies, model choice, billing —
-lives in the admin interface and does not come here.
+A cross-platform messenger for your own AI agents — Android, iOS and desktop (macOS, Windows,
+Linux). The agent list reads as a contact list, and you talk to them. Everything complicated —
+integrations, skills, access policies, model choice, billing — lives in the admin interface and
+does not come here.
 
 The backend contract is described in [docs/android-app-spec.md](docs/android-app-spec.md), the
 history of changes in [CHANGELOG.md](CHANGELOG.md). Comments in the code and everything under
