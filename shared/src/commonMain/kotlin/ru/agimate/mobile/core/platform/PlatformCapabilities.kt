@@ -10,6 +10,9 @@ package ru.agimate.mobile.core.platform
  *
  * [blurEffects] — платформа умеет размывать элементы по-настоящему (Android 12+); без него
  * экран заменяет размытие более широким и мягким пятном.
+ *
+ * На iOS провайдерский вход открывается через `ASWebAuthenticationSession`, возврат приходит по
+ * схеме `agimate://auth`.
  */
 data class PlatformCapabilities(
     val push: Boolean,
@@ -52,6 +55,20 @@ data class PlatformCapabilities(
             photoCapture = false,
             filePicker = true,
             shareSheet = false,
+            clipboard = true,
+            browserAuth = true,
+            appLink = false,
+            blurEffects = true,
+        )
+
+        /** Возможности iOS: пуши отключены в v1; вью, камера, файлы и share-sheet доступны. */
+        val Ios = PlatformCapabilities(
+            push = false,
+            agentViews = true,
+            inlineViews = true,
+            photoCapture = true,
+            filePicker = true,
+            shareSheet = true,
             clipboard = true,
             browserAuth = true,
             appLink = false,

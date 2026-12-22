@@ -9,6 +9,42 @@ plugins {
     alias(libs.plugins.metro)
 }
 
+// Dev-конфиг выбирается на этапе конфигурации и зашивается в генерируемый IosBuildInfo: в рантайме
+// переменная не читается, а configuration cache сам инвалидируется при смене AGIMATE_DEV или
+// -PagimateDev. Прод-конфиг — по умолчанию.
+val iosDevFlag = (providers.environmentVariable("AGIMATE_DEV").orNull == "1") ||
+    (providers.gradleProperty("agimateDev").orNull == "true")
+val generatedIosBuildInfoDir = layout.buildDirectory.dir("generated/iosBuildInfo/kotlin")
+
+val generateIosBuildInfo by tasks.registering {
+    group = "build"
+    description = "Генерирует IosBuildInfo с версией и dev-флагом для iOS-приложения"
+    // Значения захвачены локально до doLast: обращение к project/layout/providers внутри doLast
+    // ломает configuration cache, а inputs.property заставляет перегенерировать файл при смене флага.
+    val outputDir = generatedIosBuildInfoDir.get().asFile
+    val versionName = providers.gradleProperty("agimateVersion").get()
+    val dev = iosDevFlag
+    inputs.property("versionName", versionName)
+    inputs.property("dev", dev)
+    outputs.dir(outputDir)
+    doLast {
+        val file = outputDir.resolve("ru/agimate/mobile/app/IosBuildInfo.kt")
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            |// Сгенерировано задачей generateIosBuildInfo — не править руками.
+            |package ru.agimate.mobile.app
+            |
+            |internal object IosBuildInfo {
+            |    const val VERSION_NAME: String = "$versionName"
+            |    const val DEV: Boolean = $dev
+            |}
+            |
+            """.trimMargin(),
+        )
+    }
+}
+
 kotlin {
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
@@ -100,6 +136,7 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
         }
+        getByName("iosMain").kotlin.srcDir(generatedIosBuildInfoDir)
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
             implementation(libs.kotlinx.coroutines.test)
@@ -114,6 +151,10 @@ kotlin {
 
 compose.resources {
     packageOfResClass = "ru.agimate.mobile.shared.generated.resources"
+}
+
+tasks.matching { it.name.startsWith("compileKotlinIos") }.configureEach {
+    dependsOn(generateIosBuildInfo)
 }
 
 /**
