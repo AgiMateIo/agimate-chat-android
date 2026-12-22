@@ -3,20 +3,21 @@ package ru.agimate.mobile.core.auth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import ru.agimate.mobile.app.iosAppConfig
+import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.platform.IosBrowserLauncher
 import ru.agimate.mobile.core.platform.IosUrlOpener
+import ru.agimate.mobile.testing.InMemorySettingsStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class IosBrowserLauncherTest {
 
     private val authUrl =
-        "https://api.agimate.io/oauth2/authorization/google?redirect_to=agimate%3A%2F%2Fauth"
+        "https://api.agimate.io/user/oauth2/authorization/google?redirect_to=agimate%3A%2F%2Fauth"
     private val devAuthUrl =
-        "http://localhost:8000/oauth2/authorization/google?redirect_to=agimate%3A%2F%2Fauth"
+        "http://localhost:8000/user/oauth2/authorization/google?redirect_to=agimate%3A%2F%2Fauth"
 
     private class FakeIosUrlOpener : IosUrlOpener {
         val opened = mutableListOf<String>()
@@ -40,8 +41,10 @@ class IosBrowserLauncherTest {
         opener: FakeIosUrlOpener,
     ): Pair<IosBrowserLauncher, SessionRecorder> {
         val recorder = SessionRecorder()
+        val config = iosAppConfig(dev = allowOriginOverride, versionName = "test")
         return IosBrowserLauncher(
-            config = iosAppConfig(dev = allowOriginOverride, versionName = "test"),
+            config = config,
+            origins = OriginProvider(InMemorySettingsStore(), config),
             coordinator = coordinatorBuilder(recorder),
             urlOpener = opener,
         ) to recorder
@@ -80,7 +83,9 @@ class IosBrowserLauncherTest {
         val opener = FakeIosUrlOpener()
         val (launcher, recorder) = launcher(
             allowOriginOverride = false,
-            coordinatorBuilder = { IosOAuthCoordinator({ it.create().apply { failStart() } }, Dispatchers.Unconfined, false) },
+            coordinatorBuilder = {
+                IosOAuthCoordinator({ it.create().apply { failStart() } }, Dispatchers.Unconfined, false)
+            },
             opener = opener,
         )
         assertFalse(launcher.open(authUrl, 0xFFFFFFFF.toInt(), 0))
@@ -124,6 +129,35 @@ class IosBrowserLauncherTest {
     }
 
     @Test
+    fun `evil host with agimate redirect opens browser not auth session`() = runTest {
+        val opener = FakeIosUrlOpener()
+        val (launcher, recorder) = launcher(
+            allowOriginOverride = false,
+            coordinatorBuilder = { IosOAuthCoordinator({ it.create() }, Dispatchers.Unconfined, false) },
+            opener = opener,
+        )
+        val evil = "https://evil.example/user/oauth2/authorization/google?redirect_to=agimate%3A%2F%2Fauth"
+        assertTrue(launcher.open(evil, 0, 0))
+        assertEquals(listOf(evil), opener.opened)
+        assertTrue(recorder.sessions.isEmpty())
+    }
+
+    @Test
+    fun `correct host wrong path opens browser not auth session`() = runTest {
+        val opener = FakeIosUrlOpener()
+        val (launcher, recorder) = launcher(
+            allowOriginOverride = false,
+            coordinatorBuilder = { IosOAuthCoordinator({ it.create() }, Dispatchers.Unconfined, false) },
+            opener = opener,
+        )
+        val wrongPath =
+            "https://api.agimate.io/oauth2/authorization/google?redirect_to=agimate%3A%2F%2Fauth"
+        assertTrue(launcher.open(wrongPath, 0, 0))
+        assertEquals(listOf(wrongPath), opener.opened)
+        assertTrue(recorder.sessions.isEmpty())
+    }
+
+    @Test
     fun `non auth https link with redirect to loopback opens browser not auth session`() = runTest {
         val opener = FakeIosUrlOpener()
         val (launcher, recorder) = launcher(
@@ -132,7 +166,7 @@ class IosBrowserLauncherTest {
             opener = opener,
         )
         val url =
-            "https://api.agimate.io/oauth2/authorization/google?redirect_to=http%3A%2F%2F127.0.0.1%3A1234%2Fcallback"
+            "https://api.agimate.io/user/oauth2/authorization/google?redirect_to=http%3A%2F%2F127.0.0.1%3A1234%2Fcallback"
         assertTrue(launcher.open(url, 0, 0))
         assertEquals(listOf(url), opener.opened)
         assertTrue(recorder.sessions.isEmpty())

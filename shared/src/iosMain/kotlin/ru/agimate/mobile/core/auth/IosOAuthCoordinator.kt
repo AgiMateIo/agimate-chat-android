@@ -35,22 +35,50 @@ interface IosAuthSession {
 }
 
 /**
- * Можно ли открывать адрес как провайдерский вход iOS-сессии: только `https` (или `http` при
- * [allowInsecure]) с точным `redirect_to == AuthConfig.schemeRedirect`.
+ * Можно ли открывать адрес как провайдерский вход iOS-сессии: это должен быть адрес старта
+ * OAuth2 строго на настроенном user API ([expectedUserBase], например `https://api.agimate.io/user`)
+ * и ровно с одним `redirect_to == AuthConfig.schemeRedirect`.
  *
- * Единственный признак входа — точный `redirect_to`, который кладут
- * `AuthRepository.authorizationUri`/`linkingUri`: `ASWebAuthenticationSession` перехватывает только
- * возврат на схему `agimate`, поэтому любой другой возврат (App Link, desktop loopback) сессией
- * не перехватится и должен идти обычным браузером. Dev-конфиг с `http://localhost:8000` работает
- * только при `allowInsecure = config.allowOriginOverride`.
+ * Сверяются схема (только `https`, либо `http` при ожидаемом `http` и [allowInsecure]), хост
+ * (без учёта регистра), эффективный порт (с нормализацией 443/80), путь
+ * `<expectedUserBase>/oauth2/authorization/<провайдер>` с одним непустым сегментом провайдера
+ * `[A-Za-z0-9_-]+` (без лишних `/`, `..` и percent-экранирования) и ровно один `redirect_to`.
+ *
+ * Зачем так узко: `ASWebAuthenticationSession` перехватывает возврат на `agimate://auth` и отдаёт
+ * его приложению. Если вооружить сессию на чужой origin, недоверенная страница вью могла бы
+ * открыть `https://evil.example/...?redirect_to=agimate://auth` и затем вернуть выбранный ею
+ * колбэк. Единственный признак входа — точный `redirect_to`, который кладут
+ * `AuthRepository.authorizationUri`/`linkingUri`; dev-конфиг с `http://localhost:8000/user`
+ * работает только при `allowInsecure = config.allowOriginOverride`.
  */
-fun isIosOAuthUrl(url: String, allowInsecure: Boolean = false): Boolean {
+fun isIosOAuthUrl(url: String, allowInsecure: Boolean, expectedUserBase: String): Boolean {
     val parsed = runCatching { Url(url) }.getOrNull() ?: return false
-    val scheme = parsed.protocol.name
-    val schemeAllowed = scheme == "https" || (allowInsecure && scheme == "http")
+    val expected = runCatching { Url(expectedUserBase) }.getOrNull() ?: return false
+
+    val expectedScheme = expected.protocol.name.lowercase()
+    val parsedScheme = parsed.protocol.name.lowercase()
+    val schemeAllowed = when (expectedScheme) {
+        "https" -> parsedScheme == "https"
+        "http" -> parsedScheme == "http" && allowInsecure
+        else -> false
+    }
     if (!schemeAllowed) return false
-    return parsed.parameters["redirect_to"] == AuthConfig.schemeRedirect
+    if (expected.host.isEmpty() || parsed.host.isBlank()) return false
+    if (!parsed.host.equals(expected.host, ignoreCase = true)) return false
+    if (effectivePort(parsed) != effectivePort(expected)) return false
+
+    val prefix = "${expected.encodedPath.trimEnd('/')}/oauth2/authorization/"
+    if (!parsed.encodedPath.startsWith(prefix)) return false
+    val provider = parsed.encodedPath.substring(prefix.length)
+    if (!PROVIDER_SEGMENT.matches(provider)) return false
+
+    return parsed.parameters.getAll("redirect_to") == listOf(AuthConfig.schemeRedirect)
 }
+
+private fun effectivePort(url: Url): Int =
+    url.specifiedPort.takeIf { it > 0 } ?: url.protocol.defaultPort
+
+private val PROVIDER_SEGMENT = Regex("[A-Za-z0-9_-]+")
 
 /**
  * iOS-сторона возврата провайдерского входа: круг живёт вокруг одной `ASWebAuthenticationSession`.
@@ -97,12 +125,16 @@ class IosOAuthCoordinator(
     /**
      * Запустить системную веб-сессию для адреса провайдерского входа.
      *
+     * Адрес повторно проверяется [isIosOAuthUrl] против [allowInsecure] и [expectedUserBase] —
+     * сессия вооружается только на настроенный user API и путь
+     * `<expectedUserBase>/oauth2/authorization/<провайдер>`.
+     *
      * Переходит на [mainDispatcher]: `ASWebAuthenticationSession.start` должен идти с main-потока,
      * а возврат `true` возможен только после реального `session.start()`. `false` — адрес не
      * является входом, сессия не стартовала или запуск не удался (тогда `callbacks` пуст).
      */
-    suspend fun startAuth(url: String): Boolean = withContext(mainDispatcher) {
-        if (!isIosOAuthUrl(url, allowInsecure)) return@withContext false
+    suspend fun startAuth(url: String, expectedUserBase: String): Boolean = withContext(mainDispatcher) {
+        if (!isIosOAuthUrl(url, allowInsecure, expectedUserBase)) return@withContext false
         closeRound()
         drainCallbacks()
 

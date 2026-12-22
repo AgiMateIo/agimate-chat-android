@@ -13,15 +13,18 @@ import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 import ru.agimate.mobile.core.auth.IosOAuthCoordinator
 import ru.agimate.mobile.core.auth.isIosOAuthUrl
+import ru.agimate.mobile.core.network.OriginProvider
 
 /**
  * iOS-реализация [BrowserLauncher]: провайдерский вход идёт в системную
  * `ASWebAuthenticationSession`, всё остальное — в системный браузер через [IosUrlOpener].
  *
  * Адрес сначала проверяется [isSafeWebUrl]: `http` разрешает только dev-конфиг с
- * `allowOriginOverride`, остальные пропускают лишь `https`. Признак входа — точный
- * `redirect_to=agimate://auth`, поэтому обычные ссылки (планы, ссылки из вью) не открывают
- * auth-сессию, а провайдерский вход не уходит в обычный браузер мимо перехвата возврата.
+ * `allowOriginOverride`, остальные пропускают лишь `https`. Затем [isIosOAuthUrl] сверяет, что
+ * это адрес старта OAuth2 строго на текущем user API ([OriginProvider.userBase]) с точным
+ * `redirect_to=agimate://auth`; только такой адрес вооружает auth-сессию. Остальные ссылки
+ * (планы, ссылки из вью, чужой origin) открываются обычным браузером и не могут подсунуть
+ * приложению колбэк.
  *
  * Цвета панели на iOS не используются: обычные ссылки открывает системный браузер, а у
  * `ASWebAuthenticationSession` своей панели нет; параметры оставлены для контракта.
@@ -30,13 +33,15 @@ import ru.agimate.mobile.core.auth.isIosOAuthUrl
 @ContributesBinding(AppScope::class)
 class IosBrowserLauncher @Inject constructor(
     private val config: AppConfig,
+    private val origins: OriginProvider,
     private val coordinator: IosOAuthCoordinator,
     private val urlOpener: IosUrlOpener,
 ) : BrowserLauncher {
     override suspend fun open(url: String, toolbarColor: Int, darkToolbarColor: Int): Boolean {
         if (!isSafeWebUrl(url, allowInsecure = config.allowOriginOverride)) return false
-        if (isIosOAuthUrl(url, allowInsecure = config.allowOriginOverride)) {
-            return coordinator.startAuth(url)
+        val userBase = origins.userBase
+        if (isIosOAuthUrl(url, config.allowOriginOverride, userBase)) {
+            return coordinator.startAuth(url, userBase)
         }
         return urlOpener.open(url)
     }
