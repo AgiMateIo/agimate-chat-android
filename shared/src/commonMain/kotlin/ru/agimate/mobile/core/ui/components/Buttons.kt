@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 
@@ -34,6 +35,7 @@ fun PrimaryButton(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .clip(AgiTheme.shapes.control)
             .background(
                 color = if (active) colors.action else colors.action.copy(alpha = 0.35f),
                 shape = AgiTheme.shapes.control,
@@ -68,6 +70,7 @@ fun SecondaryButton(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .clip(AgiTheme.shapes.control)
             .border(BorderStroke(1.dp, colors.hairline), AgiTheme.shapes.control)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = AgiTheme.spacing.lg),

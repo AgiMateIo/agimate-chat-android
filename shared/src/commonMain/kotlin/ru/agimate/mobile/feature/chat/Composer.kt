@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.shadow.Shadow
@@ -248,6 +250,7 @@ internal fun Composer(
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
+                                .clip(AgiTheme.shapes.pill)
                                 .background(colors.surfaceMuted, AgiTheme.shapes.pill)
                                 .clickable(enabled = !state.sending) { attachMenu = true },
                             contentAlignment = Alignment.Center,
@@ -361,6 +364,7 @@ private fun StopAction(
     Row(
         modifier = Modifier
             .height(44.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(colors.surfaceMuted, RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = AgiTheme.spacing.md),
@@ -400,6 +404,7 @@ private fun CircleAction(
     Box(
         modifier = Modifier
             .size(44.dp)
+            .clip(AgiTheme.shapes.pill)
             .background(background, AgiTheme.shapes.pill)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -450,6 +455,7 @@ private fun PendingAttachmentChip(
         Box(
             modifier = Modifier
                 .size(28.dp)
+                .clip(CircleShape)
                 .clickable(enabled = removeEnabled, onClick = onRemove),
             contentAlignment = Alignment.Center,
         ) {

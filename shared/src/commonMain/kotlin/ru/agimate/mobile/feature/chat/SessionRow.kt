@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -69,6 +70,7 @@ fun SessionRow(
         modifier = modifier
             .fillMaxWidth()
             .alpha(dimming)
+            .clip(shape)
             .background(background, shape)
             .border(1.dp, border, shape)
             .clickable(enabled = enabled, onClick = onClick)
