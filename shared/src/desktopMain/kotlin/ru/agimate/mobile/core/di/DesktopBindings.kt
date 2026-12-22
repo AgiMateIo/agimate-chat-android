@@ -5,8 +5,12 @@ import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
 import ru.agimate.mobile.app.PlatformDeps
+import ru.agimate.mobile.core.auth.LoopbackOAuthRedirectConfig
+import ru.agimate.mobile.core.auth.OAuthRedirectConfig
 import ru.agimate.mobile.core.platform.AppConfig
+import ru.agimate.mobile.core.platform.Crypto
 import ru.agimate.mobile.core.platform.DesktopPaths
 
 /**
@@ -25,4 +29,11 @@ object DesktopBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun desktopPaths(): DesktopPaths = DesktopPaths.forCurrentUser()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun oauthRedirectConfig(
+        crypto: Crypto,
+        @ApplicationScope scope: CoroutineScope,
+    ): OAuthRedirectConfig = LoopbackOAuthRedirectConfig(crypto, scope)
 }

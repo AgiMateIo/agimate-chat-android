@@ -45,6 +45,7 @@
     <string name="login_failed_retry">Sign-in failed — try again</string>
     <string name="login_not_finished_retry">Sign-in was not finished — try again</string>
     <string name="login_lost">Sign-in was not finished — start again</string>
+    <string name="oauth_callback_done">Done. You can close this tab and return to the app.</string>
 
     <!-- Вход по паролю и письма рядом с ним -->
     <string name="login_email_label">Email</string>

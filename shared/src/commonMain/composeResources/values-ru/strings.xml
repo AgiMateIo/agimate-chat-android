@@ -43,6 +43,7 @@
     <string name="login_failed_retry">Вход не удался. Попробуйте ещё раз.</string>
     <string name="login_not_finished_retry">Вход не завершён. Попробуйте ещё раз.</string>
     <string name="login_lost">Вход не завершён — начните заново</string>
+    <string name="oauth_callback_done">Готово. Можно закрыть вкладку и вернуться в приложение.</string>
 
     <!-- Вход по паролю и письма рядом с ним -->
     <string name="login_email_label">Почта</string>
