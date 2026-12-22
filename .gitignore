@@ -16,3 +16,6 @@ androidApp/google-services.json
 
 # Superpowers design/plan documents live locally only
 docs/superpowers/
+
+# Xcode project: generated from Info.plist.in by the "Generate Info.plist" build phase
+iosApp/iosApp/Info.plist
