@@ -42,11 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.StringResource
@@ -66,6 +68,17 @@ private const val MAX_COMPOSER_ROWS = 5
 
 /** Радиус стеклянной карточки композера. */
 private val COMPOSER_RADIUS = 16.dp
+
+/**
+ * Тень стеклянной карточки. Именно dropShadow, а не `Modifier.shadow`: elevation-тень на desktop
+ * строит силуэт по области содержимого и просвечивает сквозь полупрозрачный фон прямоугольником
+ * поверх текста и кнопок.
+ */
+private val COMPOSER_SHADOW = Shadow(
+    radius = 12.dp,
+    color = Color.Black.copy(alpha = 0.12f),
+    offset = DpOffset(0.dp, 2.dp),
+)
 
 /** Размер текста поля ввода: на телефоне 16 sp. */
 private val COMPOSER_TEXT_SIZE = 16.sp
@@ -148,7 +161,7 @@ internal fun Composer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.sm)
-                    .shadow(6.dp, cardShape)
+                    .dropShadow(cardShape, COMPOSER_SHADOW)
                     .clip(cardShape)
                     .background(colors.surface.copy(alpha = 0.75f))
                     .border(1.dp, colors.hairline, cardShape)
@@ -187,7 +200,7 @@ internal fun Composer(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(6.dp, cardShape)
+                    .dropShadow(cardShape, COMPOSER_SHADOW)
                     .clip(cardShape)
                     .background(colors.surface.copy(alpha = 0.75f))
                     .border(1.dp, borderColor, cardShape)
