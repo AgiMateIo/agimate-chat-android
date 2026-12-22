@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,6 +39,12 @@ private val HERO_GLOW_BLUR = 24.dp
 private val HERO_DOT_STEP = 18.dp
 private val HERO_GLOW_SIZE = 200.dp
 
+/**
+ * Высота поля героя: пятно 200 dp с размытием и смещениями должно помещаться целиком, а точечная
+ * сетка — гаснуть к краям поля, а не обрываться по границе текста.
+ */
+private val HERO_MIN_HEIGHT = 280.dp
+
 /** На API 26–30 blur недоступен — пятно шире и мягче за счёт самих радиальных градиентов. */
 private val HERO_GLOW_FALLBACK_SIZE = 320.dp
 
@@ -57,6 +64,7 @@ fun ChatIntro(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = HERO_MIN_HEIGHT)
             .padding(horizontal = AgiTheme.spacing.lg),
         contentAlignment = Alignment.Center,
     ) {
