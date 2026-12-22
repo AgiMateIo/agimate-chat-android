@@ -3,6 +3,7 @@
 package ru.agimate.mobile.core.views
 
 import androidx.compose.ui.graphics.Color
+import kotlin.concurrent.Volatile
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -75,10 +76,22 @@ internal class IosViewHostController(
     private val onResize: (Double) -> Unit = {},
 ) {
 
-    private var token: String = ""
+    /**
+     * Документы и мост публикуются между главным потоком и обработчиками WebKit: на новой
+     * модели памяти K/N `@Volatile` даёт им формальную видимость между потоками.
+     */
+    @Volatile
     private var wrapperHtml: String? = null
+
+    @Volatile
+    private var viewHtml: String? = null
+
+    @Volatile
     private var bridge: IosViewBridge? = null
+
     private var started = false
+
+    @Volatile
     private var released = false
 
     /**
@@ -105,7 +118,7 @@ internal class IosViewHostController(
     private val schemeHandler = IosViewSchemeHandler(
         IosViewSchemeResponder(
             wrapper = { wrapperHtml },
-            view = { content },
+            view = { viewHtml },
             policy = { policy },
         ),
     )
@@ -124,12 +137,12 @@ internal class IosViewHostController(
         check(!started) { "IosViewHostController запускается один раз" }
         started = true
         val token = NSUUID().UUIDString
-        this.token = token
         wrapperHtml = IosViewWrapper.build(
             template = template,
             token = token,
             background = background.toCssHex(),
         )
+        viewHtml = content
         // Мост ставится до загрузки: hello из обёртки иначе некому принять.
         bridge = IosViewBridge(
             token = token,
@@ -158,9 +171,11 @@ internal class IosViewHostController(
         linkScope.cancel()
         bridge = null
         wrapperHtml = null
+        viewHtml = null
         runOnMain {
             webView.configuration.userContentController
                 .removeScriptMessageHandlerForName(IosViewWrapper.BRIDGE_NAME)
+            webView.configuration.setURLSchemeHandler(null, IosViewWrapper.SCHEME)
             webView.stopLoading()
             webView.navigationDelegate = null
             webView.UIDelegate = null
@@ -345,20 +360,21 @@ internal class IosViewHostController(
      */
     private fun decideNavigation(action: WKNavigationAction): WKNavigationActionPolicy {
         val url = action.request.URL
-        val scheme = url?.scheme?.lowercase()
-        val host = url?.host
-        if (scheme == IosViewWrapper.SCHEME && host == IosViewWrapper.HOST) {
-            return WKNavigationActionPolicy.WKNavigationActionPolicyAllow
-        }
         val target = action.targetFrame
-        val isMainFrame = target?.mainFrame ?: true
-        if (isMainFrame && scheme == "https") {
-            val external = url.absoluteString
-            if (external != null) {
-                linkScope.launch { onOpenLink(external) }
+        val decision = decideIosNavigation(
+            scheme = url?.scheme?.lowercase(),
+            host = url?.host,
+            url = url?.absoluteString,
+            isMainFrame = target?.mainFrame ?: true,
+        )
+        return when (decision) {
+            IosNavigationDecision.Allow -> WKNavigationActionPolicy.WKNavigationActionPolicyAllow
+            is IosNavigationDecision.OpenExternal -> {
+                linkScope.launch { onOpenLink(decision.url) }
+                WKNavigationActionPolicy.WKNavigationActionPolicyCancel
             }
+            IosNavigationDecision.Cancel -> WKNavigationActionPolicy.WKNavigationActionPolicyCancel
         }
-        return WKNavigationActionPolicy.WKNavigationActionPolicyCancel
     }
 
     private companion object {
@@ -376,6 +392,35 @@ internal class IosViewHostController(
             "window.AgimateHost = { postMessage: function(text) { " +
                 "window.webkit.messageHandlers.AgimateHost.postMessage(text); } };"
     }
+}
+
+/**
+ * Решение по навигации без WebKit, чтобы его можно было проверить тестом.
+ *
+ * Свои документы (`agimateview://views/...`) разрешены в любом фрейме — страница вью живёт в
+ * `iframe` на `page.html`. Внешняя `https`-ссылка главного фрейма уходит в общий обработчик
+ * ссылок; внешние подфреймы и всё остальное гасится молча, чтобы страница не могла уйти в сеть
+ * в обход CSP. Отсутствие `targetFrame` — новая навигация, то есть главный фрейм.
+ */
+internal sealed interface IosNavigationDecision {
+    data object Allow : IosNavigationDecision
+    data object Cancel : IosNavigationDecision
+    data class OpenExternal(val url: String) : IosNavigationDecision
+}
+
+internal fun decideIosNavigation(
+    scheme: String?,
+    host: String?,
+    url: String?,
+    isMainFrame: Boolean,
+): IosNavigationDecision {
+    if (scheme == IosViewWrapper.SCHEME && host == IosViewWrapper.HOST) {
+        return IosNavigationDecision.Allow
+    }
+    if (isMainFrame && scheme == "https" && url != null) {
+        return IosNavigationDecision.OpenExternal(url)
+    }
+    return IosNavigationDecision.Cancel
 }
 
 private fun Color.toUIColor(): UIColor = UIColor(

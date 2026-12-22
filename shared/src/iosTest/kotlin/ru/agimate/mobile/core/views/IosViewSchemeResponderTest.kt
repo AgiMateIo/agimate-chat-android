@@ -31,6 +31,18 @@ class IosViewSchemeResponderTest {
     }
 
     @Test
+    fun `get method is matched case-insensitively`() {
+        val responder = IosViewSchemeResponder(
+            { "<html>host</html>" },
+            { null },
+            { ViewCsp.policy(null) },
+        )
+        val served = responder.respond(IosViewWrapper.URL, "get")
+        assertIs<IosSchemeResponse.Html>(served)
+        assertIs<IosSchemeResponse.Forbidden>(responder.respond(IosViewWrapper.URL, "GET"))
+    }
+
+    @Test
     fun `missing document is forbidden and does not consume later success`() {
         var wrapper: String? = null
         var view: String? = null

@@ -1,8 +1,10 @@
 package ru.agimate.mobile.core.views
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -16,9 +18,14 @@ import kotlinx.serialization.json.JsonObject
  * iOS-хост вью на `WKWebView`.
  *
  * Шаблон обёртки читается из Compose Resources асинхронно (`produceState`): пока его нет, хост
- * оставляет пустое место. Контроллер живёт столько же, сколько `UIKitView`, и снимается в
+ * держит пустое место. Контроллер живёт столько же, сколько `UIKitView`, и снимается в
  * `onRelease`; лямбды экрана читаются через `rememberUpdatedState`, чтобы рекомпозиция не
  * пересоздавала `WKWebView` и не сжигала одноразовую выдачу документов.
+ *
+ * `UIKitView` ключуется личностью контроллера: `factory` вызывается один раз на узел, поэтому
+ * без `key(controller)` смена ключей `remember` создала бы новый `WKWebView`, который никто не
+ * показал бы, и оставила бы старый контроллер с обработчиками на экране. С `key(controller)` старый
+ * узел снимается и получает `onRelease`, а новый `UIKitView` показывает новый `webView`.
  */
 @Composable
 actual fun PlatformViewHost(
@@ -36,7 +43,11 @@ actual fun PlatformViewHost(
     val template by produceState<String?>(null) {
         value = loadViewHostTemplate()
     }
-    val ready = template ?: return
+    val ready = template
+    if (ready == null) {
+        Box(modifier)
+        return
+    }
     val scope = rememberCoroutineScope()
     val currentOnCallTool by rememberUpdatedState(onCallTool)
     val currentOnOpenLink by rememberUpdatedState(onOpenLink)
@@ -62,12 +73,14 @@ actual fun PlatformViewHost(
         controller.start()
     }
 
-    UIKitView(
-        factory = { controller.webView },
-        modifier = modifier,
-        update = { controller.updateToolCall(toolCall) },
-        onRelease = { controller.release() },
-    )
+    key(controller) {
+        UIKitView(
+            factory = { controller.webView },
+            modifier = modifier,
+            update = { controller.updateToolCall(toolCall) },
+            onRelease = { controller.release() },
+        )
+    }
 }
 
 /**
