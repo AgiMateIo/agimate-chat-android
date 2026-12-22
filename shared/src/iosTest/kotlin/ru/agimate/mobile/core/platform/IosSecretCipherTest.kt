@@ -62,11 +62,14 @@ class IosSecretCipherTest {
 
         cipher.dropKey(alias)
         assertNull(cipher.decrypt(alias, encoded))
+        assertFalse(keyStore.contains(alias), "decrypt must not recreate a dropped key")
 
         val next = cipher.encrypt(alias, "draft")
+        assertTrue(keyStore.contains(alias))
         assertEquals("draft", cipher.decrypt(alias, next))
         assertFalse(encoded == next)
-        assertTrue(keyStore.calls >= 2)
+        assertTrue(keyStore.readOrCreateCalls >= 2)
+        assertTrue(keyStore.readCalls >= 1)
     }
 
     @Test
@@ -114,15 +117,24 @@ class IosSecretCipherTest {
     private class InMemoryKeyStore : IosKeyStore {
         private val keys = mutableMapOf<String, ByteArray>()
         private var generation = 0
-        var calls: Int = 0
+        var readOrCreateCalls: Int = 0
+            private set
+        var readCalls: Int = 0
             private set
 
+        fun contains(alias: String): Boolean = keys.containsKey(alias)
+
         override fun readOrCreate(alias: String): ByteArray {
-            calls++
+            readOrCreateCalls++
             return keys.getOrPut(alias) {
                 val current = generation++
                 ByteArray(32) { (it + current).toByte() }
             }
+        }
+
+        override fun read(alias: String): ByteArray? {
+            readCalls++
+            return keys[alias]?.copyOf()
         }
 
         override fun drop(alias: String) {

@@ -39,4 +39,28 @@ class IosViewHostControllerReleaseTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `start after release is ignored`() {
+        assertTrue(NSThread.isMainThread, "WKWebView создаётся только на главном потоке")
+        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val controller = IosViewHostController(
+            template = "<html><script>var t = \"__TOKEN__\";</script></html>",
+            content = "<html><body>page</body></html>",
+            policy = ViewCsp.policy(null),
+            hostContext = ViewHostContext("light", "en", emptyMap()),
+            background = Color.Black,
+            onCallTool = { _, _ -> JsonObject(emptyMap()) },
+            onOpenLink = { null },
+            onRendererGone = {},
+            scope = scope,
+        )
+        try {
+            controller.release()
+            controller.start()
+            controller.release()
+        } finally {
+            scope.cancel()
+        }
+    }
 }

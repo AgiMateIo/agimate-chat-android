@@ -12,6 +12,7 @@ import platform.UIKit.UIApplication
 import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
 import platform.darwin.NSObject
+import ru.agimate.mobile.core.platform.runOnMain
 
 /**
  * Системная сессия входа через провайдера на iOS поверх `ASWebAuthenticationSession`.
@@ -43,7 +44,7 @@ class IosWebAuthSession : IosAuthSession {
         onComplete: (IosAuthSessionOutcome) -> Unit,
     ): Boolean {
         if (!NSThread.isMainThread) return false
-        if (keyWindow() == null) return false
+        val anchor = keyWindow() ?: return false
         val nsUrl = NSURL.URLWithString(url) ?: return false
         if (synchronized(lock) { session != null }) return false
 
@@ -55,7 +56,7 @@ class IosWebAuthSession : IosAuthSession {
             complete(created, outcomeOf(callbackURL, error))
         }
         created = webSession
-        val anchorProvider = PresentationContextProvider(::keyWindow)
+        val anchorProvider = PresentationContextProvider(anchor)
         contextProvider = anchorProvider
         webSession.presentationContextProvider = anchorProvider
         // Делит cookie-сессию Safari, как Custom Tabs на Android: провайдеры видят знакомый
@@ -98,8 +99,10 @@ class IosWebAuthSession : IosAuthSession {
                 cancelRequested = true
                 current
             }
-        }
-        target?.cancel()
+        } ?: return
+        // `cancel()` приходит и с ApplicationScope/Default (закрытие круга из AuthRepository),
+        // а ASWebAuthenticationSession требует main-поток.
+        runOnMain { target.cancel() }
     }
 
     private fun complete(webSession: ASWebAuthenticationSession, outcome: IosAuthSessionOutcome) {
@@ -170,9 +173,9 @@ class IosWebAuthSession : IosAuthSession {
     }
 
     private class PresentationContextProvider(
-        private val anchor: () -> UIWindow?,
+        private val window: UIWindow,
     ) : NSObject(), ASWebAuthenticationPresentationContextProvidingProtocol {
-        override fun presentationAnchorForWebAuthenticationSession(session: ASWebAuthenticationSession): UIWindow? =
-            anchor() ?: error("ASWebAuthenticationSession started without a key window")
+        override fun presentationAnchorForWebAuthenticationSession(session: ASWebAuthenticationSession): UIWindow =
+            window
     }
 }

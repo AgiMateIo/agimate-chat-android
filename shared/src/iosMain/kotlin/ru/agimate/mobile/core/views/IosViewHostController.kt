@@ -133,6 +133,9 @@ internal class IosViewHostController(
      * зарегистрировал бы второй цикл загрузки поверх уже выданной одноразовой обёртки.
      */
     fun start() {
+        // release() мог опередить LaunchedEffect: после release мост и выдачи сняты,
+        // запуск загрузил бы обёртку в мёртвый WebView.
+        if (released) return
         check(!started) { "IosViewHostController запускается один раз" }
         started = true
         val token = NSUUID().UUIDString

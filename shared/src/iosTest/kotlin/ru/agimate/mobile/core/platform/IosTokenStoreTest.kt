@@ -51,6 +51,8 @@ class IosTokenStoreTest {
             }
         }
 
+        override fun read(alias: String): ByteArray? = keys[alias]?.copyOf()
+
         override fun drop(alias: String) {
             keys.remove(alias)
         }

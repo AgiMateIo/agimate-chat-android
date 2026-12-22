@@ -69,6 +69,9 @@ interface IosKeyStore {
     /** Вернуть существующий ключ alias или создать и сохранить новый. */
     fun readOrCreate(alias: String): ByteArray
 
+    /** Прочитать существующий ключ alias, не создавая новый; отсутствие — `null`. */
+    fun read(alias: String): ByteArray?
+
     /** Удалить ключ alias; отсутствие ключа — не ошибка. */
     fun drop(alias: String)
 }
@@ -103,7 +106,9 @@ class KeychainIosKeyStore : IosKeyStore {
         CFRelease(query)
     }
 
-    private fun read(alias: String): ByteArray? = memScoped {
+    override fun read(alias: String): ByteArray? = readKey(alias)
+
+    private fun readKey(alias: String): ByteArray? = memScoped {
         val query = baseQuery(alias) ?: return null
         CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue)
         CFDictionarySetValue(query, kSecMatchLimit, kSecMatchLimitOne)
@@ -233,7 +238,9 @@ class IosSecretCipher @Inject constructor(
         if (iv.size != IV_BYTES || mac.size != MAC_BYTES || ciphertext.isEmpty()) {
             return@runCatching null
         }
-        val master = keyStore.readOrCreate(alias)
+        // Расшифровка не создаёт ключ: после dropKey старый шифротекст не должен воскрешать
+        // новый ключ в Keychain — просто null.
+        val master = keyStore.read(alias) ?: return@runCatching null
         if (master.size != MASTER_KEY_BYTES) return@runCatching null
         val encKey = sha256Bytes(master + SUFFIX_ENC)
         val macKey = sha256Bytes(master + SUFFIX_MAC)

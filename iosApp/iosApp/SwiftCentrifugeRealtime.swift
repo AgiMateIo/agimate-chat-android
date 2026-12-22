@@ -73,7 +73,6 @@ final class SwiftCentrifugeRealtimeTransport: NSObject, IosRealtimeBridge, Centr
         listener: IosRealtimeNativeSubscriptionListener
     ) -> IosRealtimeNativeSubscription {
         let wrapper = SwiftCentrifugeSubscription(
-            transport: self,
             channel: channel,
             listener: listener
         )
@@ -211,17 +210,14 @@ final class SwiftCentrifugeSubscription: NSObject, IosRealtimeNativeSubscription
     let channel: String
 
     private let lock = NSLock()
-    private weak var transport: SwiftCentrifugeRealtimeTransport?
     private var inner: CentrifugeSubscription?
     private var listener: IosRealtimeNativeSubscriptionListener?
     private var failure: String?
 
     init(
-        transport: SwiftCentrifugeRealtimeTransport,
         channel: String,
         listener: IosRealtimeNativeSubscriptionListener
     ) {
-        self.transport = transport
         self.channel = channel
         self.listener = listener
     }
@@ -245,7 +241,6 @@ final class SwiftCentrifugeSubscription: NSObject, IosRealtimeNativeSubscription
         let previous = inner
         inner = nil
         listener = nil
-        transport = nil
         lock.unlock()
         return previous
     }
