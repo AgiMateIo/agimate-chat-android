@@ -6,12 +6,17 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import ru.agimate.mobile.app.IosPlatformDeps
 import ru.agimate.mobile.app.PlatformDeps
+import ru.agimate.mobile.core.auth.IosOAuthCoordinator
+import ru.agimate.mobile.core.auth.IosWebAuthSession
 import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.platform.AppVisibility
 import ru.agimate.mobile.core.platform.IosKeyStore
+import ru.agimate.mobile.core.platform.IosUrlOpener
 import ru.agimate.mobile.core.platform.KeychainIosKeyStore
+import ru.agimate.mobile.core.platform.UiApplicationUrlOpener
 import ru.agimate.mobile.core.realtime.IosRealtimeTransport
 import ru.agimate.mobile.core.realtime.RealtimeTransportFactory
 
@@ -47,4 +52,20 @@ object IosBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun iosKeyStore(): IosKeyStore = KeychainIosKeyStore()
+
+    /**
+     * Один координатор на приложение: OAuth-круг (`openRound`/`closeRound`/`callbacks`) и запуск
+     * системной веб-сессии должны смотреть на одну текущую сессию. `Dispatchers.Main` нужен
+     * `ASWebAuthenticationSession.start`, а `allowInsecure` берётся из dev-флага конфига.
+     */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun iosOAuthCoordinator(deps: PlatformDeps): IosOAuthCoordinator = IosOAuthCoordinator(
+        sessionFactory = { IosWebAuthSession() },
+        mainDispatcher = Dispatchers.Main,
+        allowInsecure = (deps as IosPlatformDeps).config.allowOriginOverride,
+    )
+
+    @Provides
+    fun iosUrlOpener(): IosUrlOpener = UiApplicationUrlOpener()
 }
