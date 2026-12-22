@@ -15,7 +15,6 @@ import ru.agimate.mobile.core.auth.AuthRepository
 import ru.agimate.mobile.core.auth.CurrentSession
 import ru.agimate.mobile.core.auth.Pkce
 import ru.agimate.mobile.core.auth.ProviderLinking
-import ru.agimate.mobile.core.auth.SessionManager
 import ru.agimate.mobile.core.auth.TokenRefresher
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.mockClient
@@ -33,6 +32,7 @@ import ru.agimate.mobile.core.push.SettingsPushRegistrationLog
 import ru.agimate.mobile.core.realtime.RealtimeClient
 import ru.agimate.mobile.core.realtime.RealtimeUrl
 import ru.agimate.mobile.core.ui.text.uiText
+import ru.agimate.mobile.data.session.SessionManager
 import ru.agimate.mobile.data.drafts.DraftStore
 import ru.agimate.mobile.data.files.AttachmentUploader
 import ru.agimate.mobile.data.files.FilesApi

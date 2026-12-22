@@ -16,7 +16,6 @@ import ru.agimate.mobile.core.auth.AuthRepository
 import ru.agimate.mobile.core.auth.OAuthRedirectConfig
 import ru.agimate.mobile.core.auth.PendingLoginLost
 import ru.agimate.mobile.core.auth.ProviderLinking
-import ru.agimate.mobile.core.auth.SessionManager
 import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.onboarding.OnboardingStore
@@ -25,6 +24,7 @@ import ru.agimate.mobile.core.push.PushChatTarget
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.core.ui.theme.DarkColors
 import ru.agimate.mobile.core.ui.theme.LightColors
+import ru.agimate.mobile.data.session.SessionManager
 import ru.agimate.mobile.feature.login.LoginPhase
 import ru.agimate.mobile.feature.login.LoginUiState
 import ru.agimate.mobile.shared.generated.resources.*

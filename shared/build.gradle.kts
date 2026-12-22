@@ -367,7 +367,7 @@ val verifyCommonPurity by tasks.registering {
 
 // Запись добавляется только с причиной; удалить, когда причина исчезла — мёртвая запись валит задачу.
 val layeringAllowlist = mapOf(
-    "ru/agimate/mobile/core/auth/SessionManager.kt" to "core -> data: координатор сессии ещё в core.auth (Task 3)",
+    "ru/agimate/mobile/data/session/SessionManager.kt" to "data -> core: координатор сессии использует core.auth, core.push и core.realtime",
     "ru/agimate/mobile/core/push/PushHealth.kt" to "core -> data: DTO push в публичной функции",
     "ru/agimate/mobile/core/push/PushSubscriptions.kt" to "core -> data: оркестратор подписок (перенос отложен)",
     "ru/agimate/mobile/core/realtime/RealtimeClient.kt" to "core -> data: токен канала через WebchatRepository (Task 5)",

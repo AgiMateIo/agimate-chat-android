@@ -4,7 +4,7 @@ package ru.agimate.mobile.core.push
  * Показ и снятие пуш-уведомлений.
  *
  * Интерфейс, а не класс: оркестрация пушей в [PushSync] и очистка при выходе в
- * [ru.agimate.mobile.core.auth.SessionManager] проверяются тестами без Android.
+ * [ru.agimate.mobile.data.session.SessionManager] проверяются тестами без Android.
  */
 interface NotificationPresenter {
     suspend fun ensureChannel()

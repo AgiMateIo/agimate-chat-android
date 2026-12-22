@@ -1,4 +1,4 @@
-package ru.agimate.mobile.core.auth
+package ru.agimate.mobile.data.session
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import ru.agimate.mobile.core.auth.AuthRepository
+import ru.agimate.mobile.core.auth.CurrentSession
+import ru.agimate.mobile.core.auth.TokenRefresher
+import ru.agimate.mobile.core.auth.TokenStore
 import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.apiCall

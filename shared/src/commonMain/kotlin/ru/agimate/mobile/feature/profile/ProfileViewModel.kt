@@ -13,8 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.agimate.mobile.shared.generated.resources.*
-import ru.agimate.mobile.core.auth.AppSession
-import ru.agimate.mobile.core.auth.SessionManager
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.toApiException
@@ -24,6 +22,8 @@ import ru.agimate.mobile.core.push.PushHealth
 import ru.agimate.mobile.core.push.PushSubscriptions
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
+import ru.agimate.mobile.data.session.AppSession
+import ru.agimate.mobile.data.session.SessionManager
 import ru.agimate.mobile.data.user.DeviceSessionDto
 import ru.agimate.mobile.data.user.UserApi
 import kotlin.time.Clock

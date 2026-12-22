@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.agimate.mobile.shared.generated.resources.*
-import ru.agimate.mobile.core.auth.AppSession
 import ru.agimate.mobile.core.auth.AuthMethodsApi
 import ru.agimate.mobile.core.auth.AuthProvider
 import ru.agimate.mobile.core.auth.AuthRepository
@@ -24,7 +23,6 @@ import ru.agimate.mobile.core.auth.LinkState
 import ru.agimate.mobile.core.auth.LoginMethodDto
 import ru.agimate.mobile.core.auth.PasswordRules
 import ru.agimate.mobile.core.auth.ProviderLinking
-import ru.agimate.mobile.core.auth.SessionManager
 import ru.agimate.mobile.core.network.apiCall
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.network.unwrap
@@ -33,6 +31,8 @@ import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.core.ui.theme.DarkColors
 import ru.agimate.mobile.core.ui.theme.LightColors
+import ru.agimate.mobile.data.session.AppSession
+import ru.agimate.mobile.data.session.SessionManager
 import kotlin.time.Instant
 
 /**

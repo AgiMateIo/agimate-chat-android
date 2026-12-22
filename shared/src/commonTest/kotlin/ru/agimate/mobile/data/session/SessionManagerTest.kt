@@ -1,4 +1,4 @@
-package ru.agimate.mobile.core.auth
+package ru.agimate.mobile.data.session
 
 import io.ktor.http.HttpMethod
 import kotlin.test.Test
@@ -13,6 +13,13 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import ru.agimate.mobile.core.auth.AuthApi
+import ru.agimate.mobile.core.auth.AuthConfig
+import ru.agimate.mobile.core.auth.AuthRepository
+import ru.agimate.mobile.core.auth.AuthTokens
+import ru.agimate.mobile.core.auth.CurrentSession
+import ru.agimate.mobile.core.auth.Pkce
+import ru.agimate.mobile.core.auth.TokenRefresher
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.jsonResponse
 import ru.agimate.mobile.core.network.mockClient

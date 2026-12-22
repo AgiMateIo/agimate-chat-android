@@ -377,8 +377,7 @@ adding code are in [docs/kmp-architecture.md](docs/kmp-architecture.md).
 core/network/    Ktor client and plugins, the {response}/{error} envelope, a tolerant date parser,
                  origin substitution, Authorization, token refresh on 401
 core/auth/       three ways in — a provider with PKCE, a password, a letter; linking
-                 a provider to an open account; the token store, single-flight refresh,
-                 session state and the "awaiting approval" gate
+                 a provider to an open account; the token store, single-flight refresh
 core/platform/   platform contracts: config, storage, crypto, files, browser, locale,
                  notifications, capabilities
 core/files/      download, attachment upload and the file store contract
@@ -390,6 +389,7 @@ core/share/      files out and in: clipboard, "share", saving to shared storage,
 design/         identity tokens: a copy of a generated file, never edited by hand
 data/            DTOs, models and repositories: contacts, conversations, messages,
                  files, presets, agents, profile, devices
+data/session/    session state and the "awaiting approval" gate
 feature/         screens and view models: onboarding, login, authmethods, settings, pending,
                  contacts, sessions, chat, files, createagent, views, profile
 app/             AppHost, AppController, PlatformDeps — one host shared by all three shells

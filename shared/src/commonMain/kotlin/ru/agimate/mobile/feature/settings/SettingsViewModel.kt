@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import ru.agimate.mobile.shared.generated.resources.*
-import ru.agimate.mobile.core.auth.SessionManager
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.platform.LocaleProvider
@@ -17,6 +16,7 @@ import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
 import ru.agimate.mobile.core.ui.theme.AppTheme
 import ru.agimate.mobile.core.ui.theme.ThemeController
+import ru.agimate.mobile.data.session.SessionManager
 
 /**
  * Настройки, у которых есть состояние за пределами экрана.
