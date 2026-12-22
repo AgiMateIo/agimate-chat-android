@@ -1,4 +1,4 @@
-package ru.agimate.mobile.core.di
+package ru.agimate.mobile.app
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
@@ -7,10 +7,9 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import ru.agimate.mobile.app.IosPlatformDeps
-import ru.agimate.mobile.app.PlatformDeps
 import ru.agimate.mobile.core.auth.IosOAuthCoordinator
 import ru.agimate.mobile.core.auth.IosWebAuthSession
+import ru.agimate.mobile.core.di.ApplicationScope
 import ru.agimate.mobile.core.files.IosPaths
 import ru.agimate.mobile.core.files.IosPhotoSaver
 import ru.agimate.mobile.core.files.PhotosLibrarySaver

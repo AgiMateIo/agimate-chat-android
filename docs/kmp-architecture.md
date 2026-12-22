@@ -418,7 +418,7 @@ dev-конфигу); `NSAllowsArbitraryLoads` не включается; пуш�
 
 ```kotlin
 val layeringAllowlist = mapOf(
-    "ru/agimate/mobile/core/di/AppGraph.kt" to "core -> app: композиционный корень (Task 4)",
+    "ru/agimate/mobile/data/session/SessionManager.kt" to "data -> core: координатор сессии использует core.auth, core.push и core.realtime",
 )
 ```
 

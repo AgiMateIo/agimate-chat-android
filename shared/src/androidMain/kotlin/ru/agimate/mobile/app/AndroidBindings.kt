@@ -1,4 +1,4 @@
-package ru.agimate.mobile.core.di
+package ru.agimate.mobile.app
 
 import android.app.Activity
 import android.content.Context
@@ -7,8 +7,7 @@ import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
-import ru.agimate.mobile.app.AndroidPlatformDeps
-import ru.agimate.mobile.app.PlatformDeps
+import ru.agimate.mobile.core.di.ApplicationContext
 import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.platform.AppVisibility
 import ru.agimate.mobile.core.push.AndroidAppVisibility

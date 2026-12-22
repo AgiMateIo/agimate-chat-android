@@ -6,7 +6,7 @@ import ru.agimate.mobile.core.platform.PlatformCapabilities
 import ru.agimate.mobile.core.realtime.IosRealtimeBridgeFactory
 
 /**
- * Платформенные зависимости iOS-шелла для общего графа [ru.agimate.mobile.core.di.AppGraph].
+ * Платформенные зависимости iOS-шелла для общего графа [ru.agimate.mobile.app.AppGraph].
  *
  * `visibility` создаётся здесь и передаётся графу через `IosBindings`, чтобы Swift-оболочка и
  * общий код смотрели на один и тот же экземпляр [IosAppVisibility].

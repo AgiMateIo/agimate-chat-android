@@ -1,11 +1,9 @@
-package ru.agimate.mobile.core.di
+package ru.agimate.mobile.app
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
-import ru.agimate.mobile.app.AppController
-import ru.agimate.mobile.app.PlatformDeps
 import ru.agimate.mobile.core.platform.AppVisibility
 import ru.agimate.mobile.core.platform.BrowserLauncher
 import ru.agimate.mobile.core.platform.ExternalActions

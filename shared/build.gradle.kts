@@ -372,7 +372,6 @@ val layeringAllowlist = mapOf(
     "ru/agimate/mobile/core/push/PushSubscriptions.kt" to "core -> data: оркестратор подписок (перенос отложен)",
     "ru/agimate/mobile/core/realtime/RealtimeClient.kt" to "core -> data: токен канала через WebchatRepository (Task 5)",
     "ru/agimate/mobile/core/realtime/RealtimeEvents.kt" to "core -> data: DTO событий — принятое исключение",
-    "ru/agimate/mobile/core/di/AppGraph.kt" to "core -> app: композиционный корень (Task 4)",
     "ru/agimate/mobile/feature/chat/SessionsDrawer.kt" to "feature -> feature: SessionRow",
     "ru/agimate/mobile/feature/chat/ChatSections.kt" to "feature -> feature: SessionRow",
     "ru/agimate/mobile/feature/chat/ChatScreen.kt" to "feature -> feature: rememberViewLinkOpener",

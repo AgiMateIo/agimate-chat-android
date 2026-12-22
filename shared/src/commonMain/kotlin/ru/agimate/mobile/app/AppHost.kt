@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metro.createGraphFactory
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
-import ru.agimate.mobile.core.di.AppGraph
 import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.platform.LocalAppConfig
 import ru.agimate.mobile.core.platform.LocalBrowserLauncher
