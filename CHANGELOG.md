@@ -9,6 +9,17 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
+### Added
+
+- iOS-приложение (iPhone и iPad) на общем коде и Compose Multiplatform: вход, чат, файлы, вью и real-time.
+- Вход через провайдера на iOS — `ASWebAuthenticationSession` с возвратом по `agimate://auth`; пароль и письмо как на Android.
+- Файлы на iOS: выбор документов и съёмка, сохранение изображений в «Фото», остальных — в «Файлы», share sheet и QuickLook.
+- Вью на iOS — `WKWebView` с общей песочницей CSP; real-time — через `centrifuge-swift`.
+- iOS-хранилища: настройки в `NSUserDefaults`, секреты — в Keychain, язык — через `AppleLanguages`.
+- CI на macOS: iOS-тесты на симуляторе и сборка приложения.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added
