@@ -15,13 +15,19 @@ import kotlinx.datetime.toLocalDateTime
 import okio.ByteString.Companion.toByteString
 import ru.agimate.mobile.core.auth.AuthConfig
 import ru.agimate.mobile.core.auth.OAuthRedirectConfig
+import ru.agimate.mobile.core.files.FileStore
+import ru.agimate.mobile.core.platform.AppConfig
+import ru.agimate.mobile.core.platform.CachedFile
 import ru.agimate.mobile.core.platform.Crypto
+import ru.agimate.mobile.core.platform.ExternalActions
 import ru.agimate.mobile.core.platform.LocaleProvider
 import ru.agimate.mobile.core.platform.Logger
 import ru.agimate.mobile.core.platform.NetworkMonitor
 import ru.agimate.mobile.core.platform.PlatformFormatters
 import ru.agimate.mobile.core.platform.SecretCipher
 import ru.agimate.mobile.core.platform.SettingsStore
+import ru.agimate.mobile.core.share.RemoteFile
+import ru.agimate.mobile.core.share.SavedTo
 import kotlin.time.Instant
 
 /**
@@ -234,6 +240,88 @@ class FakeOAuthRedirectConfig(
 
     fun deliver(url: String) {
         channel.trySend(url)
+    }
+}
+
+/**
+ * Единый тестовый [AppConfig] для новых тестов: прод-адреса и выключенные dev-переключатели.
+ * Старые тесты держат свои копии — их не трогаем, чтобы не расширять дифф.
+ */
+fun testAppConfig(debug: Boolean = true): AppConfig = AppConfig(
+    debug = debug,
+    apiOrigin = "https://api.agimate.io",
+    siteOrigin = "https://agimate.io",
+    allowOriginOverride = false,
+    useAppLink = false,
+    rustoreProjectId = "",
+    appVersionName = "test",
+)
+
+/**
+ * [CachedFile] со значением: data class, чтобы тесты сравнивали его целиком, как платформа —
+ * непрозрачный маркер.
+ */
+data class FakeCachedFile(val path: String?) : CachedFile
+
+/**
+ * [FileStore] в памяти: запоминает, что просили скачать и сохранить, и позволяет подменить
+ * результат сохранения или поведение кэширования (например, удержать его до [onCache]).
+ */
+class FakeFileStore : FileStore {
+    var onCache: suspend (RemoteFile) -> CachedFile = { FakeCachedFile(it.id) }
+    var saveResult: SavedTo = SavedTo.DOWNLOADS
+
+    val cached = mutableListOf<RemoteFile>()
+    val saved = mutableListOf<RemoteFile>()
+    var cleared = 0
+
+    override suspend fun cache(file: RemoteFile): CachedFile {
+        // Запись до вызова: тест на single-flight проверяет, что вторая попытка не дошла до onCache.
+        cached += file
+        return onCache(file)
+    }
+
+    override suspend fun save(file: RemoteFile): SavedTo {
+        saved += file
+        return saveResult
+    }
+
+    override fun clear() {
+        cleared++
+    }
+}
+
+/**
+ * [ExternalActions], записывающие вызовы для проверок; [openUrl] всегда «удался».
+ */
+class RecordingExternalActions(
+    override val clipboardConfirmsItself: Boolean = false,
+) : ExternalActions {
+    val copied = mutableListOf<String>()
+    val sharedTexts = mutableListOf<String>()
+    val openedUrls = mutableListOf<String>()
+    val openedFiles = mutableListOf<Pair<CachedFile, String?>>()
+    val sharedFiles = mutableListOf<Pair<CachedFile, String?>>()
+
+    override suspend fun copyText(text: String) {
+        copied += text
+    }
+
+    override suspend fun shareText(text: String) {
+        sharedTexts += text
+    }
+
+    override suspend fun openUrl(url: String): Boolean {
+        openedUrls += url
+        return true
+    }
+
+    override suspend fun openFile(file: CachedFile, mime: String?) {
+        openedFiles += file to mime
+    }
+
+    override suspend fun shareFile(file: CachedFile, mime: String?) {
+        sharedFiles += file to mime
     }
 }
 

@@ -27,10 +27,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
-import org.jetbrains.compose.resources.StringResource
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.files.FileStore
-import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.platform.ExternalActions
@@ -42,8 +40,6 @@ import ru.agimate.mobile.core.realtime.RealtimeEvent
 import ru.agimate.mobile.core.realtime.RealtimeStatus
 import ru.agimate.mobile.core.realtime.WebchatMessagePayload
 import ru.agimate.mobile.core.share.FileNotice
-import ru.agimate.mobile.core.share.RemoteFile
-import ru.agimate.mobile.core.share.SavedTo
 import ru.agimate.mobile.core.ui.format.TimeFormat
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
@@ -207,8 +203,8 @@ class ChatViewModel(
     private val uploader: AttachmentUploader,
     private val drafts: DraftStore,
     private val storedFiles: FilesRepository,
-    private val files: FileStore,
-    private val externalActions: ExternalActions,
+    files: FileStore,
+    externalActions: ExternalActions,
     private val origins: OriginProvider,
     private val openChats: OpenChatTracker,
     private val notifications: NotificationPresenter,
@@ -236,6 +232,17 @@ class ChatViewModel(
 
     private val activeSessionId: String? get() = _state.value.activeSessionId
 
+    private val fileActions = ChatFileActionsController(
+        repository = repository,
+        files = files,
+        externalActions = externalActions,
+        origins = origins,
+        scope = viewModelScope,
+        activeSessionId = { activeSessionId },
+        nextPage = { nextPage },
+        onUrlPatched = ::patchUrl,
+    )
+
     private val _state = MutableStateFlow(
         ChatUiState(
             // Пустой аргумент маршрута — тот же «агент неизвестен»: чат открылся по пушу без id.
@@ -256,13 +263,6 @@ class ChatViewModel(
 
     /** Срок ожидания подсказок: ответ отменяет его раньше, чем пустой экран успеет мигнуть. */
     private var startersPendingJob: Job? = null
-
-    /** Дело с файлом — одно за раз; строка о нём — тоже одна. */
-    private var fileJob: Job? = null
-
-    /** Вложения (id и версия), за свежей подписью которых уже ходили ради картинки. */
-    private val refreshedImages = mutableSetOf<String>()
-    private var noticeJob: Job? = null
 
     /** Чем в последний раз двигали указатель прочтения — чтобы не звать сервер на каждый скролл. */
     private var lastReadMarker: String? = null
@@ -314,6 +314,9 @@ class ChatViewModel(
         observeRealtimeStatus()
         observeLiveEvents()
         observeInlineViews()
+        viewModelScope.launch {
+            fileActions.noticeState.collect { notice -> _state.update { it.copy(fileNotice = notice) } }
+        }
         resolveEntry()
         routeAgentId?.let(::learnAgent)
         // Подсказки просим один раз, когда экран действительно оказался пустым: на непустой
@@ -612,7 +615,7 @@ class ChatViewModel(
             }
             if (dead.isEmpty()) return@launch
             drafts.removeAttachments(key, dead.toSet())
-            notice(uiText(Res.string.draft_attachments_gone), failed = true)
+            fileActions.notice(uiText(Res.string.draft_attachments_gone), failed = true)
         }
     }
 
@@ -1283,141 +1286,23 @@ class ChatViewModel(
     // ------------------------------------------------- поделиться и сохранить
 
     /** Текст сообщения — наружу. Вложения у сообщения свои действия, они не про текст. */
-    fun shareMessage(message: ChatMessage) {
-        val text = message.text?.takeIf { it.isNotBlank() } ?: return
-        viewModelScope.launch { externalActions.shareText(text) }
-    }
+    fun shareMessage(message: ChatMessage) = fileActions.shareMessage(message)
 
-    fun copyMessage(message: ChatMessage) {
-        val text = message.text?.takeIf { it.isNotBlank() } ?: return
-        viewModelScope.launch {
-            externalActions.copyText(text)
-            if (!externalActions.clipboardConfirmsItself) notice(uiText(Res.string.file_copied))
-        }
-    }
+    fun copyMessage(message: ChatMessage) = fileActions.copyMessage(message)
 
-    fun openAttachment(attachment: Attachment) = withFile(attachment, Res.string.file_opening) { file ->
-        externalActions.openFile(files.cache(file), file.mime)
-        null
-    }
+    fun openAttachment(attachment: Attachment) = fileActions.openAttachment(attachment)
 
-    fun shareAttachment(attachment: Attachment) = withFile(attachment, Res.string.file_preparing) { file ->
-        externalActions.shareFile(files.cache(file), file.mime)
-        null
-    }
+    fun shareAttachment(attachment: Attachment) = fileActions.shareAttachment(attachment)
 
-    fun saveAttachment(attachment: Attachment) = withFile(attachment, Res.string.file_saving) { file ->
-        uiText(
-            when (files.save(file)) {
-                SavedTo.GALLERY -> Res.string.file_saved_gallery
-                SavedTo.DOWNLOADS -> Res.string.file_saved_downloads
-                SavedTo.DOCUMENTS -> Res.string.file_saved_documents
-            }
-        )
-    }
+    fun saveAttachment(attachment: Attachment) = fileActions.saveAttachment(attachment)
 
     /** Разрешения на память не дали. Промолчать нельзя: нажатие осталось бы без всякого ответа. */
-    fun onSaveDenied() = notice(uiText(Res.string.file_save_denied), failed = true)
+    fun onSaveDenied() = fileActions.onSaveDenied()
 
     /** Снимок не состоялся: файл негде завести или камеры не нашлось. */
-    fun onPhotoFailed() = notice(uiText(Res.string.error_photo_failed), failed = true)
+    fun onPhotoFailed() = fileActions.onPhotoFailed()
 
-    /**
-     * Общая обвязка действий с файлом: скачать его нужно всем троим, и все трое делают это не
-     * мгновенно.
-     *
-     * [block] возвращает строку, которой заканчивается дело, или `null`, если дальше говорит уже
-     * не приложение: диалог выбора и так виден, и подпись под ним была бы лишней.
-     */
-    private fun withFile(
-        attachment: Attachment,
-        progress: StringResource,
-        block: suspend (RemoteFile) -> UiText?,
-    ) {
-        if (attachment.fileId == null) {
-            // Своё сообщение, пока сервер не подтвердил отправку: файла на той стороне ещё нет.
-            notice(uiText(Res.string.file_not_uploaded_yet), failed = true)
-            return
-        }
-        // Второй тап не запускает вторую закачку: 50 МБ по мобильной сети качаются небыстро.
-        if (fileJob?.isActive == true) return
-
-        fileJob = viewModelScope.launch {
-            working(progress)
-            try {
-                val done = withFreshLink(attachment, block)
-                if (done == null) clearNotice() else notice(done)
-            } catch (e: Throwable) {
-                if (e is CancellationException) throw e
-                notice(e.toApiException().text, failed = true)
-            }
-        }
-    }
-
-    /**
-     * Одна повторная попытка со свежей подписью.
-     *
-     * `403` на скачивании значит, что переписка открыта давно: подпись живёт пятнадцать минут. Файл
-     * при этом на месте, и говорить человеку про доступ — врать. Ссылки нет вовсе у только что
-     * отправленного своего вложения — там она и не приходила, и путь ровно тот же.
-     *
-     * Не нашлось в истории — вложение пропало вместе с сообщением. Удалённый или истёкший файл
-     * скажет о себе сам: по свежей подписи придёт `404`.
-     */
-    private suspend fun withFreshLink(
-        attachment: Attachment,
-        block: suspend (RemoteFile) -> UiText?,
-    ): UiText? {
-        val fileId = checkNotNull(attachment.fileId)
-        val address = attachment.url?.takeIf { it.isNotBlank() }?.let(origins::fileUrl)
-        if (address != null) {
-            try {
-                return block(attachment.remote(address))
-            } catch (_: ApiException.Forbidden) {
-                // Ниже — вторая и последняя попытка.
-            }
-        }
-
-        val fresh = freshUrl(attachment) ?: throw ApiException.NotFound(
-            uiText(Res.string.error_file_gone),
-            "file $fileId v${attachment.version} gone from history",
-        )
-        // Вложение запоминает новый адрес: следующему действию ходить за ним второй раз незачем.
-        patchUrl(fileId, attachment.version, fresh)
-        return block(attachment.remote(origins.fileUrl(fresh)))
-    }
-
-    /**
-     * Картинка не нарисовалась. Почти всегда это протухшая подпись, а не потерянный доступ, — идём
-     * за свежей, и пузырь перерисуется сам по новому адресу.
-     *
-     * Загрузчик картинок не сообщает код отказа, поэтому от бесконечного круга спасает только
-     * память о том, за какими файлами уже ходили: оборванная сеть иначе гоняла бы перезапрос
-     * столько раз, сколько лента успеет перерисоваться.
-     */
-    fun onImageFailed(attachment: Attachment) {
-        val fileId = attachment.fileId ?: return
-        if (!refreshedImages.add("$fileId@${attachment.version}")) return
-        viewModelScope.launch {
-            val fresh = runCatching { freshUrl(attachment) }.getOrNull() ?: return@launch
-            patchUrl(fileId, attachment.version, fresh)
-        }
-    }
-
-    /**
-     * Свежая подпись — из истории, а не из листинга файлов: листинг подписывает текущую версию, а
-     * вложению нужна своя. Сообщение лежит не глубже загруженного лентой; страница сверху — запас на
-     * то, что живые сообщения сдвинули его вниз.
-     */
-    private suspend fun freshUrl(attachment: Attachment): String? {
-        val id = activeSessionId ?: return null
-        return repository.freshAttachmentUrl(
-            sessionId = id,
-            fileId = attachment.fileId ?: return null,
-            version = attachment.version,
-            pages = nextPage + 1,
-        )
-    }
+    fun onImageFailed(attachment: Attachment) = fileActions.onImageFailed(attachment)
 
     /** Подпись принадлежит версии: соседнее сообщение с тем же файлом другой версии её не получает. */
     private fun patchUrl(fileId: String, version: Int, url: String) {
@@ -1429,30 +1314,6 @@ class ChatViewModel(
             )
         }
         publishItems()
-    }
-
-    private fun Attachment.remote(address: String) =
-        RemoteFile(id = fileId, url = address, name = name, mime = mime, version = version)
-
-    /** Строка о том, что уже случилось: гаснет сама — держать её на экране незачем. */
-    private fun notice(text: UiText, failed: Boolean = false) {
-        noticeJob?.cancel()
-        _state.update { it.copy(fileNotice = FileNotice(text, failed)) }
-        noticeJob = viewModelScope.launch {
-            delay(NOTICE_MILLIS)
-            _state.update { it.copy(fileNotice = null) }
-        }
-    }
-
-    /** Строка о том, что происходит прямо сейчас: она и есть признак работы, гаснуть ей нельзя. */
-    private fun working(text: StringResource) {
-        noticeJob?.cancel()
-        _state.update { it.copy(fileNotice = FileNotice(uiText(text))) }
-    }
-
-    private fun clearNotice() {
-        noticeJob?.cancel()
-        _state.update { it.copy(fileNotice = null) }
     }
 
     // ---------------------------------------------------------------- прочее
@@ -1589,9 +1450,6 @@ class ChatViewModel(
 
         /** Сколько пустой чат ждёт подсказок, прежде чем показать общее приглашение. */
         const val STARTERS_WAIT_MS = 1_500L
-
-        /** Сколько висит строка о законченном деле с файлом. */
-        const val NOTICE_MILLIS = 4_000L
     }
 
     @AssistedFactory
