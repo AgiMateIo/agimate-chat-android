@@ -23,6 +23,9 @@ interface FileStore : FileCache {
      */
     suspend fun cache(file: RemoteFile): CachedFile
 
-    /** Сохранение в общую память: картинки — в галерею, остальное — в «Загрузки». */
+    /**
+     * Сохранение в общую память: на Android картинки — в галерею, остальное — в «Загрузки»;
+     * на desktop галереи нет, и все файлы, включая картинки, ложатся в «Загрузки».
+     */
     suspend fun save(file: RemoteFile): SavedTo
 }
