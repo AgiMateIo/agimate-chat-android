@@ -52,21 +52,24 @@ iosApp                оболочка iOS: Xcode-проект, SwiftUI-шелл
 внутренние пакеты; `core` не импортирует `data`, `feature`, `app` и `navigation` (направление
 `core → design` к токенам разрешено); `data` — свой пакет, `core.network`,
 `core.platform`, `core.ui.text` (`UiText`/`uiText`), `core.di` (`@ApplicationScope`),
-`core.views` (`ViewExternalDomains`) и `composeResources`; `feature` — `core`, `data` и
+`core.views` (`ViewExternalDomains`); `feature` — `core`, `data` и
 собственный пакет (импорт между разными `feature.*` — только через allowlist); `app` и
-`navigation` — композиционные корни без ограничений. Композиционные корни — `app` (там же
-`AppHost`, `AppController`, `PlatformDeps`, `AppGraph` и биндинги провайдеров `*Bindings` в своих
-платформенных наборах) и `navigation`; `core.di` держит только квалификаторы
-`@ApplicationScope`/`@ApplicationContext`, `CoroutinesModule` и `AppViewModelFactory`.
+`navigation` — композиционные корни без ограничений; циклы между пакетами запрещены.
+`composeResources` в правилах не участвует: это сгенерированный пакет
+`ru.agimate.mobile.shared.generated.resources`, а не внутренний `ru.agimate.mobile.<scope>`, поэтому
+`data` импортирует его свободно. Композиционные корни — `app` (там
+же `AppHost`, `AppController`, `PlatformDeps`, `AppGraph` и биндинги провайдеров `*Bindings` в
+своих платформенных наборах) и `navigation`; `core.di` держит в `commonMain` квалификатор
+`@ApplicationScope` (`CoroutinesModule.kt`), `CoroutinesModule` и `AppViewModelFactory`;
+`@ApplicationContext` объявлен в `androidMain` (`core/di/ApplicationContext.kt`).
 
 Осознанные исключения из этих правил записаны в `layeringAllowlist` (тоже в
-`shared/build.gradle.kts`) с причиной на каждую запись: `core/realtime/RealtimeEvents.kt` и
-`core/push/PushSubscriptions.kt`/`PushHealth.kt` пока держат DTO и оркестрацию из `data`
-(перенос `PushSubscriptions` в `data/push` отложен); `data/session/SessionManager.kt` —
-координатор сессии, который использует `core.auth`, `core.push` и `core.realtime` (исключение
-`data → core`); `feature/chat` переиспользует `SessionRow` из `feature/sessions` и
-`rememberViewLinkOpener` из `feature/views` — ацикличное UI-переиспользование
-(`SessionsDrawer.kt`, `ChatSections.kt`, `ChatScreen.kt`).
+`shared/build.gradle.kts`) с причиной на каждую запись; текущих записей четыре:
+`core/realtime/RealtimeEvents.kt` и `core/push/PushSubscriptions.kt`/`PushHealth.kt` пока держат
+DTO и оркестрацию из `data` (перенос `PushSubscriptions` в `data/push` отложен);
+`data/session/SessionManager.kt` — координатор сессии, который использует `core.auth`,
+`core.push` и `core.realtime` (исключение `data → core`). `SessionRow`/`SessionRowPreview` теперь
+живут в `feature/chat`, `rememberViewLinkOpener` — в `core/ui`, и исключений для них нет.
 
 `commonMain` не знает ни об `androidMain`, ни о `desktopMain`, ни об `iosMain`, ни о шеллах:
 вместо `Context`, `Intent`, `Uri`, `BuildConfig` и `R` он получает платформенные возможности
@@ -422,7 +425,8 @@ dev-конфигу); `NSAllowsArbitraryLoads` не включается; пуш�
 
 ## Границы пакетов и `verifyLayering`
 
-Направления импортов между пакетами `commonMain` проверяет задача `verifyLayering`. Источник
+Запрещённые направления импортов и полностью квалифицированных ссылок между пакетами
+`commonMain`, а также циклы между пакетами проверяет задача `verifyLayering`. Источник
 истины — таблица правил и список исключений `layeringAllowlist` в `shared/build.gradle.kts`;
 здесь зафиксирован контракт, а не дубль реализации.
 
@@ -436,36 +440,31 @@ dev-конфигу); `NSAllowsArbitraryLoads` не включается; пуш�
 
 Импорт нормализуется до внутреннего пакета по самому длинному совпадающему префиксу из
 объявленных в `commonMain` пакетов: `import ru.agimate.mobile.core.ui.text.UiText` относится к
-`ru.agimate.mobile.core.ui.text`. Внешние импорты и сгенерированные ресурсы не проверяются.
-Скан ловит только явные `import`: полностью квалифицированные ссылки без импорта не видны.
+`ru.agimate.mobile.core.ui.text`. Внешние импорты и сгенерированные ресурсы не проверяются. Скан
+проверяет импорты и полностью квалифицированные ссылки `ru.agimate.mobile.*` в коде; строки
+`package` и `import` в FQN-скане исключены, а комментарии и строковые литералы не
+проверяются. Покрыт только `commonMain`: утечки в `jvmShared`, `iosMain` и `desktopMain` не ловятся.
 
-Текущие нарушения перечислены в `layeringAllowlist` в `shared/build.gradle.kts` — источник истины,
-ниже состояние на момент последней сверки; каждая запись обязана иметь причину:
+Циклы между пакетами `commonMain` запрещены: сильные компоненты связности графа зависимостей
+пакетов (импорты и FQN-ссылки, Tarjan) размера больше одного валят задачу. `layeringAllowlist`
+циклы не прощает — он подавляет только нарушения направлений. Сообщение печатает состав
+каждого SCC и рёбра `file:line` внутри него.
 
-```kotlin
-val layeringAllowlist = mapOf(
-    "ru/agimate/mobile/data/session/SessionManager.kt" to "data -> core: координатор сессии использует core.auth, core.push и core.realtime",
-    "ru/agimate/mobile/core/push/PushHealth.kt" to "core -> data: DTO push в публичной функции",
-    "ru/agimate/mobile/core/push/PushSubscriptions.kt" to "core -> data: оркестратор подписок (перенос отложен)",
-    "ru/agimate/mobile/core/realtime/RealtimeEvents.kt" to "core -> data: DTO событий — принятое исключение",
-    "ru/agimate/mobile/feature/chat/SessionsDrawer.kt" to "feature -> feature: SessionRow",
-    "ru/agimate/mobile/feature/chat/ChatSections.kt" to "feature -> feature: SessionRow",
-    "ru/agimate/mobile/feature/chat/ChatScreen.kt" to "feature -> feature: rememberViewLinkOpener",
-)
-```
-
-Запись действует на весь файл и подавляет все его нарушения. Если файл исчез или нарушений в нём
-больше нет, запись становится мёртвой и задача падает с `Мёртвые записи allowlist: <path>` —
-исключение нужно удалить вместе с причиной. Нарушение печатается как
+Текущие исключения — только в `layeringAllowlist` в `shared/build.gradle.kts` (источник истины);
+каждая запись обязана иметь причину. Запись действует на весь файл и подавляет все его нарушения.
+Если файл исчез или нарушений в нём больше нет, запись становится мёртвой и задача падает с
+заголовком `Мёртвые записи allowlist:` и путями по одному на строку — исключение нужно удалить
+вместе с причиной. Нарушение печатается как
 `ru/agimate/mobile/.../File.kt:<строка>: <откуда> -> <куда> [<правило>]`.
 
-Проверка запускается задачей:
+Проверка запускается задачами:
 
 ```bash
-./gradlew :shared:verifyLayering
+./gradlew :shared:verifyLayering :shared:verifyLayeringSelfTest
 ```
 
-CI выполняет её рядом с `verifyCommonPurity` в обоих джобах — `build` и `ios`.
+`verifyLayeringSelfTest` гоняет `LayeringCheck` на временных фикстурах. CI выполняет обе задачи
+рядом с `verifyCommonPurity` в обоих джобах — `build` и `ios`.
 
 ### Когда дробить `:shared` на модули
 
@@ -664,14 +663,15 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
 `commonTest` и `desktopTest`, `iosSimulatorArm64Test` — `commonTest` и `iosTest`.
 
 **CI.** Джоба `build` в `.github/workflows/ci.yml` на Ubuntu гоняет
-`:shared:verifyCommonPurity`, `:shared:verifyLayering`, `:shared:compileKotlinDesktop`,
-`:shared:desktopTest`, `:shared:testAndroidHostTest`, `:androidApp:lintDevDebug`,
-`:androidApp:assembleProdDebug`, `:androidApp:assembleProdRelease`,
+`:shared:verifyCommonPurity`, `:shared:verifyLayering`, `:shared:verifyLayeringSelfTest`,
+`:shared:compileKotlinDesktop`, `:shared:desktopTest`, `:shared:testAndroidHostTest`,
+`:androidApp:lintDevDebug`, `:androidApp:assembleProdDebug`, `:androidApp:assembleProdRelease`,
 `:androidApp:compileDevDebugAndroidTestKotlin` и `:desktopApp:compileKotlin`. Джоба `ios` на
 `macos-latest` проверяет arm64, Xcode и iOS Simulator runtime, затем гоняет
-`:shared:verifyCommonPurity`, `:shared:verifyLayering`, `:shared:compileKotlinIosArm64`,
-`:shared:linkDebugFrameworkIosSimulatorArm64`, `:shared:iosSimulatorArm64Test` и собирает Debug под
-симулятор через `xcodebuild` (`CODE_SIGNING_ALLOWED=NO`, `generic/platform=iOS Simulator`).
+`:shared:verifyCommonPurity`, `:shared:verifyLayering`, `:shared:verifyLayeringSelfTest`,
+`:shared:compileKotlinIosArm64`, `:shared:linkDebugFrameworkIosSimulatorArm64`,
+`:shared:iosSimulatorArm64Test` и собирает Debug под симулятор через `xcodebuild`
+(`CODE_SIGNING_ALLOWED=NO`, `generic/platform=iOS Simulator`).
 Локально `ios`-джоба до пуша/PR не проверяется; TestFlight и подпись в CI не входят (нужны
 секреты Apple Developer вне репозитория).
 
