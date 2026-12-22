@@ -10,6 +10,7 @@ plugins {
 dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
+    implementation(libs.metro.viewmodel.compose)
     implementation(libs.navigationevent.compose)
 }
 

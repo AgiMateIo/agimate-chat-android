@@ -11,7 +11,10 @@ import ru.agimate.mobile.core.auth.LoopbackOAuthRedirectConfig
 import ru.agimate.mobile.core.auth.OAuthRedirectConfig
 import ru.agimate.mobile.core.platform.AppConfig
 import ru.agimate.mobile.core.platform.Crypto
+import ru.agimate.mobile.core.platform.DesktopNetworkMonitor
 import ru.agimate.mobile.core.platform.DesktopPaths
+import ru.agimate.mobile.core.platform.NetworkMonitor
+import ru.agimate.mobile.core.platform.hasUsableNetworkInterface
 
 /**
  * Связывает вход графа [PlatformDeps], который шелл передаёт в `AppHost`, с конфигурацией сборки,
@@ -36,4 +39,9 @@ object DesktopBindings {
         crypto: Crypto,
         @ApplicationScope scope: CoroutineScope,
     ): OAuthRedirectConfig = LoopbackOAuthRedirectConfig(crypto, scope)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun networkMonitor(@ApplicationScope scope: CoroutineScope): NetworkMonitor =
+        DesktopNetworkMonitor(scope, ::hasUsableNetworkInterface)
 }

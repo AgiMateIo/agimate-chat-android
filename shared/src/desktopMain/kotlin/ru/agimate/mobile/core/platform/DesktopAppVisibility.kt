@@ -6,11 +6,16 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
 /**
- * Временная desktop-реализация фазы 4: [AppVisibility] всегда видима — пушей на desktop нет,
- * а свернуть окно на JVM нечем отследить до фазы 5.
+ * Видимость desktop-окна: `desktopApp/Main.kt` обновляет [visible] по событиям фокуса окна
+ * (`windowLostFocus`/`windowGainedFocus`). Пушей на desktop нет, но контракт остаётся честным:
+ * общий код видит, когда окно потеряло фокус, и не полагается на всегда-true заглушку.
+ *
+ * `@Volatile` нужен, потому что пишет слушатель AWT-событий на EDT, а читает общий код из
+ * корутин на других потоках.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class DesktopAppVisibility @Inject constructor() : AppVisibility {
-    override val visible: Boolean = true
+    @Volatile
+    override var visible: Boolean = true
 }

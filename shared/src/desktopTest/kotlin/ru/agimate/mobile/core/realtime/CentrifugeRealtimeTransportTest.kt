@@ -7,7 +7,6 @@ import kotlinx.coroutines.cancel
 import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class CentrifugeRealtimeTransportTest {
 
@@ -37,7 +36,7 @@ class CentrifugeRealtimeTransportTest {
             transport.close()
             assertNull(transport.getSubscription("user:after"))
 
-            // Повторный connect после close не должен бросать на уже закрытом клиенте.
+            // Новый транспорт, созданный фабрикой после close первого, тоже соединяется и закрывается без исключений.
             val second = factory.create()
             second.connect("ws://127.0.0.1:1/connection/websocket", "token", { "token" }, listener)
             second.close()
