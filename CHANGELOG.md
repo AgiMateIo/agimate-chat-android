@@ -9,6 +9,15 @@
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-22
+
+### Changed
+
+- Границы пакетов `commonMain` проверяются задачей `verifyLayering` в сборке и CI.
+- Цикл `core/auth` ↔ `core/network` разорван портом `AuthTokenProvider`; `SessionManager` — в `data/session`, граф DI — в `app`, токен real-time — в `core/realtime`.
+- `ChatScreen` разбит по регионам экрана, файловые действия `ChatViewModel` вынесены в `ChatFileActionsController` и покрыты тестами.
+- В `docs/kmp-architecture.md` зафиксированы правила слоёв, исключения и триггеры разделения модулей.
+
 ## [1.1.0] - 2026-12-22
 
 ### Added
