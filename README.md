@@ -389,10 +389,11 @@ core/share/      files out and in: clipboard, "share", saving to shared storage,
 design/         identity tokens: a copy of a generated file, never edited by hand
 data/            DTOs, models and repositories: contacts, conversations, messages,
                  files, presets, agents, profile, devices
-data/session/    session state and the "awaiting approval" gate
+data/session/    SessionManager and AppSession: session state and the "awaiting approval" gate
 feature/         screens and view models: onboarding, login, authmethods, settings, pending,
                  contacts, sessions, chat, files, createagent, views, profile
-app/             AppHost, AppController, PlatformDeps — one host shared by all three shells
+app/             AppHost, AppController, PlatformDeps, AppGraph — one host shared by all three
+                 shells; AndroidBindings/DesktopBindings/IosBindings live in the platform sources
 navigation/      the root fork and the graph inside the product
 ```
 

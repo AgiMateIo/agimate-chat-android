@@ -36,18 +36,43 @@ iosApp                оболочка iOS: Xcode-проект, SwiftUI-шелл
     │                 androidMain и desktopMain и компилируется дважды (Kotlin не поддерживает
     │                 общий source set JVM+Android)
     ▼
-:shared commonMain    Compose-экраны, ViewModel-и, навигация, AppHost/AppController/PlatformDeps,
-                      тема, AgiIcons и компоненты, core/platform (контракты), core/network (Ktor),
-                      core/auth, core/files, core/realtime, core/push, core/share, core/views
-                      (протокол и CSP), core/ui/text (UiText), data/*, feature/*
+:shared commonMain    Compose-экраны, ViewModel-и, навигация, тема, AgiIcons и компоненты,
+                      core/platform (контракты), core/network (Ktor), core/auth, core/files,
+                      core/realtime, core/push, core/share, core/views (протокол и CSP),
+                      core/ui/text (UiText), core/di (квалификаторы, CoroutinesModule,
+                      AppViewModelFactory), data/* (включая data/session: SessionManager,
+                      AppSession), feature/*
+:shared app/          композиционный корень (пакет app в commonMain): AppHost, AppController,
+                      PlatformDeps, AppGraph; AndroidBindings/DesktopBindings/IosBindings — в
+                      одноимённых платформенных наборах
 ```
 
-Зависимости идут только сверху вниз. `commonMain` не знает ни об `androidMain`, ни о
-`desktopMain`, ни об `iosMain`, ни о шеллах: вместо `Context`, `Intent`, `Uri`, `BuildConfig` и
-`R` он получает платформенные возможности через интерфейсы
-`core/platform`/`core/files`/`core/share`, граф DI
-(Metro, `AppScope`) и `CompositionLocal` из `AppHost.App()`, строки — через `composeResources` и
-`UiText`. Внешние зависимости `commonMain` — только мультиплатформенные библиотеки:
+Границы пакетов внутри `commonMain` задаёт `verifyLayering` (таблица правил — в разделе «Границы
+пакетов и `verifyLayering`»; источник истины — `shared/build.gradle.kts`): `design` не импортирует
+внутренние пакеты; `core` не импортирует `data`, `feature`, `app` и `navigation` (направление
+`core → design` к токенам разрешено); `data` — свой пакет, `core.network`,
+`core.platform`, `core.ui.text` (`UiText`/`uiText`), `core.di` (`@ApplicationScope`),
+`core.views` (`ViewExternalDomains`) и `composeResources`; `feature` — `core`, `data` и
+собственный пакет (импорт между разными `feature.*` — только через allowlist); `app` и
+`navigation` — композиционные корни без ограничений. Композиционные корни — `app` (там же
+`AppHost`, `AppController`, `PlatformDeps`, `AppGraph` и биндинги провайдеров `*Bindings` в своих
+платформенных наборах) и `navigation`; `core.di` держит только квалификаторы
+`@ApplicationScope`/`@ApplicationContext`, `CoroutinesModule` и `AppViewModelFactory`.
+
+Осознанные исключения из этих правил записаны в `layeringAllowlist` (тоже в
+`shared/build.gradle.kts`) с причиной на каждую запись: `core/realtime/RealtimeEvents.kt` и
+`core/push/PushSubscriptions.kt`/`PushHealth.kt` пока держат DTO и оркестрацию из `data`
+(перенос `PushSubscriptions` в `data/push` отложен); `data/session/SessionManager.kt` —
+координатор сессии, который использует `core.auth`, `core.push` и `core.realtime` (исключение
+`data → core`); `feature/chat` переиспользует `SessionRow` из `feature/sessions` и
+`rememberViewLinkOpener` из `feature/views` — ацикличное UI-переиспользование
+(`SessionsDrawer.kt`, `ChatSections.kt`, `ChatScreen.kt`).
+
+`commonMain` не знает ни об `androidMain`, ни о `desktopMain`, ни об `iosMain`, ни о шеллах:
+вместо `Context`, `Intent`, `Uri`, `BuildConfig` и `R` он получает платформенные возможности
+через интерфейсы `core/platform`/`core/files`/`core/share`, граф DI (Metro, `AppScope`) и
+`CompositionLocal` из `AppHost.App()`, строки — через `composeResources` и `UiText`. Внешние
+зависимости `commonMain` — только мультиплатформенные библиотеки:
 `kotlinx.coroutines`, `kotlinx.serialization`, `kotlinx.datetime`, `kotlinx-io`, `okio`, `atomicfu`,
 `ktor-client-core`, Compose Multiplatform (`runtime`, `foundation`, `animation`, `ui`, `material3`,
 `components.resources`), JetBrains `lifecycle-*`, `navigation-compose`,
@@ -414,11 +439,18 @@ dev-конфигу); `NSAllowsArbitraryLoads` не включается; пуш�
 `ru.agimate.mobile.core.ui.text`. Внешние импорты и сгенерированные ресурсы не проверяются.
 Скан ловит только явные `import`: полностью квалифицированные ссылки без импорта не видны.
 
-Текущие нарушения перечислены в `layeringAllowlist` — каждая запись обязана иметь причину:
+Текущие нарушения перечислены в `layeringAllowlist` в `shared/build.gradle.kts` — источник истины,
+ниже состояние на момент последней сверки; каждая запись обязана иметь причину:
 
 ```kotlin
 val layeringAllowlist = mapOf(
     "ru/agimate/mobile/data/session/SessionManager.kt" to "data -> core: координатор сессии использует core.auth, core.push и core.realtime",
+    "ru/agimate/mobile/core/push/PushHealth.kt" to "core -> data: DTO push в публичной функции",
+    "ru/agimate/mobile/core/push/PushSubscriptions.kt" to "core -> data: оркестратор подписок (перенос отложен)",
+    "ru/agimate/mobile/core/realtime/RealtimeEvents.kt" to "core -> data: DTO событий — принятое исключение",
+    "ru/agimate/mobile/feature/chat/SessionsDrawer.kt" to "feature -> feature: SessionRow",
+    "ru/agimate/mobile/feature/chat/ChatSections.kt" to "feature -> feature: SessionRow",
+    "ru/agimate/mobile/feature/chat/ChatScreen.kt" to "feature -> feature: rememberViewLinkOpener",
 )
 ```
 
@@ -434,6 +466,42 @@ val layeringAllowlist = mapOf(
 ```
 
 CI выполняет её рядом с `verifyCommonPurity` в обоих джобах — `build` и `ios`.
+
+### Когда дробить `:shared` на модули
+
+Один модуль `:shared` остаётся осознанным решением. Дробить его — не по счётчику файлов и не по
+разовому времени линковки, а по одному из триггеров:
+
+- **Второй потребитель или новый таргет** (web, нативный UI) — сразу: общие контракты и модели
+  выносятся в отдельный модуль, чтобы новый потребитель не тянул Compose-UI.
+- **Устойчивая параллельная работа ≥2 человек или агентов** над разными фичами — тогда сплит
+  идёт по вертикалям `feature:*`, а не по слоям: конфликты возникают в `strings.xml`,
+  `MainGraph.kt`, `AppRoot.kt` и `AppGraph.kt`, и вертикальный модуль разводит владение ими.
+  Сплит по слоям (`data`, `core`, `ui`) эти конфликты не убирает и добавляет только отдельную
+  сборку.
+- **Измеримый рост времени компиляции `commonMain` или линковки iOS-фреймворка сверх заранее
+  заданного бюджета** — выносится то, что даёт этот рост по замерам.
+
+При сплите — один umbrella-модуль с `iosArm64`/`iosSimulatorArm64` и `export(project(...))` для
+Swift-видимых типов. До этого спайком проверить агрегацию `composeResources` собственных
+модулей с iOS-фреймворком. Первый кандидат — `core/platform` после выноса туда
+CompositionLocals и `expect`-функций, а не `feature:*` сразу.
+
+### Осознанные не-цели
+
+- `UiText` остаётся в `core/ui/text`, а не переносится в отдельный модуль: на него завязаны и
+  `data`, и `feature`, и `core`, и перенос — отдельная задача с широким радиусом правок.
+- Единый `expect/actual AppBuildInfo` не вводится: `BuildConfig` (Android), `BuildInfo` (desktop)
+  и `IosBuildInfo` (iOS) генерируются разными механизмами.
+- Общий KMP-клиент Centrifugo не пишется и `jvmShared` не правится: `CentrifugeRealtimeTransport`
+  в `jvmShared` и Swift-мост в `iosApp` уже покрывают цели.
+- `:shared` не дробится на Gradle-модули, пока не сработал ни один из триггеров выше.
+- `PushSubscriptions` не переносится в `data/push`, `RealtimeEvents` не выносится из
+  `core.realtime`, `RealtimeTokenApi` не выносится в отдельный модуль — это принятые исключения
+  и текущая раскладка `core/realtime` (см. `layeringAllowlist`).
+- `FilesViewModel` с тем же паттерном `withFile`/`withFreshLink`/`notice`/`working`/`clearNotice`/
+  `refreshedImages`, что вынесен из `ChatViewModel` в `ChatFileActionsController`, не сводится с
+  контроллером в этой серии — отдельный follow-up, чтобы не расширять скоуп.
 
 ## Как добавить платформенный контракт
 
@@ -475,11 +543,13 @@ CI выполняет её рядом с `verifyCommonPurity` в обоих дж
    Android-рантайме или связано с Android-хостом, остаётся в `androidHostTest`/`androidTest`;
    iOS-специфичное — в `shared/src/iosTest`.
 7. **Проверка** — `:shared:compileKotlinDesktop`, `:shared:desktopTest`,
-   `:shared:verifyCommonPurity`, `:desktopApp:compileKotlin`,
+   `:shared:verifyCommonPurity`, `:shared:verifyLayering`, `:desktopApp:compileKotlin`,
    `:shared:compileKotlinIosArm64`, `:shared:compileKotlinIosSimulatorArm64`,
    `:shared:iosSimulatorArm64Test` (arm64 macOS с симулятором), затем сборка Android-цели; на macOS
    дополнительно `:desktopApp:createDistributable` или `:desktopApp:packageDmg`, а для iOS —
-   `xcodebuild` Debug (симулятор) и Release (устройство, `CODE_SIGNING_ALLOWED=NO`).
+   `xcodebuild` Debug (симулятор) и Release (устройство, `CODE_SIGNING_ALLOWED=NO`). Новая
+   зависимость между пакетами не должна нарушать `verifyLayering`; запись в `layeringAllowlist` —
+   только с причиной и только временно.
 
 ## Как добавить строку
 
@@ -632,7 +702,9 @@ runtime, затем гоняет `:shared:verifyCommonPurity`, `:shared:compileK
       `centrifugal`, `rustore`, `org.json`, `R`, `BuildConfig`, `LocalContext`,
       `LocalConfiguration`, `LocalActivity`, `System.currentTimeMillis()`, `String.format(`.
 - [ ] `./gradlew :shared:verifyLayering` зелёный: импорты не нарушают таблицу направлений
-      (см. «Границы пакетов и verifyLayering»), мёртвых записей в `layeringAllowlist` нет.
+      (см. «Границы пакетов и verifyLayering»), мёртвых записей в `layeringAllowlist` нет; новая
+      зависимость между пакетами не нарушает `verifyLayering`, а запись в `layeringAllowlist` —
+      только с причиной и только временно.
 - [ ] В коде `:shared` нет `R.string`/`R.plurals` и захардкоженных строк для человека.
 - [ ] Новый контракт — в `core/platform`, KDoc со ссылкой на Android-, desktop- и iOS-реализации;
       привязка в Metro (`@ContributesBinding` или `AndroidBindings`/`DesktopBindings`/`IosBindings`),

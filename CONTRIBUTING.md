@@ -32,8 +32,10 @@ The `:shared` module keeps the Compose UI, view models, navigation and platform-
 in `commonMain`; Android, desktop and iOS implementations of the platform contracts and the
 `actual` UI capabilities live in `androidMain`, `desktopMain` and `iosMain`. `androidApp`,
 `desktopApp` and `iosApp` are thin shells; `iosApp` also holds the SwiftUI entry point and the
-`centrifuge-swift` bridge. Read [docs/kmp-architecture.md](docs/kmp-architecture.md) before adding
-a platform contract, a string, a screen, or logic to an already migrated layer.
+`centrifuge-swift` bridge. Package boundaries inside `commonMain` are enforced by
+`:shared:verifyLayering`; the layer rules and the allowlisted exceptions are in
+[docs/kmp-architecture.md](docs/kmp-architecture.md), which to read before adding a platform
+contract, a string, a screen, or logic to an already migrated layer.
 
 The iOS application is built from `iosApp/iosApp.xcodeproj` (open it in Xcode and Run to debug on a
 simulator); the `Compile Kotlin Framework` build phase runs
