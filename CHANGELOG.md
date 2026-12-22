@@ -9,6 +9,14 @@
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-23
+
+### Changed
+
+- `verifyLayering` ловит циклы пакетов и полностью квалифицированные ссылки; задача проверяется на фикстурах.
+- `feature/sessions` расформирован: `SessionRow` — в `feature/chat`, `rememberViewLinkOpener` — в `core/ui`; записей в allowlist стало меньше.
+- Desktop-приложение логирует через SLF4J и запускается без предупреждений JDK 25 об ограниченных методах.
+
 ## [1.1.1] - 2026-12-22
 
 ### Changed
