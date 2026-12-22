@@ -28,8 +28,11 @@ import kotlinx.coroutines.launch
 import ru.agimate.mobile.core.di.ApplicationScope
 
 /**
- * Android-транспорт real-time поверх Centrifuge. Единственное место, где живут импорты библиотеки:
- * оркестрация в commonMain общается с ней через [RealtimeTransport].
+ * JVM-транспорт (Android и desktop) real-time поверх Centrifuge. Единственное место, где живут
+ * импорты библиотеки: оркестрация в commonMain общается с ней через [RealtimeTransport].
+ *
+ * Файл лежит в `src/jvmShared/kotlin`: Kotlin не даёт общего source set для JVM и Android, поэтому
+ * каталог подключается к обеим целям через `kotlin.srcDir` и компилируется дважды.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)

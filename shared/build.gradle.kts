@@ -74,9 +74,17 @@ kotlin {
             // Пин транзитивного WorkManager из пуш-SDK — почему, рассказано у версии в каталоге.
             implementation(libs.androidx.work.runtime)
         }
-        getByName("desktopMain").dependencies {
-            implementation(libs.ktor.client.okhttp)
-            implementation(libs.kotlinx.coroutines.swing)
+        // Kotlin не поддерживает общий source set JVM+Android; один каталог исходников
+        // подключается к обеим целям как srcDir и компилируется дважды.
+        val jvmShared = layout.projectDirectory.dir("src/jvmShared/kotlin")
+        getByName("androidMain").kotlin.srcDir(jvmShared)
+        getByName("desktopMain") {
+            kotlin.srcDir(jvmShared)
+            dependencies {
+                implementation(libs.centrifuge)
+                implementation(libs.ktor.client.okhttp)
+                implementation(libs.kotlinx.coroutines.swing)
+            }
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
