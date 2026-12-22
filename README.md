@@ -19,6 +19,7 @@ AGIMATE_DEV=1 ./gradlew :desktopApp:run  # desktop against local backend and sit
 ./gradlew :desktopApp:createDistributable  # runnable desktop app image
 ./gradlew :desktopApp:packageDmg  # macOS DMG (packageMsi on Windows, packageDeb on Linux)
 ./gradlew :shared:verifyCommonPurity  # commonMain must not import platform packages
+./gradlew :shared:verifyLayering  # package layering guard for commonMain
 ./gradlew :shared:desktopTest  # common tests on a JVM without Android
 ./gradlew :shared:testAndroidHostTest # common tests + Android-host tests, including translation parity
 ./gradlew :shared:iosSimulatorArm64Test     # shared tests on the iOS simulator (arm64 macOS)

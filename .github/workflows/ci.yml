@@ -42,6 +42,8 @@ jobs:
         run: cp .github/google-services.stub.json androidApp/google-services.json
 
       # verifyCommonPurity keeps platform imports and hidden JVM/Android calls out of commonMain;
+      # verifyLayering enforces the import direction rules between design/data/feature/core/app
+      # packages (with an allowlist for existing exceptions);
       # desktopTest runs commonTest on a JVM without Android together with the desktop-target
       # tests (desktop stores, file security, picker, network monitor, loopback OAuth, realtime
       # transport), and testAndroidHostTest runs commonTest plus the Android-host tests,
@@ -59,6 +61,7 @@ jobs:
         run: >-
           ./gradlew
           :shared:verifyCommonPurity
+          :shared:verifyLayering
           :shared:compileKotlinDesktop
           :shared:desktopTest
           :shared:testAndroidHostTest
@@ -117,6 +120,7 @@ jobs:
           set -o pipefail
           ./gradlew \
             :shared:verifyCommonPurity \
+            :shared:verifyLayering \
             :shared:compileKotlinIosArm64 \
             :shared:linkDebugFrameworkIosSimulatorArm64 \
             :shared:iosSimulatorArm64Test

@@ -395,6 +395,46 @@ dev-конфигу); `NSAllowsArbitraryLoads` не включается; пуш�
 `${...}` внутри шаблонов — нет). Регулярное выражение и список токенов живут в
 `shared/build.gradle.kts`; CI выполняет задачу в том же шаге, что и тесты.
 
+## Границы пакетов и `verifyLayering`
+
+Направления импортов между пакетами `commonMain` проверяет задача `verifyLayering`. Источник
+истины — таблица правил и список исключений `layeringAllowlist` в `shared/build.gradle.kts`;
+здесь зафиксирован контракт, а не дубль реализации.
+
+| Источник (пакет файла) | Запрещённые цели |
+|---|---|
+| `design` (`ru.agimate.mobile.design`) | любой внутренний пакет `ru.agimate.mobile.*` |
+| `data` (`ru.agimate.mobile.data.*`) | `feature.*`, `app.*`, `navigation.*`, `design`; `core.*` — всё, кроме `core.network`, `core.platform`, `core.ui.text`, `core.di`, `core.views` |
+| `feature` (`ru.agimate.mobile.feature.*`) | `app.*`, `navigation.*`, `design`, а также `feature.*` (только через allowlist) |
+| `core` (`ru.agimate.mobile.core.*`) | `feature.*`, `navigation.*`, `app.*`, `data.*` |
+| `app`, `navigation` | без ограничений (композиционные корни) |
+
+Импорт нормализуется до внутреннего пакета по самому длинному совпадающему префиксу из
+объявленных в `commonMain` пакетов: `import ru.agimate.mobile.core.ui.text.UiText` относится к
+`ru.agimate.mobile.core.ui.text`. Внешние импорты и сгенерированные ресурсы не проверяются.
+Скан ловит только явные `import`: полностью квалифицированные ссылки без импорта не видны.
+
+Текущие нарушения перечислены в `layeringAllowlist` — каждая запись обязана иметь причину:
+
+```kotlin
+val layeringAllowlist = mapOf(
+    "ru/agimate/mobile/core/di/AppGraph.kt" to "core -> app: композиционный корень (Task 4)",
+)
+```
+
+Запись действует на весь файл и подавляет все его нарушения. Если файл исчез или нарушений в нём
+больше нет, запись становится мёртвой и задача падает с `Мёртвые записи allowlist: <path>` —
+исключение нужно удалить вместе с причиной. Нарушение печатается как
+`ru/agimate/mobile/.../File.kt:<строка>: <откуда> -> <куда> [<правило>]`.
+
+Проверка запускается задачей:
+
+```bash
+./gradlew :shared:verifyLayering
+```
+
+CI выполняет её рядом с `verifyCommonPurity` в обоих джобах — `build` и `ios`.
+
 ## Как добавить платформенный контракт
 
 1. **Контракт** — в `shared/src/commonMain/kotlin/ru/agimate/mobile/core/platform/`. Интерфейс
@@ -589,6 +629,8 @@ runtime, затем гоняет `:shared:verifyCommonPurity`, `:shared:compileK
       `androidx.compose.material.icons.*`, `java.*`, `javax.*`, `okhttp3.*`, `retrofit2.*`,
       `centrifugal`, `rustore`, `org.json`, `R`, `BuildConfig`, `LocalContext`,
       `LocalConfiguration`, `LocalActivity`, `System.currentTimeMillis()`, `String.format(`.
+- [ ] `./gradlew :shared:verifyLayering` зелёный: импорты не нарушают таблицу направлений
+      (см. «Границы пакетов и verifyLayering»), мёртвых записей в `layeringAllowlist` нет.
 - [ ] В коде `:shared` нет `R.string`/`R.plurals` и захардкоженных строк для человека.
 - [ ] Новый контракт — в `core/platform`, KDoc со ссылкой на Android-, desktop- и iOS-реализации;
       привязка в Metro (`@ContributesBinding` или `AndroidBindings`/`DesktopBindings`/`IosBindings`),
@@ -607,7 +649,8 @@ runtime, затем гоняет `:shared:verifyCommonPurity`, `:shared:compileK
 - [ ] Тест лежит в правильном наборе: `commonTest` — общая логика, `androidHostTest` — только
       Android-хост, `desktopTest` — только desktop, `iosTest` — только iOS, `androidTest` — живое
       устройство.
-- [ ] Проверки проходят: `:shared:verifyCommonPurity`, `:shared:compileKotlinDesktop`,
+- [ ] Проверки проходят: `:shared:verifyCommonPurity`, `:shared:verifyLayering`,
+      `:shared:compileKotlinDesktop`,
       `:shared:desktopTest`, `:shared:testAndroidHostTest`, `:desktopApp:compileKotlin`,
       `:androidApp:lintDevDebug`, `:androidApp:assembleDevDebug`,
       `:androidApp:assembleProdDebug`, `:androidApp:assembleProdRelease`,
