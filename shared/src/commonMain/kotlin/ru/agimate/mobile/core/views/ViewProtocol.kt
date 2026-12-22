@@ -1,5 +1,6 @@
 package ru.agimate.mobile.core.views
 
+import kotlin.jvm.JvmInline
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject

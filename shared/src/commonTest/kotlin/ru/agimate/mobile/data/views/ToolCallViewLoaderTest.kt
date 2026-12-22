@@ -138,7 +138,7 @@ class ToolCallViewLoaderTest {
     }
 
     @Test
-    fun `refresh maps 404 to Gone, success to Updated and a server error to Failed`() = runTest {
+    fun `refresh maps 404 to Gone — success to Updated and a server error to Failed`() = runTest {
         callStatus = 404
         assertEquals(ToolCallRefresh.Gone, loader.refreshCall("s1", "c2"))
 

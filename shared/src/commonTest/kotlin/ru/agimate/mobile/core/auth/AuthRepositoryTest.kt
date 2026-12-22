@@ -60,7 +60,7 @@ class AuthRepositoryTest {
     )
 
     @Test
-    fun `authorization uri carries the provider, redirect from config and PKCE challenge`() = runTest {
+    fun `authorization uri carries the provider — redirect from config and PKCE challenge`() = runTest {
         val redirectConfig = FakeOAuthRedirectConfig(loopbackRedirect)
         val uri = Url(repository(redirectConfig = redirectConfig).authorizationUri(AuthProvider.GOOGLE))
 

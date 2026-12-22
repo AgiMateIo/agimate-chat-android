@@ -79,7 +79,7 @@ class ImageViewerTest {
      * по высоте видно 1000 из 2000 — за её край утащить нельзя, хотя область выше.
      */
     @Test
-    fun `panning stops at the edge of the image, not of the viewport`() {
+    fun `panning stops at the edge of the image — not of the viewport`() {
         val dragged = Zoom(scale = 2f).applyGesture(
             zoom = 1f,
             pan = Offset(0f, 9000f),

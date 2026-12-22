@@ -45,7 +45,7 @@ class AuthApiPathsTest {
     }
 
     @Test
-    fun `the lifetime of the pair comes from the answer, not from a constant`() {
+    fun `the lifetime of the pair comes from the answer — not from a constant`() {
         val dto = AuthResponseDto(
             accessToken = "a",
             refreshToken = "r",

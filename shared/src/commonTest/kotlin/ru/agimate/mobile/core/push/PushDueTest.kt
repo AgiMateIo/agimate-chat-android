@@ -49,14 +49,14 @@ class PushDueTest {
     }
 
     @Test
-    fun `починка отменяет подтверждение, сделанное до наблюдения`() {
+    fun `починка отменяет подтверждение из прошлого наблюдения`() {
         val confirmed = PushConfirmation(session = "s1", tokens = desired, at = now)
 
         assertEquals(desired, pushDue("s1", desired, confirmed, now + 1, invalidBefore = now))
     }
 
     @Test
-    fun `починка не трогает подтверждение, пришедшее после наблюдения`() {
+    fun `починка не трогает подтверждение из нового наблюдения`() {
         // Сверка успела отправить, пока читался список устройств: сервер этого ещё не видел,
         // и переотправлять тот же токен незачем — ровно с этого начинался дубль.
         val confirmed = PushConfirmation(session = "s1", tokens = desired, at = now)
@@ -88,14 +88,14 @@ class PushUsableTest {
     }
 
     @Test
-    fun `отозванное значение отсеивается, соседний канал не страдает`() {
+    fun `отозванное значение отсеивается — соседний канал не страдает`() {
         val revocation = PushRevocation(tokens = mapOf("rustore" to "T1"), at = now - 1_000)
 
         assertEquals(mapOf("firebase" to "F1"), pushUsable(desired, revocation, now))
     }
 
     @Test
-    fun `другое значение того же канала — свежая выдача, карантин её не касается`() {
+    fun `другое значение того же канала — свежая выдача без карантина`() {
         val revocation = PushRevocation(tokens = mapOf("rustore" to "T0"), at = now - 1_000)
 
         assertEquals(desired, pushUsable(desired, revocation, now))

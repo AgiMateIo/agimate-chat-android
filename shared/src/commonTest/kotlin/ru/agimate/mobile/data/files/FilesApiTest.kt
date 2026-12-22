@@ -192,7 +192,7 @@ class FilesApiTest {
      * вложение из черновика удалять нельзя — этим он и отличается от Missing.
      */
     @Test
-    fun `a search that hits the page cap says unknown, not missing`() = runTest {
+    fun `a search that hits the page cap says unknown — not missing`() = runTest {
         val responses = ArrayDeque<MockHandler>()
         repeat(5) { page ->
             responses += {

@@ -103,7 +103,7 @@ class ChatMessageSenderTest {
     }
 
     @Test
-    fun `draft composer clears, creates a session and sends to the new id`() = runTest {
+    fun `draft composer clears — creates a session and sends to the new id`() = runTest {
         val created = CompletableDeferred<ChatSession>()
         var clearedBeforeCreate = false
         var createdBeforeSend = false

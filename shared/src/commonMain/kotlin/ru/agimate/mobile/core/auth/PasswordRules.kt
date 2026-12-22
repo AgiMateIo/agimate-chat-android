@@ -22,7 +22,7 @@ object PasswordRules {
     /** `null` — пароль годится. Иначе — что с ним не так, словами для человека. */
     fun problem(password: String): UiText? = when {
         password.length < MIN_LENGTH -> uiText(Res.string.password_too_short, MIN_LENGTH)
-        password.toByteArray(Charsets.UTF_8).size > MAX_BYTES -> uiText(Res.string.password_too_long)
+        password.encodeToByteArray().size > MAX_BYTES -> uiText(Res.string.password_too_long)
         else -> null
     }
 }

@@ -80,7 +80,7 @@ class PushHealthTest {
 
     /** Ни один канал не найден — это уже не «часть», а устаревшая подписка. */
     @Test
-    fun `no channel of two is stale, not partial`() {
+    fun `no channel of two is stale — not partial`() {
         val both = mapOf("rustore" to token, "firebase" to "dD4u9DhOYYYYYYYY")
 
         assertEquals(PushHealth.Stale, pushHealth(remote("ZZZZZZZZ…"), both))

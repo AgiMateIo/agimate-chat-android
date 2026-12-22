@@ -9,7 +9,8 @@ class LiveRowsTest {
 
     private data class Row(val id: String, val at: Instant?, val label: String = id)
 
-    private fun at(minute: Int) = Instant.parse("2026-09-22T16:%02d:00Z".format(minute))
+    private fun at(minute: Int) =
+        Instant.parse("2026-09-22T16:${minute.toString().padStart(2, '0')}:00Z")
 
     private fun List<Row>.put(row: Row, insertIfAbsent: Boolean = true) =
         upsertByActivity(row, insertIfAbsent, key = Row::id, activity = Row::at)
@@ -23,7 +24,7 @@ class LiveRowsTest {
     }
 
     @Test
-    fun `a row is replaced whole, not merged`() {
+    fun `a row is replaced whole — not merged`() {
         val result = list.put(Row("b", at(20), label = "renamed"))
         assertEquals(listOf("a", "b", "c"), result.map { it.id })
         assertEquals("renamed", result[1].label)

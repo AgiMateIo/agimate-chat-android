@@ -1,5 +1,7 @@
 package ru.agimate.mobile.core.views
 
+import kotlin.jvm.JvmInline
+
 /**
  * Внешние домены страницы, уже разрешённые установкой.
  *

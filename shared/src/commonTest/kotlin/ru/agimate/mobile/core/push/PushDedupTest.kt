@@ -32,7 +32,7 @@ class PushDedupTest {
     }
 
     @Test
-    fun `самое старое вытесняется, недавнее помнится`() {
+    fun `самое старое вытесняется — недавнее помнится`() {
         val dedup = PushDedup()
 
         dedup.isNew("m-0")

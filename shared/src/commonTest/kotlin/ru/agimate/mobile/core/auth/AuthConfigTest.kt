@@ -7,12 +7,12 @@ import kotlin.test.assertEquals
 class AuthConfigTest {
 
     @Test
-    fun `App Link выбирается, когда флаг включён`() {
+    fun `App Link выбирается при включённом флаге`() {
         assertEquals(AuthConfig.appLinkRedirect, AuthConfig.redirectUri(useAppLink = true))
     }
 
     @Test
-    fun `схема остаётся запасной, когда флаг выключен`() {
+    fun `схема остаётся запасной при выключенном флаге`() {
         assertEquals(AuthConfig.schemeRedirect, AuthConfig.redirectUri(useAppLink = false))
     }
 }

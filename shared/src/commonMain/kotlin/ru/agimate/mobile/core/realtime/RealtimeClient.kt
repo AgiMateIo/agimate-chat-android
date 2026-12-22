@@ -329,7 +329,7 @@ class RealtimeClient @Inject constructor(
      */
     private fun dispatch(channel: String, data: ByteArray) {
         val envelope = runCatching {
-            ApiJson.decodeFromString(RealtimeEnvelope.serializer(), String(data, Charsets.UTF_8))
+            ApiJson.decodeFromString(RealtimeEnvelope.serializer(), data.decodeToString())
         }.getOrNull()
         val type = envelope?.type
         val payload = envelope?.payload
@@ -423,7 +423,7 @@ class RealtimeClient @Inject constructor(
         val envelope = runCatching {
             ApiJson.decodeFromString(
                 RealtimeEnvelope.serializer(),
-                String(data, Charsets.UTF_8),
+                data.decodeToString(),
             )
         }.getOrNull() ?: return "${data.size} Б, конверт не разобран"
 

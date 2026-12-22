@@ -155,7 +155,7 @@ class ViewsRepositoryTest {
     }
 
     @Test
-    fun `toolCall parses the view, input and result`() = runTest {
+    fun `toolCall parses the view input and result`() = runTest {
         ok(
             """{"response":{
                 "toolCallId":"c2","name":"show_memory","connectionId":"k1",

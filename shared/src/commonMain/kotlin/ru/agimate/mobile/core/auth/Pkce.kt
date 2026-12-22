@@ -18,7 +18,7 @@ class Pkce @Inject constructor(private val crypto: Crypto) {
     fun createVerifier(): String = crypto.base64UrlNoPad(crypto.randomBytes(VERIFIER_BYTES))
 
     fun challengeOf(verifier: String): String =
-        crypto.base64UrlNoPad(crypto.sha256(verifier.toByteArray(Charsets.US_ASCII)))
+        crypto.base64UrlNoPad(crypto.sha256(verifier.encodeToByteArray()))
 
     private companion object {
         const val VERIFIER_BYTES = 32

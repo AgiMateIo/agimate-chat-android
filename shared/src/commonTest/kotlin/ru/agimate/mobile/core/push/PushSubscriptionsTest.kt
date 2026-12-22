@@ -86,7 +86,7 @@ class PushSubscriptionsTest {
     }
 
     @Test
-    fun `выход не регистрирует токен, выданный взамен отозванного`() = runTest {
+    fun `выход не регистрирует токен выданный взамен отозванного`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T2"), api.api, store)
@@ -109,7 +109,7 @@ class PushSubscriptionsTest {
      * в этом окне продолжает отдавать старое, и верить ему нельзя.
      */
     @Test
-    fun `отозванный токен не регистрируется, даже если транспорт его отдаёт`() = runTest {
+    fun `отозванный токен не регистрируется даже если транспорт его отдаёт`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         // SDK держится за отозванное значение: отдаёт его и колбэком, и на запрос.
@@ -152,7 +152,7 @@ class PushSubscriptionsTest {
      * снимок сливался со старым состоянием, канал числился живым и продолжал уезжать на сервер.
      */
     @Test
-    fun `канал, пропавший из снимка транспорта, больше не отправляется`() = runTest {
+    fun `канал пропавший из снимка транспорта больше не отправляется`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val transport = FakeTransport(token = "T1", others = mapOf("firebase" to "F1"))
@@ -175,7 +175,7 @@ class PushSubscriptionsTest {
      * «токен готов» у SDK нет, поэтому спрашиваем сами, с отступом.
      */
     @Test
-    fun `после входа транспорт переспрашивают, пока он не выдаст токен`() = runTest {
+    fun `после входа транспорт переспрашивают пока он не выдаст токен`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val transport = FakeTransport(token = null)
@@ -193,7 +193,7 @@ class PushSubscriptionsTest {
     }
 
     @Test
-    fun `починка отправляет заново, если сервер видел старое состояние`() = runTest {
+    fun `починка отправляет заново если сервер видел старое состояние`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val subscriptions = subscriptions(FakeTransport(token = "T1"), api.api, store)
@@ -207,7 +207,7 @@ class PushSubscriptionsTest {
     }
 
     @Test
-    fun `починка не задваивает то, что сверка отправила после наблюдения`() = runTest {
+    fun `починка не задваивает то что сверка отправила после наблюдения`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val observedAt = now - 1_000
@@ -243,7 +243,7 @@ class PushSubscriptionsTest {
      * перезапуска приложения, а памятка выглядела свежей, так что суточная переотправка не спасала.
      */
     @Test
-    fun `отозванная сессия ставит тот же карантин, что и выход по кнопке`() = runTest {
+    fun `отозванная сессия ставит тот же карантин что и выход по кнопке`() = runTest {
         val store = FakeTokenStore(null)
         val api = RecordingPushApi()
         val subscriptions = subscriptions(FakeTransport(token = "T1", afterDrop = "T1"), api.api, store)

@@ -21,16 +21,18 @@ class PushDedup @Inject constructor() {
 
     private val lock = SynchronizedObject()
 
-    private val seen = object : LinkedHashMap<String, Unit>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: Map.Entry<String, Unit>): Boolean = size > CAPACITY
-    }
+    private val order = ArrayDeque<String>()
+    private val seen = mutableSetOf<String>()
 
     /** `true` — это сообщение видим впервые. Без идентификатора считаем новым: молчать хуже. */
     fun isNew(messageId: String?): Boolean {
         if (messageId == null) return true
         synchronized(lock) {
-            if (seen.containsKey(messageId)) return false
-            seen[messageId] = Unit
+            if (!seen.add(messageId)) return false
+            order.addLast(messageId)
+            if (order.size > CAPACITY) {
+                seen.remove(order.removeFirst())
+            }
             return true
         }
     }

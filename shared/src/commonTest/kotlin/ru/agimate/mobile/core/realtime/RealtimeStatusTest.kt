@@ -41,7 +41,7 @@ class RealtimeStatusTest {
      * таймер и показывал бы «связь потеряна» поверх исправного сокета.
      */
     @Test
-    fun `one half still unknown reads as connecting, not idle`() {
+    fun `one half still unknown reads as connecting — not idle`() {
         assertEquals(
             RealtimeStatus.Connecting,
             RealtimeStatus.worseOf(RealtimeStatus.Connected, RealtimeStatus.Idle),

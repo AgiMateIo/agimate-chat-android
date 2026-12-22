@@ -66,7 +66,7 @@ class InlineViewsTest {
     }
 
     @Test
-    fun `no view, no connection or a withdrawn card gives no card`() {
+    fun `no view — no connection or a withdrawn card gives no card`() {
         val cardLine = line(
             "l1",
             listOf("no-view", "no-connection", "withdrawn"),

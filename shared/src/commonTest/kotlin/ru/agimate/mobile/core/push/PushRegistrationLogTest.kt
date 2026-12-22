@@ -24,7 +24,7 @@ class PushRegistrationLogTest {
     }
 
     @Test
-    fun `часы перевели назад — подтверждаем, а не ждём`() {
+    fun `часы перевели назад — подтверждаем без ожидания`() {
         assertTrue(pushConfirmationStale(last = 10_000L, now = 5_000L))
     }
 }

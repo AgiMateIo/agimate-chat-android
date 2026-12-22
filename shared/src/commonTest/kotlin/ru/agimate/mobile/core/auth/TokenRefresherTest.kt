@@ -107,7 +107,7 @@ class TokenRefresherTest {
     }
 
     @Test
-    fun `409 is retried, not treated as a logout`() = runTest {
+    fun `409 is retried — not treated as a logout`() = runTest {
         val store = FakeTokenStore(initial)
         var calls = 0
         val client = apiClient {

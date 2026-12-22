@@ -125,7 +125,7 @@ class WebchatApiPathsTest {
     }
 
     @Test
-    fun `cancel goes by session, not by run`() = runTest {
+    fun `cancel goes by session — not by run`() = runTest {
         ok("""{"response":{"sessionId":"s-1","cancelled":2}}""")
         api.cancelSession("s-1")
         assertEquals("/control/manage/runs/sessions/s-1/cancel", target())

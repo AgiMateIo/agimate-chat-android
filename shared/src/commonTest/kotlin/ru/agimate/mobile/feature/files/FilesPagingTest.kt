@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 class FilesPagingTest {
 
     @Test
-    fun `страница дописывается целиком, когда пересечения нет`() {
+    fun `страница дописывается целиком без пересечения`() {
         val current = listOf(file("a"), file("b"))
 
         assertEquals(
