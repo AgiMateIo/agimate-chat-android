@@ -6,7 +6,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
 /**
- * Временная desktop-реализация фазы 4: [DeviceInfo] из названия ОС (`os.name`).
+ * Desktop-реализация [DeviceInfo] из названия ОС (`os.name`).
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)

@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -16,14 +17,17 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ru.agimate.mobile.app.AppHost
 import ru.agimate.mobile.app.DesktopPlatformDeps
-import ru.agimate.mobile.core.platform.AppConfig
+import ru.agimate.mobile.app.desktopAppConfig
 import ru.agimate.mobile.core.platform.DesktopAppVisibility
 
 /**
- * Точка входа desktop-приложения: собирает host с временными desktop-зависимостями и открывает
- * окно с общим корнем [AppHost.App].
+ * Точка входа desktop-приложения: собирает host с desktop-зависимостями и открывает окно с общим
+ * корнем [AppHost.App].
  *
  * `NavigationEventDispatcherOwner` создаётся на корне окна: без него `NavigationBackHandler` в
  * общем коде бросает `IllegalStateException`. Родитель — `null`, потому что на desktop нет
@@ -31,40 +35,53 @@ import ru.agimate.mobile.core.platform.DesktopAppVisibility
  *
  * Фокус окна синхронизирует [DesktopAppVisibility.visible] и возврат в приложение: потеря фокуса
  * делает приложение невидимым, а возврат фокуса после потери вызывает [AppHost.onAppResumed].
- * Первый фокус при старте — не возврат, поэтому `onAppResumed` на нём не вызывается.
+ * Первый фокус при старте — не возврат, поэтому `onAppResumed` на нём не вызывается. Видимость
+ * выставляется по фактическому фокусу и при старте, чтобы окно, открытое без фокуса, не считалось
+ * видимым до первого `windowLostFocus`. `onAppResumed` читает настройки с диска и уходит на
+ * IO-диспетчер, а не выполняется на EDT.
+ *
+ * Конфигурация выбирается при сборке и приходит из генерируемого [BuildInfo]: по умолчанию —
+ * продакшн, dev-режим включается флагом сборки `AGIMATE_DEV=1` или `-PagimateDev=true`
+ * (`AGIMATE_DEV=1 ./gradlew :desktopApp:run`). В рантайме переменная окружения не читается.
  */
 fun main() = application {
-    val host = remember { AppHost(DesktopPlatformDeps(desktopConfig())) }
+    val host = remember {
+        AppHost(DesktopPlatformDeps(desktopAppConfig(BuildInfo.DEV, BuildInfo.VERSION_NAME)))
+    }
     Window(
         onCloseRequest = ::exitApplication,
         title = "AgiMate",
         state = rememberWindowState(size = DpSize(480.dp, 900.dp)),
     ) {
         val owner = rememberNavigationEventDispatcherOwner(parent = null)
+        val appScope = rememberCoroutineScope()
 
-        // Иконка может отсутствовать в сборке (ресурс появляется в упаковочной задаче) — тогда
-        // окно остаётся со стандартной иконкой платформы.
+        // `/agimate.png` лежит в `src/main/resources` и всегда попадает в jar; runCatching
+        // страхует от сбоя чтения — тогда окно остаётся со стандартной иконкой платформы.
+        // Декодирование PNG не на EDT: LaunchedEffect возвращается на UI-диспетчер после IO.
         LaunchedEffect(window) {
-            MainResources.windowIcon()?.let { window.iconImage = it }
+            val icon = withContext(Dispatchers.IO) { MainResources.windowIcon() }
+            if (icon != null) window.iconImage = icon
         }
 
-        DisposableEffect(window, host) {
+        DisposableEffect(window, host, appScope) {
             window.minimumSize = Dimension(360, 600)
-            var hadFocus = true
+            var lostFocus = false
             val updateVisibility = { visible: Boolean ->
                 (host.graph.visibility as? DesktopAppVisibility)?.visible = visible
             }
+            updateVisibility(window.isFocused)
             val adapter = object : WindowAdapter() {
                 override fun windowLostFocus(e: WindowEvent?) {
-                    hadFocus = false
+                    lostFocus = true
                     updateVisibility(false)
                 }
 
                 override fun windowGainedFocus(e: WindowEvent?) {
                     updateVisibility(true)
-                    if (!hadFocus) {
-                        hadFocus = true
-                        host.onAppResumed()
+                    if (lostFocus) {
+                        lostFocus = false
+                        appScope.launch(Dispatchers.IO) { host.onAppResumed() }
                     }
                 }
             }
@@ -83,40 +100,4 @@ private object MainResources {
     fun windowIcon(): BufferedImage? = runCatching {
         MainResources::class.java.getResourceAsStream("/agimate.png")?.use { ImageIO.read(it) }
     }.getOrNull()
-}
-
-/**
- * Конфигурация desktop-приложения фазы 4.
- *
- * По умолчанию — продакшн: отладочный режим выключен, запросы идут на боевые backend и сайт,
- * подмена origin и небезопасный `http` запрещены. Dev-конфигурация (локальные
- * `http://localhost:8000` и `http://localhost:3000`, `debug = true`, `allowOriginOverride = true`)
- * включается только явно переменной окружения `AGIMATE_DEV=1`
- * (`AGIMATE_DEV=1 ./gradlew :desktopApp:run`). `-D` с клиента Gradle до форкнутой JVM `run` не
- * доходит, поэтому системное свойство не читается. Фаза 5 заменит её на сборочный конфиг и
- * упаковку приложения.
- */
-private fun desktopConfig(): AppConfig {
-    val dev = System.getenv("AGIMATE_DEV") == "1"
-    return if (dev) {
-        AppConfig(
-            debug = true,
-            apiOrigin = "http://localhost:8000",
-            siteOrigin = "http://localhost:3000",
-            allowOriginOverride = true,
-            useAppLink = false,
-            rustoreProjectId = "",
-            appVersionName = "0.5.0",
-        )
-    } else {
-        AppConfig(
-            debug = false,
-            apiOrigin = "https://api.agimate.io",
-            siteOrigin = "https://www.agimate.io",
-            allowOriginOverride = false,
-            useAppLink = false,
-            rustoreProjectId = "",
-            appVersionName = "0.5.0",
-        )
-    }
 }

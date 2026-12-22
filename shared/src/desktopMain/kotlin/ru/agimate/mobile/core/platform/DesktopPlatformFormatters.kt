@@ -15,7 +15,7 @@ import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 
 /**
- * Временная desktop-реализация фазы 4: [PlatformFormatters] на `java.time`.
+ * Desktop-реализация [PlatformFormatters] на `java.time`.
  *
  * Форматы дат и времени берутся из `DateTimeFormatter` по локали; «день и месяц» — шаблоном
  * `d MMM`. Размер файла считается по основанию 1024 в единицах текущей локали и с её же

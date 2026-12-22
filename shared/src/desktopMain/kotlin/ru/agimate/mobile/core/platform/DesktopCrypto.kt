@@ -9,8 +9,7 @@ import java.security.SecureRandom
 import java.util.Base64
 
 /**
- * Временная desktop-реализация фазы 4: [Crypto] на стандартных примитивах JCA, как `JcaCrypto`
- * на Android.
+ * Desktop-реализация [Crypto] на стандартных примитивах JCA, как `JcaCrypto` на Android.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)

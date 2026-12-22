@@ -6,7 +6,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
 /**
- * Временная desktop-реализация фазы 4: [Logger] печатает строки с тегом и уровнем в консоль.
+ * Desktop-реализация [Logger]: печатает строки с тегом и уровнем в консоль.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)

@@ -9,13 +9,13 @@ import java.net.URI
 import java.net.URLDecoder
 
 /**
- * Временная desktop-реализация фазы 4: [BrowserLauncher] через `java.awt.Desktop`.
+ * Desktop-реализация [BrowserLauncher] через `java.awt.Desktop`.
  *
- * Адрес проверяется [isSafeWebUrl]: dev-сборка с подменой origin (`allowOriginOverride`) открывает
- * локальные `http://`, остальные пропускают только `https`. Дополнительно отклоняются адреса,
- * у которых в query есть redirect на `agimate://`: desktop ещё не умеет принимать кастомную схему,
- * и открывать такой редирект в браузере незачем. OAuth loopback на desktop появится в фазе 5; до
- * тех пор `false` — браузер не открылся или адрес отклонён.
+ * Адрес проверяется [isSafeWebUrl]: `http` разрешает только dev-конфиг с `allowOriginOverride`,
+ * остальные пропускают лишь `https`. Дополнительно отклоняются адреса, у которых в query есть
+ * redirect на `agimate://`: desktop не регистрирует эту схему, и открывать такой редирект в
+ * браузере незачем. Возврат провайдерского входа на desktop идёт на loopback (`127.0.0.1`), но
+ * проверка кастомной схемы остаётся; `false` — браузер не открылся или адрес отклонён.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)

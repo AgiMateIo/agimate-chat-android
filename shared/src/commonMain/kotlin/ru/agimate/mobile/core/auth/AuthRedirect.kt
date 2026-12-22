@@ -58,8 +58,10 @@ sealed interface AuthRedirect {
          * только путь `/callback`. Адрес принимается лишь тогда, когда платформа сама слушает
          * loopback (desktop): на Android такой intent мог бы прислать кто угодно.
          *
-         * Query проверяется строго по сырому виду, как и в самом слушателе: один `state`, непустой,
-         * и ровно один исход из `code`/`link_proof`/`error`; лишние параметры и дубли — отказ.
+         * Query разбирается через декодированные параметры `Url` (`uri.parameters`): допускаются
+         * только `state`, `provider` и ровно один непустой исход из `code`/`link_proof`/`error`;
+         * неизвестные параметры и дубли — отказ. Сам loopback-listener до этого уже сверил
+         * сырой `state` и форму запроса.
          */
         private fun matchesLoopbackRedirect(uri: Url): Boolean {
             if (uri.protocol.name != "http") return false

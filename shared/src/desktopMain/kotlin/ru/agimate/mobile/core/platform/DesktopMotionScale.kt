@@ -6,7 +6,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
 /**
- * Временная desktop-реализация фазы 4: системного признака «уменьшить движение» пока нет,
+ * Desktop-реализация [MotionScale]: системный признак «уменьшить движение» не читается,
  * анимации включены.
  */
 @SingleIn(AppScope::class)

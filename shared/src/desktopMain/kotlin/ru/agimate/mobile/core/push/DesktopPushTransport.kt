@@ -6,8 +6,9 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
 /**
- * Временная desktop-реализация фазы 4: пушей на desktop нет (`PlatformCapabilities.Desktop.push`
- * ложно), транспорт ничего не поднимает и токенов не знает.
+ * Desktop-реализация [PushTransport]: пушей на desktop нет — это осознанное отсутствие функции
+ * (`PlatformCapabilities.Desktop.push` ложно, пуши на desktop вне объёма). Транспорт ничего не
+ * поднимает и токенов не знает.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)

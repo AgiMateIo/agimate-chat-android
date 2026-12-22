@@ -39,11 +39,15 @@ jobs:
         run: cp .github/google-services.stub.json androidApp/google-services.json
 
       # verifyCommonPurity keeps platform imports and hidden JVM/Android calls out of commonMain;
-      # desktopTest runs commonTest on a JVM without Android, and testAndroidHostTest runs
-      # commonTest plus the Android-host tests, including TranslationParityTest — lint covers only
-      # the androidApp shell, because the KMP :shared module exposes no lint task.
+      # desktopTest runs commonTest on a JVM without Android together with the desktop-target
+      # tests (desktop stores, file security, picker, network monitor, loopback OAuth, realtime
+      # transport), and testAndroidHostTest runs commonTest plus the Android-host tests,
+      # including TranslationParityTest — lint covers only the androidApp shell, because the KMP
+      # :shared module exposes no lint task.
       # compileDevDebugAndroidTestKotlin checks the instrumented tests against the current API, and
       # :desktopApp:compileKotlin keeps the desktop entry point building against commonMain.
+      # Native packaging (packageDmg/packageMsi/packageDeb) is deliberately not part of this Linux
+      # job: each package is built on its own OS and signing is a separate task.
       # assembleProdRelease is the only step that runs R8: a debug build cannot see a broken or
       # missing keep rule, and 0.3.5 shipped a startup crash that existed in the minified build
       # alone. This catches shrinker-time breakage; a runtime smoke test of the minified APK is

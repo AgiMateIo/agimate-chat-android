@@ -6,8 +6,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
 /**
- * Временная desktop-реализация фазы 4: системных уведомлений на desktop пока нет, показ и снятие
- * ничего не делают; разрешение считается выданным.
+ * Desktop-реализация [NotificationPresenter]: системных уведомлений на desktop нет (пушей на
+ * desktop не поднимаем), показ и снятие ничего не делают; разрешение считается выданным.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)

@@ -7,8 +7,9 @@ import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.json.JsonObject
 
 /**
- * Временная реализация фазы 4: показ вью на desktop появится в фазе 5. Пока хост оставляет пустое
- * место и не заводит движок.
+ * Desktop-реализация [PlatformViewHost]: движка для показа вью на desktop нет, поэтому хост
+ * оставляет пустое место. Вью скрыты флагом `PlatformCapabilities.Desktop.agentViews`; выбор
+ * и подключение движка (например, CEF) — отдельный дизайн, а не часть миграции на KMP.
  */
 @Composable
 actual fun PlatformViewHost(
@@ -27,7 +28,7 @@ actual fun PlatformViewHost(
 }
 
 /**
- * Временная реализация фазы 4: движка для показа вью на desktop нет, вью скрыты флагом
+ * Движка для показа вью на desktop нет, поэтому `false`: вью скрыты флагом
  * `PlatformCapabilities.Desktop.agentViews`.
  */
 @Composable

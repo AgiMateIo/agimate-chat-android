@@ -6,8 +6,7 @@ package ru.agimate.mobile.core.platform
  *
  * `browserAuth` — провайдерский вход открывает системный браузер, а возврат идёт через
  * платформенный redirect URI. На Android это App Link/схема, на desktop — loopback `127.0.0.1`
- * (нужна поддержка в бэкенде, см. `docs/kmp-architecture.md` и локальный tmpspec
- * `docs/tmpspec/desktop-oauth-loopback-backend.md`).
+ * (бэкенду нужен путь в `app.oauth.loopback-redirect-paths`, см. `docs/kmp-architecture.md`).
  *
  * [blurEffects] — платформа умеет размывать элементы по-настоящему (Android 12+); без него
  * экран заменяет размытие более широким и мягким пятном.
@@ -43,8 +42,8 @@ data class PlatformCapabilities(
          * вью и пуши отсутствуют.
          *
          * `browserAuth = true`: провайдерский вход открывает системный браузер, а возврат приходит
-         * на временный loopback-listener `127.0.0.1` (нужна поддержка в бэкенде — см.
-         * `docs/kmp-architecture.md` и локальный `docs/tmpspec/desktop-oauth-loopback-backend.md`).
+         * на временный loopback-listener `127.0.0.1` (бэкенду нужен путь в
+         * `app.oauth.loopback-redirect-paths` — см. `docs/kmp-architecture.md`).
          */
         val Desktop = PlatformCapabilities(
             push = false,

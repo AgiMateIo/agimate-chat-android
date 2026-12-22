@@ -16,29 +16,67 @@ history of changes in [CHANGELOG.md](CHANGELOG.md). Comments in the code and eve
 ./gradlew :desktopApp:run      # desktop window with the shared Compose UI (prod config)
 AGIMATE_DEV=1 ./gradlew :desktopApp:run  # desktop against local backend and site
 ./gradlew :desktopApp:compileKotlin
+./gradlew :desktopApp:createDistributable  # runnable desktop app image
+./gradlew :desktopApp:packageDmg  # macOS DMG (packageMsi on Windows, packageDeb on Linux)
 ./gradlew :shared:verifyCommonPurity  # commonMain must not import platform packages
 ./gradlew :shared:desktopTest  # common tests on a JVM without Android
 ./gradlew :shared:testAndroidHostTest # common tests + Android-host tests, including translation parity
 ```
 
-You need JDK 17 or newer (21 is what it is developed on) and the Android SDK with platform 37.
-Gradle brings the rest.
+You need JDK 17 or newer and the Android SDK with platform 37. Gradle brings the rest, including
+its own daemon toolchain (25) with `jpackage` for desktop packages.
 
 ### Desktop
 
 The Compose UI, view models and navigation live in `shared/src/commonMain/kotlin` and build for
 Android and desktop from the same code. `desktopApp` is a thin JVM entry point that opens a window
-with `:shared` — phase 4 of the KMP migration. In this phase the window shows onboarding, the
-sign-in screen and settings, switches theme and language (including back to the system language),
-and hides the views space and push settings through `PlatformCapabilities.Desktop` flags
-(`agentViews = false`, `inlineViews = false`, `push = false`, `browserAuth = false`). The desktop
-platform actuals in `shared/src/desktopMain/kotlin` are temporary: OAuth through a loopback
-listener, file dialogs, chat, files and realtime on desktop arrive in phase 5, and provider
-sign-in is disabled there until then — provider buttons are hidden on the sign-in and auth
-methods screens. The desktop entry point defaults to the prod config
-(`https://api.agimate.io` / `https://www.agimate.io`, debug off, insecure origins rejected); the
-dev config pointing at `http://localhost:8000` and `http://localhost:3000` is opt-in via
-`AGIMATE_DEV=1 ./gradlew :desktopApp:run`.
+with `:shared`. The desktop implementations in `shared/src/desktopMain/kotlin` are permanent: the
+app supports password sign-in and provider sign-in, chat, files, the system file picker, realtime
+over Centrifuge and settings (theme and language, including back to the system language). Push
+notifications, the views space, inline views and camera capture are not available; they are hidden
+through `PlatformCapabilities.Desktop` flags (`push = false`, `agentViews = false`,
+`inlineViews = false`, `photoCapture = false`, `shareSheet = false`).
+
+Desktop data lives in the OS locations: on macOS `~/Library/Application Support/AgiMate`,
+`~/Library/Caches/AgiMate` and `~/Downloads/AgiMate`; on Linux `$XDG_DATA_HOME/agimate` (or
+`~/.local/share/agimate`), `$XDG_CACHE_HOME/agimate` (or `~/.cache/agimate`) and
+`~/Downloads/AgiMate`; on Windows `%APPDATA%\AgiMate`, `%LOCALAPPDATA%\AgiMate\cache` and
+`~/Downloads/AgiMate`. Storage directories are owner-only. Files saved to Downloads survive
+sign-out; the private cache and the image cache are cleared.
+
+Provider sign-in opens the system browser and returns through a loopback listener on
+`http://127.0.0.1:<ephemeral port>/callback?state=…` (RFC 8252). **The backend must allow it:**
+the loopback path is configured by `app.oauth.loopback-redirect-paths` (default `/callback` in
+`application.yaml`; repeat `/callback` in any environment that overrides it through
+`APP_OAUTH_LOOPBACK_REDIRECT_PATHS`). A loopback address in `app.oauth.native-redirect-urls`
+fails startup. The backend accepts only `http`, host exactly `127.0.0.1`, an explicit port
+1..65535, a configured path, no userinfo or fragment, and a query that is exactly one `state`
+of 16..128 characters from `[A-Za-z0-9._~-]`; provider and sign-in errors are redirected to
+loopback with a safe `error=…` instead of JSON. Against an older backend without loopback
+support, provider sign-in on desktop will not complete: the dynamic loopback address is not
+recognised and an error remains a JSON page until the listener times out (10 minutes); password
+sign-in, chat and files are unaffected.
+
+The desktop entry point defaults to the prod config (`https://api.agimate.io` /
+`https://www.agimate.io`, debug off, insecure origins rejected); the dev config pointing at
+`http://localhost:8000` and `http://localhost:3000` is chosen at build time with `AGIMATE_DEV=1`
+(or `-PagimateDev=true`), for example `AGIMATE_DEV=1 ./gradlew :desktopApp:run`.
+
+#### Packaging
+
+Packages are built on their own OS only and are unsigned: signing and notarization are a separate
+task.
+
+```
+./gradlew :desktopApp:createDistributable  # runnable app image, no installer
+./gradlew :desktopApp:packageDmg           # macOS
+./gradlew :desktopApp:packageMsi           # Windows
+./gradlew :desktopApp:packageDeb           # Linux
+```
+
+macOS `jpackage` rejects an app version whose first number is 0, so for `0.x` versions the DMG and
+its `CFBundle` version are built as `1.0.0` while the app, Android and `BuildInfo` version stays
+`0.x.y` — every `0.x` release produces `AgiMate-1.0.0.dmg`; from `1.0.0` on the versions match.
 
 ### What the repository does not contain: `androidApp/google-services.json`
 
@@ -84,10 +122,13 @@ that is a known gap, not a misconfiguration.
 
 ### Version
 
-The version is set by hand in one place — `appVersionName` in `androidApp/build.gradle.kts` — and it is
-semver. `versionCode` is derived from it, three digits per field: `0.3.1` → `3001`, `1.0.0` →
-`1000000`. Two numbers side by side drift apart sooner or later — you raise one and forget the
-other, and the store tells you about it after the upload.
+The version is set by hand in one place — `agimateVersion` in `gradle.properties` — and it is
+semver. Both shells derive from it: Android `versionName`/`versionCode` and the desktop
+`packageVersion`/`BuildInfo`. `versionCode` is derived from it, three digits per field: `0.3.1` →
+`3001`, `1.0.0` → `1000000`. `settings.gradle.kts` validates the format before configuring
+projects: major and minor up to 255 (the Windows MSI ceiling in Compose Desktop) and patch up to
+999 (the `versionCode` formula). Two numbers side by side drift apart sooner or later — you raise
+one and forget the other, and the store tells you about it after the upload.
 
 A store only requires `versionCode` to grow, which is why moving to the formula could lift it from
 `3` straight into the thousands. The scheme closes exactly one road: builds split per ABI need free
@@ -264,7 +305,8 @@ without it both requests answer 503, and the app hides both doors until a restar
 
 The Compose UI, view models, navigation and platform-independent logic live in
 `shared/src/commonMain/kotlin`. Platform implementations of the contracts and the `actual` UI
-capabilities live in `shared/src/androidMain/kotlin` and `shared/src/desktopMain/kotlin`;
+capabilities live in `shared/src/androidMain/kotlin` and `shared/src/desktopMain/kotlin`; the
+JVM realtime transport shared by Android and desktop lives in `shared/src/jvmShared/kotlin`.
 `androidApp` and `desktopApp` are thin shells. The split and the rules for adding code are in
 [docs/kmp-architecture.md](docs/kmp-architecture.md).
 
@@ -339,6 +381,10 @@ An App Link (`https://www.agimate.io/app/auth`) is verified by the domain and ca
 another app. The code supports it and a flag turns it on; what that needs from the infrastructure is
 in [docs/app-links.md](docs/app-links.md). The server will stop accepting the scheme once installed
 copies have had time to update.
+
+Desktop has no custom scheme to claim: it listens on a loopback address for one round (RFC 8252),
+and the backend has to allow the loopback path through `app.oauth.loopback-redirect-paths` — see
+Desktop above.
 
 ## What the app does not have, and should not
 

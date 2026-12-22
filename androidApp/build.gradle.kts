@@ -44,8 +44,10 @@ fun rustoreProjectId(flavor: String): String =
     localProperties.getProperty("rustore.projectId.$flavor") ?: ""
 
 /**
- * Версия — единственное место, где её задают руками. Номер сборки из неё выводится: держать два
- * числа рядом значит однажды поднять одно и забыть второе, а магазин ловит это уже после загрузки.
+ * Версия задаётся один раз — `agimateVersion` в gradle.properties — и проверяется в
+ * settings.gradle.kts; здесь её только читают, чтобы Android и desktop-пакет не разошлись.
+ * Номер сборки из неё выводится: держать два числа рядом значит однажды поднять одно и забыть
+ * второе, а магазин ловит это уже после загрузки.
  *
  * Формула — по три разряда на каждое поле semver: 0.3.1 → 3001, 1.0.0 → 1000000. Разрядность
  * выбрана так, чтобы номер читался глазами: 3001 разбирается обратно в 0.3.1 без калькулятора.
@@ -54,7 +56,7 @@ fun rustoreProjectId(flavor: String): String =
  * Переход на формулу поднял номер сразу с 3 до тысяч. Это безопасно: магазины требуют, чтобы
  * номер рос, а не чтобы рос на единицу.
  */
-val appVersionName = "0.5.0"
+val appVersionName = providers.gradleProperty("agimateVersion").get()
 
 val appVersionCode = appVersionName.split(".").map { it.toIntOrNull() ?: -1 }.let { parts ->
     require(parts.size == 3 && parts.all { it in 0..999 }) {

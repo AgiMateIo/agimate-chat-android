@@ -186,8 +186,9 @@ Content-Type: application/json
 
 Раздел добавлен на стороне приложения — чтобы по контракту было видно, куда смотреть. Общая
 оркестрация подписок и показов живёт в `commonMain`; транспорт и системный показ — платформенные.
-На desktop фазы 4 пушей нет: `PlatformCapabilities.Desktop.push = false`, поэтому настройки и
-разрешения скрыты, а `DesktopPushTransport` — заглушка. Системные уведомления на desktop — фаза 5.
+На desktop пушей нет — это осознанное отсутствие функции: `PlatformCapabilities.Desktop.push =
+false`, поэтому настройки и разрешения скрыты, а `DesktopPushTransport` и
+`DesktopNotificationPresenter` — честные заглушки. Пуши на desktop вне объёма миграции на KMP.
 
 | Что | Где |
 |---|---|

@@ -11,8 +11,7 @@ import ru.agimate.mobile.core.ui.locale.AppLanguage
 import java.util.Locale
 
 /**
- * Временная desktop-реализация фазы 4: [LocaleProvider] поверх [SettingsStore] и глобальной
- * локали процесса.
+ * Desktop-реализация [LocaleProvider] поверх [SettingsStore] и глобальной локали процесса.
  *
  * Системная локаль запоминается в конструкторе, до первого `Locale.setDefault`: «как в системе»
  * обязано вернуть исходный язык, а не последний выбранный в приложении. Выбор хранится под теми

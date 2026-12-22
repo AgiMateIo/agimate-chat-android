@@ -4,8 +4,9 @@ Thanks for taking the time. Issues and pull requests are welcome.
 
 ## Setup
 
-Android Studio, or the Gradle wrapper and a JDK 17 or newer (21 is what it is developed
-on). The build needs the Android SDK with platform 37 and targets `minSdk 26`.
+Android Studio, or the Gradle wrapper and a JDK 17 or newer (Gradle fetches its own daemon
+toolchain, 25, which includes `jpackage`). The build needs the Android SDK with platform 37 and
+targets `minSdk 26`.
 
 ```bash
 ./gradlew assembleDevDebug     # points at a local backend
@@ -13,6 +14,8 @@ on). The build needs the Android SDK with platform 37 and targets `minSdk 26`.
 ./gradlew :desktopApp:run      # desktop window with the shared Compose UI (prod config)
 AGIMATE_DEV=1 ./gradlew :desktopApp:run  # desktop against local backend and site
 ./gradlew :desktopApp:compileKotlin
+./gradlew :desktopApp:createDistributable  # runnable desktop app image
+./gradlew :desktopApp:packageDmg  # macOS DMG (packageMsi on Windows, packageDeb on Linux)
 ./gradlew :shared:verifyCommonPurity  # commonMain must not import platform packages
 ./gradlew :shared:desktopTest  # common tests on a JVM without Android
 ./gradlew :shared:testAndroidHostTest # common tests + Android-host tests, including translation parity
@@ -25,12 +28,25 @@ capabilities live in `androidMain` and `desktopMain`. `androidApp` and `desktopA
 shells. Read [docs/kmp-architecture.md](docs/kmp-architecture.md) before adding a platform
 contract, a string, a screen, or logic to an already migrated layer.
 
-The desktop application is a phase 4 work in progress: the window opens the onboarding, sign-in
-and settings screens with shared UI, while provider sign-in (loopback OAuth), file dialogs, chat,
-files, realtime and packaging arrive in phase 5. Browser login is disabled on desktop until the
-loopback listener exists, so the provider buttons are hidden there. The desktop app uses the prod
-config by default; pass `AGIMATE_DEV=1` for the local backend and site. The `desktopMain`
-implementations are temporary and live next to their Android counterparts.
+The desktop application is a finished target: the window opens the shared Compose UI and supports
+password sign-in and provider sign-in, chat, files, the system file picker, realtime and settings.
+Push notifications, views and camera capture are intentionally absent on desktop and hidden by
+`PlatformCapabilities.Desktop`. The `desktopMain` implementations are permanent and live next to
+their Android counterparts; the Centrifuge realtime transport shared by Android and desktop sits
+in `shared/src/jvmShared/kotlin`. The desktop app uses the prod config by default; pass
+`AGIMATE_DEV=1` (or `-PagimateDev=true`) at build time for the local backend and site — the flag is
+baked into the generated `BuildInfo` at configuration time and is not read at runtime.
+
+Native packages are built on their own OS only (`:desktopApp:packageDmg` on macOS, `:desktopApp:packageMsi`
+on Windows, `:desktopApp:packageDeb` on Linux), and are unsigned; signing and notarization are a
+separate task. `:desktopApp:createDistributable` builds a runnable app image without an installer.
+
+Provider sign-in on desktop returns through a loopback listener (`http://127.0.0.1:<port>/callback`),
+so the backend needs `app.oauth.loopback-redirect-paths` to include `/callback` (the default in
+`application.yaml`; repeat it where `APP_OAUTH_LOOPBACK_REDIRECT_PATHS` is overridden), plus error
+redirects to loopback. A loopback address in `app.oauth.native-redirect-urls` fails startup. Until
+the backend supports loopback, provider sign-in on desktop does not complete against it; password
+sign-in, chat and files are unaffected.
 
 The app is a client: it needs a running AgiMate backend
 ([agimate-backend](https://github.com/AgiMateIo/agimate-backend)) to talk to. The `dev`
