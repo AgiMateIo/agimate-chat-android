@@ -89,19 +89,24 @@ DTO и оркестрацию из `data` (перенос `PushSubscriptions` в
 `PlatformCapabilities` (`core/platform/PlatformCapabilities.kt`) — часть `PlatformDeps`. Код
 проверяет объявленную возможность, а не ОС: в экранах нет `isDesktop`/`isAndroid`/`isIOS`. Android
 объявляет все возможности включёнными (кроме `blurEffects` ниже Android 12 — там размытие
-заменяется более широким пятном). Desktop объявляет:
+заменяется более широким пятном, — и `twoPane = false`: две колонки на широком окне есть только
+на desktop). Desktop объявляет:
 `agentViews = false`, `inlineViews = false`, `push = false`, `photoCapture = false`,
 `filePicker = true`, `shareSheet = false`, `appLink = false`, `clipboard = true`,
-`browserAuth = true`, `blurEffects = true`. Поэтому на desktop скрыты вью-пространство (пункт
-меню, маршруты и экраны вью, inline-карточки — от сводки вызова инструмента остаётся только она),
+`browserAuth = true`, `blurEffects = true`, `twoPane = true`. Поэтому на desktop скрыты
+вью-пространство (пункт меню, маршруты и экраны вью, inline-карточки — от сводки вызова
+инструмента остаётся только она),
 разрешения/настройки пушей и съёмка камерой; share-sheet заменяется копией в буфер; вход и
 привязка через провайдера доступны — браузер открывается системный (`Desktop.browse`), а возврат
 идёт на loopback `127.0.0.1` (подробнее ниже). iOS объявляет:
 `push = false`, `agentViews = true`, `inlineViews = true`, `photoCapture = true`,
 `filePicker = true`, `shareSheet = true`, `clipboard = true`, `browserAuth = true`,
-`appLink = false`, `blurEffects = true`. Поэтому на iOS скрыты только пуши и universal links (v1
-без APNs, `appLink = false`); вью, камера (на устройстве; в симуляторе picker возвращает `null`),
-файлы и share-sheet доступны. Флаги меняются в одном месте — `PlatformCapabilities.Desktop`,
+`appLink = false`, `blurEffects = true`, `twoPane = false`. Поэтому на iOS скрыты только пуши и
+universal links (v1 без APNs, `appLink = false`); вью, камера (на устройстве; в симуляторе picker
+возвращает `null`),
+файлы и share-sheet доступны. Флаг `twoPane` включает двухпанельную раскладку на широком окне;
+экраны проверяют не его напрямую, а `isTwoPaneLayout()` (`core/ui/WindowSize.kt`), который
+учитывает и ширину окна. Флаги меняются в одном месте — `PlatformCapabilities.Desktop`,
 `PlatformCapabilities.Ios` и `*PlatformDeps`; экраны трогать не нужно.
 
 ### `expect/actual` — только для `@Composable`-возможностей
@@ -150,7 +155,14 @@ DTO и оркестрацию из `data` (перенос `PushSubscriptions` в
   android-only артефактов (`coil-compose` Android, `multiplatform-markdown-renderer-android`)
   в зависимостях нет.
 - **Размеры и раскладка** — по доступной ширине (`core/ui/WindowSize.kt`), а не по платформе;
-  цвета, радиусы и длительности — из `AgimateTokens`/ролей темы, не из `if` по ОС.
+  цвета, радиусы и длительности — из `AgimateTokens`/ролей темы, не из `if` по ОС. При
+  `twoPane` и ширине окна от 840dp (`TWO_PANE_MIN_WIDTH_DP`) `MainGraph` показывает `WideShell`:
+  слева `ContactsScreen` в собственном `ViewModelStore` шелла (очищается при выходе из
+  `MainGraph`, поэтому смена аккаунта не оставляет агентов прошлой сессии), справа `NavHost` с
+  теми же маршрутами продукта (`productDestinations`) и стартом `wide-empty`; панель переписок
+  выезжает справа поверх правой колонки. Пока сообщение в полёте, раскладка не переключается
+  (`resolveWideLayout`), иначе уничтожение `ChatViewModel` отменило бы отправку. Узкое окно и
+  телефоны (`twoPane = false`) сохраняют прежний однопанельный `NavHost`.
 
 ### Desktop
 
@@ -250,7 +262,8 @@ loopback-путь настраивается отдельным свойство
 
 #### Окно и упаковка
 
-`desktopApp/Main.kt` открывает окно 480×900 с минимумом 360×600 и иконкой из
+`desktopApp/Main.kt` открывает окно 1100×760 (выше порога 840dp — сразу две колонки) с
+минимумом 360×600 и иконкой из
 `src/main/resources/agimate.png` (ресурс всегда в jar). Фокус окна обновляет
 `DesktopAppVisibility.visible` и вызывает `host.onAppResumed()` при возврате после потери фокуса;
 первый фокус при старте — не возврат, поэтому `onAppResumed` на нём не вызывается.

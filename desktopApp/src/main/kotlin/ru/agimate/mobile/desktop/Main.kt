@@ -51,7 +51,9 @@ fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         title = "AgiMate",
-        state = rememberWindowState(size = DpSize(480.dp, 900.dp)),
+        // 1100dp ширины — выше порога двухпанельной раскладки (840dp), чтобы desktop открывался
+        // сразу со списком агентов слева и диалогом справа.
+        state = rememberWindowState(size = DpSize(1100.dp, 760.dp)),
     ) {
         val owner = rememberNavigationEventDispatcherOwner(parent = null)
         val appScope = rememberCoroutineScope()
@@ -65,6 +67,8 @@ fun main() = application {
         }
 
         DisposableEffect(window, host, appScope) {
+            // Минимум ниже порога 840dp намеренно: сжатие окна возвращает однопанельный поток
+            // «список → чат», а не ломает раскладку.
             window.minimumSize = Dimension(360, 600)
             var lostFocus = false
             val updateVisibility = { visible: Boolean ->
