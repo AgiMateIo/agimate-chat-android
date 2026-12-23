@@ -1,6 +1,10 @@
 package ru.agimate.mobile.feature.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -221,7 +225,13 @@ private fun ServerSection(
         Switch(checked = custom, onCheckedChange = null)
     }
 
-    AnimatedVisibility(visible = custom) {
+    AnimatedVisibility(
+        visible = custom,
+        // Поле выкатывается сверху вниз из-под строки переключателя, а не из угла: умолчание
+        // AnimatedVisibility — «раскрытие из угла», и поле спрыгивало с верхнего левого.
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()
