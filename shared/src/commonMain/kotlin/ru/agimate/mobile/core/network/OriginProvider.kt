@@ -57,7 +57,8 @@ class OriginProvider @Inject constructor(
             config.apiOrigin
         }
 
-    private fun normalize(raw: String): String? {
+    /** Приводит введённый адрес к виду, который хранится; `null` — это не адрес API. */
+    internal fun normalize(raw: String): String? {
         val trimmed = raw.trim().trimEnd('/')
         if (trimmed.isEmpty()) return null
         if (trimmed.any { it.isWhitespace() }) return null

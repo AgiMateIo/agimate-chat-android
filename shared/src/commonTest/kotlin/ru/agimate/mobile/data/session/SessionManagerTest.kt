@@ -218,6 +218,35 @@ class SessionManagerTest {
             journal,
         )
     }
+
+    @Test
+    fun `switchOrigin signs out and clears tokens before applying the new address`() = runTest {
+        val settings = InMemorySettingsStore()
+        val journal = mutableListOf<String>()
+        val tokenStore = FakeTokenStore(
+            initial = AuthTokens("access", "refresh", "s-1"),
+            onClear = { journal += "tokenStore.clear" },
+        )
+        val harness = harness(settings, journal, tokenStore)
+        runCurrent()
+        journal.clear()
+
+        harness.manager.switchOrigin { journal += "apply" }
+        runCurrent()
+
+        assertEquals(
+            listOf(
+                "DELETE /user/push/subscriptions",
+                "transport.dropTokens",
+                "POST /user/oauth2/logout",
+                "tokenStore.clear",
+                "apply",
+            ),
+            journal,
+        )
+        assertNull(tokenStore.load())
+        assertEquals(AppSession.SignedOut, harness.manager.state.value)
+    }
 }
 
 private class RecordingPresenter : NotificationPresenter {

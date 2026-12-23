@@ -1,7 +1,10 @@
 package ru.agimate.mobile.core.platform
 
+import ru.agimate.mobile.app.iosAppConfig
 import ru.agimate.mobile.core.auth.AuthTokens
 import ru.agimate.mobile.core.auth.KeystoreTokenStore
+import ru.agimate.mobile.core.network.OriginProvider
+import ru.agimate.mobile.testing.InMemorySettingsStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -13,7 +16,8 @@ class IosTokenStoreTest {
     fun `tokens survive reload and clear wipes ciphertext and key`() {
         val settings = IosSettingsStore()
         val keys = InMemoryKeyStore()
-        val store = KeystoreTokenStore(settings, IosSecretCipher(keys))
+        val origins = OriginProvider(InMemorySettingsStore(), iosAppConfig(dev = false, versionName = "test"))
+        val store = KeystoreTokenStore(settings, IosSecretCipher(keys), origins)
         try {
             store.clear()
             val tokens = AuthTokens(
@@ -21,18 +25,19 @@ class IosTokenStoreTest {
                 refreshToken = "refresh-token",
                 sessionId = "session-id",
                 renewAtMillis = 1_765_000_123_000L,
+                origin = origins.current,
             )
             store.save(tokens)
             assertNotNull(settings.getString("agimate.auth", "payload"))
 
-            val reloaded = KeystoreTokenStore(settings, IosSecretCipher(keys))
+            val reloaded = KeystoreTokenStore(settings, IosSecretCipher(keys), origins)
             assertEquals(tokens, reloaded.load())
 
             reloaded.clear()
             assertNull(reloaded.load())
             assertNull(settings.getString("agimate.auth", "payload"))
 
-            val afterClear = KeystoreTokenStore(settings, IosSecretCipher(keys))
+            val afterClear = KeystoreTokenStore(settings, IosSecretCipher(keys), origins)
             assertNull(afterClear.load())
         } finally {
             store.clear()

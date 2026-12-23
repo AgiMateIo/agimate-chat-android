@@ -120,6 +120,20 @@ class SessionManager @Inject constructor(
         authRepository.logout()
     }
 
+    /**
+     * Смена адреса сервера.
+     *
+     * Старая сессия закрывается целиком, пока адрес ещё прежний: снять подписку на пуши и
+     * отозвать строку входа можно только на сервере, который их выдал. Затем токены очищаются,
+     * применяется новый адрес и читается уже пустая сессия — на другом сервере человек не вошёл.
+     * Новая сессия начинается только со входа.
+     */
+    suspend fun switchOrigin(apply: () -> Unit) {
+        signOut()
+        apply()
+        refresh()
+    }
+
     private suspend fun loadProfile() = loading.withLock {
         if (tokenStore.load() == null) {
             _state.value = AppSession.SignedOut

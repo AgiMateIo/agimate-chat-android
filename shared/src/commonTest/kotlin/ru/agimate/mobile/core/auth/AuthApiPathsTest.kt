@@ -13,6 +13,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+private const val ORIGIN = "https://api.agimate.io"
+
 /**
  * Вход по паролю и письма. Проверяется то, что формой не видно: приложение обязано представиться
  * `NATIVE`, иначе refresh уйдёт в cookie, которой у приложения нет, и вход кончится парой без
@@ -54,9 +56,9 @@ class AuthApiPathsTest {
         )
 
         // Девять десятых часа: обновляемся заранее, но не на каждом запросе.
-        assertEquals(1_000L + 3_240_000L, dto.toTokens(1_000L).renewAtMillis)
+        assertEquals(1_000L + 3_240_000L, dto.toTokens(1_000L, ORIGIN).renewAtMillis)
         // Сервер промолчал о сроке — выдумывать его нельзя, остаётся путь через 401.
-        assertEquals(0L, dto.copy(expiresIn = 0).toTokens(1_000L).renewAtMillis)
+        assertEquals(0L, dto.copy(expiresIn = 0).toTokens(1_000L, ORIGIN).renewAtMillis)
     }
 
     @Test

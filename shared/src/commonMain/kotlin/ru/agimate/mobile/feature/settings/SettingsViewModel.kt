@@ -1,6 +1,7 @@
 package ru.agimate.mobile.feature.settings
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -8,6 +9,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.platform.AppConfig
@@ -67,25 +69,35 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
-     * Смена адреса перечитывает сессию: на новом сервере человек либо не вошёл, либо это вообще
-     * другой человек, и показывать до следующего запуска старый профиль нельзя.
+     * Смена адреса — это выход из прежней сессии: токены одного сервера другому не принадлежат.
+     * Сначала отзываем старую сессию на её сервере и очищаем токены, потом применяем адрес.
      */
     fun changeOrigin(value: String) {
-        if (origins.override(value)) {
-            _originError.value = null
-            sessionManager.refresh()
-        } else {
+        if (!originEditable) {
             _originError.value = uiText(Res.string.settings_bad_origin)
+            return
+        }
+        val normalized = origins.normalize(value)
+        if (normalized == null) {
+            _originError.value = uiText(Res.string.settings_bad_origin)
+            return
+        }
+        _originError.value = null
+        if (normalized == origins.current) {
+            origins.override(normalized)
+            return
+        }
+        viewModelScope.launch {
+            sessionManager.switchOrigin { origins.override(normalized) }
         }
     }
 
-    /**
-     * Возврат на сервер сборки. Сессию перечитываем по той же причине, что и при смене адреса:
-     * на стандартном сервере человек может быть уже не тем, кем был на своём.
-     */
+    /** Возврат на сервер сборки — та же смена адреса, со снятием сессии своего сервера. */
     fun useDefaultServer() {
-        origins.reset()
         _originError.value = null
-        sessionManager.refresh()
+        if (origins.current == defaultOrigin) return
+        viewModelScope.launch {
+            sessionManager.switchOrigin { origins.reset() }
+        }
     }
 }

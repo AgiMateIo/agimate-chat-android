@@ -227,6 +227,7 @@ class AuthRepositoryTest {
                 refreshToken = "refresh-1",
                 sessionId = "session-1",
                 renewAtMillis = 1_000L + 3_600L * 900L,
+                origin = "https://api.agimate.io",
             ),
             store.load(),
         )

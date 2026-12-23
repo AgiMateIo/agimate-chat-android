@@ -53,7 +53,9 @@ class AuthRepository @Inject constructor(
         // поднять listener, старый verifier/redirect не должны пережить неудачный старт.
         pendingLogin.store(null)
         val redirect = openRedirectRound()
-        pendingLogin.store(PendingLogin(verifier = verifier, redirectUri = redirect))
+        pendingLogin.store(
+            PendingLogin(verifier = verifier, redirectUri = redirect, origin = origins.current)
+        )
 
         return authorizationUri(provider, redirect) {
             parameters.append("code_challenge", pkce.challengeOf(verifier))
@@ -138,7 +140,7 @@ class AuthRepository @Inject constructor(
                     )
                 }.unwrap("обмен кода на токены")
 
-                keep(response)
+                keep(response, pending.origin)
             } finally {
                 redirectConfig.closeRound()
             }
@@ -151,6 +153,7 @@ class AuthRepository @Inject constructor(
      * проверялкой, кто здесь зарегистрирован.
      */
     suspend fun signIn(email: String, password: String): Result<Unit> = runCatching {
+        val origin = origins.current
         val response = apiCall {
             api.login(
                 PasswordLoginRequest(
@@ -161,7 +164,7 @@ class AuthRepository @Inject constructor(
             )
         }.unwrap("вход по паролю")
 
-        keep(response)
+        keep(response, origin)
     }
 
     /**
@@ -200,19 +203,24 @@ class AuthRepository @Inject constructor(
      * токены незачем.
      */
     suspend fun logout() {
+        val currentOrigin = origins.current
         val tokens = store.load()
-        if (tokens != null) {
+        if (tokens != null && (tokens.origin.isEmpty() || tokens.origin == currentOrigin)) {
             runCatching { api.logout(LogoutRequest(tokens.refreshToken)) }
         }
         store.clear()
     }
 
     /** Момент обновления считается от `expiresIn` ответа, а не от константы в коде. */
-    private fun keep(response: AuthResponseDto) {
-        store.save(response.toTokens(clock.nowMillis()))
+    private fun keep(response: AuthResponseDto, origin: String) {
+        store.save(response.toTokens(clock.nowMillis(), origin = origin))
     }
 
-    private data class PendingLogin(val verifier: String, val redirectUri: String)
+    private data class PendingLogin(
+        val verifier: String,
+        val redirectUri: String,
+        val origin: String,
+    )
 }
 
 /**

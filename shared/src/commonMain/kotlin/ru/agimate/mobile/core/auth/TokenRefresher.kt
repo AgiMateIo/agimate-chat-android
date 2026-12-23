@@ -117,7 +117,9 @@ class TokenRefresher @Inject constructor(
                 200 -> {
                     val dto = result.body?.response
                         ?: return Outcome.SessionDead
-                    val fresh = dto.toTokens(clock.nowMillis())
+                    // Токены принадлежат серверу, который выдал обновляемую пару: если адрес
+                    // успели сменить, пока запрос был в пути, хранилище такую пару не примет.
+                    val fresh = dto.toTokens(clock.nowMillis(), origin = tokens.origin)
                     store.save(fresh)
                     return Outcome.Refreshed(fresh.accessToken)
                 }
