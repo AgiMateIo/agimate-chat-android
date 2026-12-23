@@ -186,6 +186,10 @@ fun ChatScreen(
     windowModifier: Modifier = Modifier,
     /** Shared-bounds блока «аватар + имя»: перетекает из строки агента в шапку. */
     headerAgentModifier: Modifier = Modifier,
+    /** Кнопка «назад» в шапке; в широкой раскладке её прячут. */
+    showBack: Boolean = true,
+    /** С какой стороны выезжает панель переписок. */
+    drawerSide: DrawerSide = DrawerSide.Start,
 ) {
     val colors = AgiTheme.colors
     val listState = rememberLazyListState()
@@ -322,6 +326,7 @@ fun ChatScreen(
                 onOpenViews = onOpenViews,
                 onRename = onRename,
                 agentModifier = headerAgentModifier,
+                showBack = showBack,
             )
 
             // Полоска забирает высоту у ленты, и появлением встык она сдвигает всё содержимое
@@ -561,6 +566,7 @@ fun ChatScreen(
             onLoadMore = onLoadMoreSessions,
             onRetrySessions = onRetrySessions,
             onRetrySessionLoad = onRetrySessionLoad,
+            side = drawerSide,
         )
 
         viewer?.let { open ->

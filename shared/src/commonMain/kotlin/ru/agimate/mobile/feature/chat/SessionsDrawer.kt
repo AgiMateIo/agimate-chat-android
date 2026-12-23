@@ -54,9 +54,12 @@ import ru.agimate.mobile.data.drafts.Draft
 private val DRAWER_WIDTH = 288.dp
 private const val DRAWER_ANIM_MS = 200
 
+/** С какой стороны выезжает панель переписок: слева на узком экране, справа в широкой раскладке. */
+enum class DrawerSide { Start, End }
+
 /**
- * Ящик переписок агента: выезжает слева поверх чата и закрывается затемнением, крестиком или
- * системным «назад».
+ * Ящик переписок агента: выезжает с указанной стороны [side] поверх чата и закрывается
+ * затемнением, крестиком или системным «назад».
  *
  * `AgiBackHandler` живёт в [ChatScreen] — один на экран: ящик и отмена отправки не должны спорить за
  * одну кнопку. Закрытый ящик не рисуется вовсе, чтобы невидимая панель не забирала нажатия.
@@ -75,6 +78,7 @@ fun SessionsDrawer(
     onLoadMore: () -> Unit,
     onRetrySessions: () -> Unit,
     onRetrySessionLoad: () -> Unit,
+    side: DrawerSide = DrawerSide.Start,
 ) {
     if (!open) return
     val colors = AgiTheme.colors
@@ -86,7 +90,10 @@ fun SessionsDrawer(
         label = "sessions-drawer",
     )
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = if (side == DrawerSide.End) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -102,7 +109,13 @@ fun SessionsDrawer(
             modifier = Modifier
                 .fillMaxHeight()
                 .width(DRAWER_WIDTH)
-                .graphicsLayer { translationX = -size.width * (1f - progress) }
+                .graphicsLayer {
+                    translationX = if (side == DrawerSide.End) {
+                        size.width * (1f - progress)
+                    } else {
+                        -size.width * (1f - progress)
+                    }
+                }
                 .background(colors.surface)
                 .statusBarsPadding()
                 .navigationBarsPadding()

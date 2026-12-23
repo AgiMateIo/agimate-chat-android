@@ -50,6 +50,7 @@ internal fun ChatHeader(
     onOpenViews: (String) -> Unit,
     onRename: (RenameTarget) -> Unit,
     agentModifier: Modifier = Modifier,
+    showBack: Boolean = true,
 ) {
     val colors = AgiTheme.colors
     val timeFormat = LocalTimeFormat.current
@@ -74,18 +75,20 @@ internal fun ChatHeader(
             .padding(horizontal = AgiTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .clickable(enabled = !state.sending, onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = AgiIcons.ArrowBack,
-                contentDescription = stringResource(Res.string.action_back),
-                tint = if (state.sending) colors.textTertiary else colors.textPrimary,
-            )
+        if (showBack) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = !state.sending, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = AgiIcons.ArrowBack,
+                    contentDescription = stringResource(Res.string.action_back),
+                    tint = if (state.sending) colors.textTertiary else colors.textPrimary,
+                )
+            }
         }
 
         Row(
