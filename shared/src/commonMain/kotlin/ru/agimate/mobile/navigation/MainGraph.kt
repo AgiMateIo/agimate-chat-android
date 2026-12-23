@@ -146,9 +146,30 @@ fun MainGraph(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun NarrowShell(
+    onSignOut: () -> Unit,
+    pendingChat: PushChatTarget?,
+    onPendingChatHandled: () -> Unit,
+    onCanNavigateAwayChange: (Boolean) -> Unit,
+) {
+    val capabilities = LocalPlatformCapabilities.current
+    // На Android/iOS смена раскладки невозможна (`twoPane = false`), и подмена владельца
+    // очищала бы модели при повороте экрана. На desktop переход узко↔широко пересоздаёт шелл,
+    // и модели NavHost прошлой раскладки не должны копиться в корневом владельце.
+    ShellViewModelStoreScope(enabled = capabilities.twoPane) {
+        NarrowShellContent(
+            onSignOut = onSignOut,
+            pendingChat = pendingChat,
+            onPendingChatHandled = onPendingChatHandled,
+            onCanNavigateAwayChange = onCanNavigateAwayChange,
+        )
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun NarrowShellContent(
     onSignOut: () -> Unit,
     pendingChat: PushChatTarget?,
     onPendingChatHandled: () -> Unit,

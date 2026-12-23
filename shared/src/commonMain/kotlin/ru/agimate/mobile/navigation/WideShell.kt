@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -17,10 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -40,18 +35,33 @@ import ru.agimate.mobile.shared.generated.resources.wide_select_agent_title
 
 private val AGENTS_PANE_WIDTH = 300.dp
 
-/** Владелец ViewModel левой колонки: умирает вместе с шеллом (sign-out, смена сессии). */
-private class ShellViewModelStoreOwner : ViewModelStoreOwner {
-    override val viewModelStore = ViewModelStore()
-}
-
 /**
  * Широкая раскладка: постоянный список агентов слева и правый `NavHost` с теми же маршрутами
- * продукта. У левой колонки свой `ViewModelStore`: при выходе из аккаунта шелл уходит из
- * композиции, стор чистится, и агенты прошлого аккаунта не остаются на экране.
+ * продукта. Обе колонки живут в одном `ViewModelStore` шелла: при выходе из аккаунта или смене
+ * раскладки шелл уходит из композиции, стор чистится, и агенты с чатами прошлого состояния не
+ * остаются на экране и в памяти.
  */
 @Composable
 internal fun WideShell(
+    onSignOut: () -> Unit,
+    pendingChat: PushChatTarget?,
+    onPendingChatHandled: () -> Unit,
+    canNavigateAway: Boolean,
+    onCanNavigateAwayChange: (Boolean) -> Unit,
+) {
+    ShellViewModelStoreScope(enabled = true) {
+        WideShellContent(
+            onSignOut = onSignOut,
+            pendingChat = pendingChat,
+            onPendingChatHandled = onPendingChatHandled,
+            canNavigateAway = canNavigateAway,
+            onCanNavigateAwayChange = onCanNavigateAwayChange,
+        )
+    }
+}
+
+@Composable
+private fun WideShellContent(
     onSignOut: () -> Unit,
     pendingChat: PushChatTarget?,
     onPendingChatHandled: () -> Unit,
@@ -94,23 +104,17 @@ internal fun WideShell(
     }
 
     Row(modifier = Modifier.fillMaxSize()) {
-        val shellOwner = remember { ShellViewModelStoreOwner() }
-        DisposableEffect(shellOwner) {
-            onDispose { shellOwner.viewModelStore.clear() }
-        }
-        CompositionLocalProvider(LocalViewModelStoreOwner provides shellOwner) {
-            ContactsPane(
-                activeAgentId = activeAgentId,
-                refreshKey = contactsRefreshKey,
-                onNavigate = { target ->
-                    leftPaneNavigation(currentRoute, activeAgentId, canNavigateAway, target)?.let { route ->
-                        rightNavController.navigate(route) {
-                            popUpTo(Routes.WIDE_EMPTY) { inclusive = false }
-                        }
+        ContactsPane(
+            activeAgentId = activeAgentId,
+            refreshKey = contactsRefreshKey,
+            onNavigate = { target ->
+                leftPaneNavigation(currentRoute, activeAgentId, canNavigateAway, target)?.let { route ->
+                    rightNavController.navigate(route) {
+                        popUpTo(Routes.WIDE_EMPTY) { inclusive = false }
                     }
-                },
-            )
-        }
+                }
+            },
+        )
         Box(
             modifier = Modifier
                 .width(1.dp)
