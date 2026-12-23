@@ -47,6 +47,7 @@ class IosConfigTest {
                 browserAuth = true,
                 appLink = false,
                 blurEffects = true,
+                twoPane = false,
             ),
             PlatformCapabilities.Ios,
         )

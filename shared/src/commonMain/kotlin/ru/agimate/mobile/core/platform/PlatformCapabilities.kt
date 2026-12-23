@@ -11,6 +11,9 @@ package ru.agimate.mobile.core.platform
  * [blurEffects] — платформа умеет размывать элементы по-настоящему (Android 12+); без него
  * экран заменяет размытие более широким и мягким пятном.
  *
+ * [twoPane] — платформа показывает на широком окне две колонки: список агентов слева и
+ * диалог/экраны справа.
+ *
  * На iOS провайдерский вход открывается через `ASWebAuthenticationSession`, возврат приходит по
  * схеме `agimate://auth`.
  */
@@ -25,6 +28,7 @@ data class PlatformCapabilities(
     val browserAuth: Boolean,
     val appLink: Boolean,
     val blurEffects: Boolean,
+    val twoPane: Boolean,
 ) {
     companion object {
         val Android = PlatformCapabilities(
@@ -38,6 +42,7 @@ data class PlatformCapabilities(
             browserAuth = true,
             appLink = true,
             blurEffects = true,
+            twoPane = false,
         )
 
         /**
@@ -47,6 +52,8 @@ data class PlatformCapabilities(
          * `browserAuth = true`: провайдерский вход открывает системный браузер, а возврат приходит
          * на временный loopback-listener `127.0.0.1` (бэкенду нужен путь в
          * `app.oauth.loopback-redirect-paths` — см. `docs/kmp-architecture.md`).
+         *
+         * `twoPane = true` включает двухпанельную раскладку на широком окне.
          */
         val Desktop = PlatformCapabilities(
             push = false,
@@ -59,6 +66,7 @@ data class PlatformCapabilities(
             browserAuth = true,
             appLink = false,
             blurEffects = true,
+            twoPane = true,
         )
 
         /** Возможности iOS: пуши отключены в v1; вью, камера, файлы и share-sheet доступны. */
@@ -73,6 +81,7 @@ data class PlatformCapabilities(
             browserAuth = true,
             appLink = false,
             blurEffects = true,
+            twoPane = false,
         )
     }
 }
