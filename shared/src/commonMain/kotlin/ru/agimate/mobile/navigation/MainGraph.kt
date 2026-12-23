@@ -81,6 +81,8 @@ import ru.agimate.mobile.feature.views.ViewsViewModel
 /** Маршруты внутри продукта. Собраны в одном месте, чтобы строки не разъезжались по экранам. */
 object Routes {
     const val CONTACTS = "contacts"
+    /** Пустая правая колонка широкой раскладки: агент ещё не выбран. */
+    const val WIDE_EMPTY = "wide-empty"
     const val CREATE_AGENT = "create-agent"
     const val PROFILE = "profile"
     const val SETTINGS = "settings"
