@@ -132,6 +132,8 @@
     <string name="contacts_agent_disabled">off</string>
     <string name="contacts_preview_own">You: %1$s</string>
     <string name="contacts_never_written">No messages yet</string>
+    <string name="wide_select_agent_title">Select an agent</string>
+    <string name="wide_select_agent_description">Start a conversation from the list on the left</string>
 
     <!-- Переписки агента -->
     <string name="sessions_untitled">New conversation</string>

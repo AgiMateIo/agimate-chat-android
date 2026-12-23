@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ru.agimate.mobile.core.realtime.RealtimeStatus
@@ -63,6 +64,9 @@ fun ContactsScreen(
     rowModifier: @Composable (String) -> Modifier = { Modifier },
     /** Модификатор shared-bounds блока «аватар + имя», перетекающего в шапку чата. */
     headModifier: @Composable (String) -> Modifier = { Modifier },
+    /** Агент, чей чат открыт в правой колонке широкой раскладки; на узком экране — `null`. */
+    activeAgentId: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     val colors = AgiTheme.colors
 
@@ -74,7 +78,7 @@ fun ContactsScreen(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .backdrop()
     ) {
@@ -122,6 +126,7 @@ fun ContactsScreen(
                         onClick = { onContactClick(contact) },
                         modifier = sharedRow,
                         headModifier = sharedHead,
+                        active = contact.agentId == activeAgentId,
                     )
                 }
                 item { Spacer(Modifier.height(AgiTheme.spacing.xl)) }
@@ -243,6 +248,7 @@ private fun ContactRow(
     onClick: () -> Unit,
     modifier: Modifier,
     headModifier: Modifier,
+    active: Boolean,
 ) {
     val colors = AgiTheme.colors
     val timeFormat = LocalTimeFormat.current
@@ -253,6 +259,10 @@ private fun ContactRow(
             .fillMaxWidth()
             .then(modifier)
             .clip(AgiTheme.shapes.control)
+            .background(
+                if (active) colors.surfaceMuted else Color.Transparent,
+                AgiTheme.shapes.control,
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = AgiTheme.spacing.screen, vertical = AgiTheme.spacing.md),
         verticalAlignment = Alignment.CenterVertically,

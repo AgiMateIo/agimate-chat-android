@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -25,6 +28,8 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ru.agimate.mobile.core.platform.LocalPlatformCapabilities
 import ru.agimate.mobile.core.platform.rememberNotificationPermission
 import ru.agimate.mobile.core.push.PushChatTarget
+import ru.agimate.mobile.core.ui.isTwoPaneLayout
+import ru.agimate.mobile.core.ui.resolveWideLayout
 import ru.agimate.mobile.core.ui.theme.AgiMotion
 import ru.agimate.mobile.feature.contacts.ContactsScreen
 import ru.agimate.mobile.feature.contacts.ContactsViewModel
@@ -111,12 +116,34 @@ fun MainGraph(
     pendingChat: PushChatTarget? = null,
     onPendingChatHandled: () -> Unit = {},
 ) {
-    NarrowShell(
-        onSignOut = onSignOut,
-        pendingChat = pendingChat,
-        onPendingChatHandled = onPendingChatHandled,
-        onCanNavigateAwayChange = {},
-    )
+    // Разрешение спрашивается один раз на оба шелла: смена раскладки не должна повторять запрос.
+    rememberNotificationPermission()
+
+    // Раскладка переключается только когда чат не в отправке: уничтожение `ChatViewModel`
+    // отменило бы запрос, а черновик к этому моменту уже очищен.
+    var activeChatCanLeave by remember { mutableStateOf(true) }
+    val twoPane = isTwoPaneLayout()
+    var wide by remember { mutableStateOf(twoPane) }
+    LaunchedEffect(twoPane, activeChatCanLeave) {
+        wide = resolveWideLayout(current = wide, target = twoPane, canNavigateAway = activeChatCanLeave)
+    }
+
+    if (wide) {
+        WideShell(
+            onSignOut = onSignOut,
+            pendingChat = pendingChat,
+            onPendingChatHandled = onPendingChatHandled,
+            canNavigateAway = activeChatCanLeave,
+            onCanNavigateAwayChange = { activeChatCanLeave = it },
+        )
+    } else {
+        NarrowShell(
+            onSignOut = onSignOut,
+            pendingChat = pendingChat,
+            onPendingChatHandled = onPendingChatHandled,
+            onCanNavigateAwayChange = { activeChatCanLeave = it },
+        )
+    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -128,7 +155,6 @@ private fun NarrowShell(
     onCanNavigateAwayChange: (Boolean) -> Unit,
 ) {
     val navController = rememberNavController()
-    rememberNotificationPermission()
     val capabilities = LocalPlatformCapabilities.current
 
     // Тап по уведомлению открывает переписку. `popUpTo` вместо `launchSingleTop`: последний

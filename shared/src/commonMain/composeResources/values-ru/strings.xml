@@ -127,6 +127,8 @@
     <string name="contacts_agent_disabled">выключен</string>
     <string name="contacts_preview_own">Вы: %1$s</string>
     <string name="contacts_never_written">Ещё не писали</string>
+    <string name="wide_select_agent_title">Выберите агента</string>
+    <string name="wide_select_agent_description">Начните диалог из списка слева</string>
 
     <!-- Переписки агента -->
     <string name="sessions_untitled">Новый диалог</string>
