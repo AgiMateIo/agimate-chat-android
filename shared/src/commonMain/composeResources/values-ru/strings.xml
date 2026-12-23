@@ -31,7 +31,9 @@
 
     <!-- Настройки: язык, тема, адрес сервера -->
     <string name="settings_title">Настройки</string>
-    <string name="settings_origin_label">Сервер (только для отладочной сборки)</string>
+    <string name="settings_origin_label">Сервер</string>
+    <string name="settings_custom_server">Использовать свой сервер</string>
+    <string name="settings_insecure_origin">Адрес работает по HTTP — данные передаются без шифрования.</string>
     <string name="settings_bad_origin">Адрес не похож на правильный</string>
 
     <!-- Вход -->

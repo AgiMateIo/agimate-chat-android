@@ -6,12 +6,12 @@ import kotlin.test.assertEquals
 class DesktopConfigTest {
 
     @Test
-    fun `prod config points at production and disables override and debug`() {
+    fun `prod config points at production with debug off and editable origin`() {
         val config = desktopAppConfig(dev = false, versionName = "0.5.0")
         assertEquals(false, config.debug)
         assertEquals("https://api.agimate.io", config.apiOrigin)
         assertEquals("https://www.agimate.io", config.siteOrigin)
-        assertEquals(false, config.allowOriginOverride)
+        assertEquals(true, config.allowOriginOverride)
         assertEquals(false, config.useAppLink)
         assertEquals("", config.rustoreProjectId)
         assertEquals("0.5.0", config.appVersionName)

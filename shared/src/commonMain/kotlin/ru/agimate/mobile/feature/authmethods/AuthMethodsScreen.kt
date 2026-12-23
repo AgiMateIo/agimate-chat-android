@@ -110,7 +110,9 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = AgiTheme.spacing.screen),
+                // Закрываемые сообщения добавляют 8 dp внутри подсветки, остальной контент
+                // держит те же 16 dp от края за счёт внешнего отступа.
+                .padding(horizontal = AgiTheme.spacing.sm),
         ) {
             if (state.note != null) {
                 Text(
@@ -119,8 +121,9 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
                     color = colors.accent,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(AgiTheme.shapes.control)
                         .clickable(onClick = viewModel::dismissNote)
-                        .padding(vertical = AgiTheme.spacing.sm),
+                        .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.sm),
                 )
             }
 
@@ -131,14 +134,18 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
                     color = colors.danger,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(AgiTheme.shapes.control)
                         .clickable(onClick = viewModel::dismissNote)
-                        .padding(vertical = AgiTheme.spacing.sm),
+                        .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.sm),
                 )
             }
 
             if (state.loading) {
                 Spacer(Modifier.height(AgiTheme.spacing.md))
-                Column(verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.md)) {
+                Column(
+                    modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.md),
+                ) {
                     repeat(3) { Skeleton(modifier = Modifier.fillMaxWidth(), height = 44.dp) }
                 }
             } else {
@@ -157,6 +164,7 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
                         text = stringResource(Res.string.methods_last_note),
                         style = AgiTheme.typography.caption,
                         color = colors.textTertiary,
+                        modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
                     )
                 }
             }
@@ -167,12 +175,16 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
                 text = stringResource(Res.string.methods_add),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
+                modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
             )
 
             Spacer(Modifier.height(AgiTheme.spacing.sm))
 
             if (state.linking) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp,
@@ -188,7 +200,10 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(AgiTheme.spacing.md))
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.md)) {
+            Column(
+                modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.md),
+            ) {
                 // Без браузерного входа привязку через провайдера не предлагаем: она открыла бы
                 // браузер, которого нет. Отвязка и действия с паролем остаются.
                 if (LocalPlatformCapabilities.current.browserAuth) {
@@ -232,6 +247,7 @@ fun AuthMethodsScreen(onBack: () -> Unit) {
                 text = stringResource(Res.string.methods_letters_note),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
+                modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
             )
 
             Spacer(Modifier.height(AgiTheme.spacing.xxl))
@@ -247,7 +263,7 @@ private fun MethodRowView(row: MethodRow, removable: Boolean, onRemove: () -> Un
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = AgiTheme.spacing.md),
+            .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -288,7 +304,10 @@ private fun MethodRowView(row: MethodRow, removable: Boolean, onRemove: () -> Un
                     ),
                     style = AgiTheme.typography.secondary,
                     color = colors.danger,
-                    modifier = Modifier.clickable(onClick = onRemove),
+                    modifier = Modifier
+                        .clip(AgiTheme.shapes.control)
+                        .clickable(onClick = onRemove)
+                        .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.xs),
                 )
             }
         }

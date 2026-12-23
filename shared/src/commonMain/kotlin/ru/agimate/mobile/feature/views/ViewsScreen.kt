@@ -294,6 +294,7 @@ private fun OpenedHeader(view: AgentView, onBack: () -> Unit, onReload: () -> Un
         // а «Обновить» — единственный способ пересоздать её, не выходя к списку.
         Row(
             modifier = Modifier
+                .clip(AgiTheme.shapes.control)
                 .clickable(onClick = onReload)
                 .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,

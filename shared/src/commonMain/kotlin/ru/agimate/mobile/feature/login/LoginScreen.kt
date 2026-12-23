@@ -256,6 +256,7 @@ fun LoginScreen(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .heightIn(min = 48.dp)
+                    .clip(AgiTheme.shapes.control)
                     .clickable(role = Role.Button, onClick = onIntro)
                     .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.md),
                 verticalAlignment = Alignment.CenterVertically,
@@ -301,8 +302,9 @@ fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
         style = AgiTheme.typography.action,
         color = AgiTheme.colors.accent,
         modifier = modifier
+            .clip(AgiTheme.shapes.control)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = AgiTheme.spacing.xs),
+            .padding(horizontal = AgiTheme.spacing.xs, vertical = AgiTheme.spacing.xs),
     )
 }
 

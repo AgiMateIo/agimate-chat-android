@@ -42,7 +42,7 @@ Android, desktop and iOS from the same code. `desktopApp` is a thin JVM entry po
 window with `:shared`. The desktop implementations in `shared/src/desktopMain/kotlin` are
 permanent: the app supports password sign-in and provider sign-in, chat, files, the system file
 picker, realtime over Centrifuge and settings (theme and language, including back to the system
-language). Push
+language, and the server address). Push
 notifications, the views space, inline views and camera capture are not available; they are hidden
 through `PlatformCapabilities.Desktop` flags (`push = false`, `agentViews = false`,
 `inlineViews = false`, `photoCapture = false`, `shareSheet = false`).
@@ -68,9 +68,13 @@ recognised and an error remains a JSON page until the listener times out (10 min
 sign-in, chat and files are unaffected.
 
 The desktop entry point defaults to the prod config (`https://api.agimate.io` /
-`https://www.agimate.io`, debug off, insecure origins rejected); the dev config pointing at
-`http://localhost:8000` and `http://localhost:3000` is chosen at build time with `AGIMATE_DEV=1`
-(or `-PagimateDev=true`), for example `AGIMATE_DEV=1 ./gradlew :desktopApp:run`.
+`https://www.agimate.io`, debug off); the dev config pointing at `http://localhost:8000` and
+`http://localhost:3000` is chosen at build time with `AGIMATE_DEV=1` (or `-PagimateDev=true`),
+for example `AGIMATE_DEV=1 ./gradlew :desktopApp:run`.
+
+The server address can be changed in Settings in every desktop build: "Use a custom server"
+reveals the field, turning it off returns to the configured address. Plain `http://` is accepted,
+but the field is highlighted and the warning under it says traffic is unencrypted.
 
 #### Packaging
 
@@ -342,7 +346,7 @@ to the system's a cold start would flash.
 | | `dev` | `prod` |
 |---|---|---|
 | Address | `http://10.0.2.2:8000` | `https://api.agimate.io` |
-| Address editable from the UI | yes, a field on the sign-in screen | no |
+| Address editable from the UI | yes, in Settings | no |
 | Cleartext HTTP | allowed | forbidden |
 
 Both share an `applicationId`, on purpose: two installed copies would claim the same

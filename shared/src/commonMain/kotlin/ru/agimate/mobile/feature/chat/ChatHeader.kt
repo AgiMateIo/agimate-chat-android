@@ -111,7 +111,13 @@ internal fun ChatHeader(
             } else {
                 Modifier
             }
-            Column(modifier = Modifier.weight(1f).then(renameModifier)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(AgiTheme.shapes.control)
+                    .then(renameModifier)
+                    .padding(horizontal = AgiTheme.spacing.xs, vertical = AgiTheme.spacing.xs),
+            ) {
                 Text(
                     text = state.agentName,
                     style = AgiTheme.typography.secondary.copy(fontWeight = FontWeight.SemiBold),

@@ -40,6 +40,9 @@ class SettingsViewModel @Inject constructor(
 
     val originEditable: Boolean = config.allowOriginOverride
 
+    /** Адрес по умолчанию из сборки — к нему возвращает выключение переключателя своего сервера. */
+    val defaultOrigin: String = config.apiOrigin
+
     /** Выбранный язык приложения; `null` — «как в системе». */
     val locale: StateFlow<String?> = locales.selected
 
@@ -74,5 +77,15 @@ class SettingsViewModel @Inject constructor(
         } else {
             _originError.value = uiText(Res.string.settings_bad_origin)
         }
+    }
+
+    /**
+     * Возврат на сервер сборки. Сессию перечитываем по той же причине, что и при смене адреса:
+     * на стандартном сервере человек может быть уже не тем, кем был на своём.
+     */
+    fun useDefaultServer() {
+        origins.reset()
+        _originError.value = null
+        sessionManager.refresh()
     }
 }

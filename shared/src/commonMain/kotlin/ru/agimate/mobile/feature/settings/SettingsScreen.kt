@@ -1,5 +1,6 @@
 package ru.agimate.mobile.feature.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -27,6 +29,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,13 +40,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import ru.agimate.mobile.core.platform.isInsecureOrigin
 import ru.agimate.mobile.core.ui.icons.AgiIcons
+import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.ui.LocalAppRecreate
 import ru.agimate.mobile.core.ui.locale.AppLanguage
@@ -51,12 +58,15 @@ import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.AppTheme
 import ru.agimate.mobile.core.ui.theme.backdrop
 
+/** Высота строки настройки: отклик наведения у всех строк одинаковый. */
+private val SETTINGS_ROW_HEIGHT = 48.dp
+
 /**
  * Настройки приложения: язык, тема, адрес сервера.
  *
  * Экран открывается и до входа, и из профиля, поэтому свою ViewModel берёт сам, а не получает
  * состояние сверху: тянуть адрес сервера через корневую развилку и граф продукта пришлось бы
- * ради одного поля, которое видит только dev-сборка.
+ * ради одного поля.
  *
  * Всё, что здесь настраивается, принадлежит телефону, а не аккаунту: настройки доступны и тому,
  * кто не вошёл, — иначе английский интерфейс на русском телефоне было бы нечем поправить до
@@ -115,7 +125,9 @@ fun SettingsScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = AgiTheme.spacing.screen),
+                // Поля и подписи стоят на 16 dp, а строки-переключатели сами добавляют 8 dp
+                // внутри: так у подсветки наведения есть боковые поля, а текст не съезжает.
+                .padding(horizontal = AgiTheme.spacing.sm),
         ) {
             SectionLabel(stringResource(Res.string.language_title))
             LanguagePicker(
@@ -139,19 +151,13 @@ fun SettingsScreen(
             if (viewModel.originEditable) {
                 Spacer(Modifier.height(AgiTheme.spacing.xl))
                 SectionLabel(stringResource(Res.string.settings_origin_label))
-                Spacer(Modifier.height(AgiTheme.spacing.xs))
-                OriginField(
+                ServerSection(
                     origin = origin,
-                    onOriginChange = viewModel::changeOrigin,
+                    defaultOrigin = viewModel.defaultOrigin,
+                    originError = originError,
+                    onApply = viewModel::changeOrigin,
+                    onReset = viewModel::useDefaultServer,
                 )
-                originError?.let { error ->
-                    Spacer(Modifier.height(AgiTheme.spacing.xs))
-                    Text(
-                        text = error.resolve(),
-                        style = AgiTheme.typography.caption,
-                        color = colors.danger,
-                    )
-                }
             }
 
             Spacer(Modifier.height(AgiTheme.spacing.xxl))
@@ -165,26 +171,106 @@ private fun SectionLabel(text: String) {
         text = text,
         style = AgiTheme.typography.caption,
         color = AgiTheme.colors.textTertiary,
+        modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
     )
 }
 
 /**
- * Только для dev-сборки: с эмулятора бэкенд живёт на 10.0.2.2, с реального телефона — на LAN-IP
- * машины, и перебилживать приложение ради смены адреса незачем.
+ * Свой сервер: переключатель раскрывает поле с текущим адресом (у стандартного сервера —
+ * адресом сборки). Выключение возвращает стандартный сервер и прячет поле — так строка занимает
+ * один ряд, пока своё подключение не нужно.
  */
 @Composable
-private fun OriginField(origin: String, onOriginChange: (String) -> Unit) {
-    var value by remember(origin) { mutableStateOf(origin) }
+private fun ServerSection(
+    origin: String,
+    defaultOrigin: String,
+    originError: UiText?,
+    onApply: (String) -> Unit,
+    onReset: () -> Unit,
+) {
+    val colors = AgiTheme.colors
+    var custom by remember(origin) { mutableStateOf(origin != defaultOrigin) }
+    // Выключение сбрасывает и локальный флаг явно: если человек включил свой сервер и не менял
+    // адрес, origin остаётся стандартным, поток не изменится и `remember(origin)` не пересоздастся.
+    val toggle = {
+        if (custom) {
+            custom = false
+            onReset()
+        } else {
+            custom = true
+        }
+    }
 
-    OutlinedTextField(
-        value = value,
-        onValueChange = { value = it },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-        textStyle = AgiTheme.typography.secondary,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onOriginChange(value) }),
-    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = SETTINGS_ROW_HEIGHT)
+            .clip(AgiTheme.shapes.control)
+            .clickable { toggle() }
+            .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.settings_custom_server),
+            style = AgiTheme.typography.body,
+            color = colors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        // Нажатие ловит вся строка: с onCheckedChange у Switch появляется минимальная зона 48 dp,
+        // и строка становится выше соседних с языком и темой.
+        Switch(checked = custom, onCheckedChange = null)
+    }
+
+    AnimatedVisibility(visible = custom) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AgiTheme.spacing.sm),
+        ) {
+            var value by remember(origin) { mutableStateOf(origin) }
+            var hadFocus by remember { mutableStateOf(false) }
+            val insecure = isInsecureOrigin(value)
+            val commit = { if (value != origin) onApply(value) }
+
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                singleLine = true,
+                isError = originError != null,
+                shape = AgiTheme.shapes.control,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { state ->
+                        if (hadFocus && !state.isFocused) commit()
+                        hadFocus = state.isFocused
+                    },
+                textStyle = AgiTheme.typography.secondary,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = if (insecure) colors.warning else colors.accent,
+                    unfocusedBorderColor = if (insecure) colors.warning else colors.hairline,
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { commit() }),
+            )
+
+            originError?.let { error ->
+                Spacer(Modifier.height(AgiTheme.spacing.xs))
+                Text(
+                    text = error.resolve(),
+                    style = AgiTheme.typography.caption,
+                    color = colors.danger,
+                )
+            }
+            if (insecure && originError == null) {
+                Spacer(Modifier.height(AgiTheme.spacing.xs))
+                Text(
+                    text = stringResource(Res.string.settings_insecure_origin),
+                    style = AgiTheme.typography.caption,
+                    color = colors.warning,
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -245,8 +331,10 @@ private fun <T> ChoicePicker(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = SETTINGS_ROW_HEIGHT)
+                .clip(AgiTheme.shapes.control)
                 .clickable { open = true }
-                .padding(vertical = AgiTheme.spacing.md),
+                .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

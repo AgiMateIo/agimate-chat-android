@@ -266,6 +266,7 @@ private fun FileRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(AgiTheme.shapes.control)
             .clickable(onClick = onClick)
             .padding(horizontal = AgiTheme.spacing.screen, vertical = AgiTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,

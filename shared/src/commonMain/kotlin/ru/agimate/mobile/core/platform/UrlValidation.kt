@@ -41,3 +41,18 @@ fun isSafeWebUrl(url: String, allowInsecure: Boolean = false): Boolean {
     }
     return host.isNotBlank()
 }
+
+/**
+ * Адрес сервера без шифрования: явный `http://` или адрес без схемы, который нормализуется в
+ * `http://`. Такой origin разрешён, но экран настроек обязан предупредить — трафик и учётные
+ * данные идут открытым текстом.
+ */
+fun isInsecureOrigin(origin: String): Boolean {
+    val trimmed = origin.trim()
+    return when {
+        trimmed.startsWith("https://", ignoreCase = true) -> false
+        trimmed.startsWith("http://", ignoreCase = true) -> true
+        trimmed.contains("://") -> false
+        else -> trimmed.isNotEmpty()
+    }
+}

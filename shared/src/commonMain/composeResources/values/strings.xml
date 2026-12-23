@@ -33,7 +33,9 @@
 
     <!-- Настройки: язык, тема, адрес сервера -->
     <string name="settings_title">Settings</string>
-    <string name="settings_origin_label">Server (debug builds only)</string>
+    <string name="settings_origin_label">Server</string>
+    <string name="settings_custom_server">Use a custom server</string>
+    <string name="settings_insecure_origin">This address uses HTTP — traffic is sent unencrypted.</string>
     <string name="settings_bad_origin">That address does not look right</string>
 
     <!-- Вход -->

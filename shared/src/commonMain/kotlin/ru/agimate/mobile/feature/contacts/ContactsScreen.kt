@@ -252,6 +252,7 @@ private fun ContactRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(modifier)
+            .clip(AgiTheme.shapes.control)
             .clickable(onClick = onClick)
             .padding(horizontal = AgiTheme.spacing.screen, vertical = AgiTheme.spacing.md),
         verticalAlignment = Alignment.CenterVertically,

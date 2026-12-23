@@ -53,6 +53,7 @@ fun RenameDialog(
                     onValueChange = { if (maxLength == null || it.length <= maxLength) value = it },
                     singleLine = true,
                     enabled = !busy,
+                    shape = AgiTheme.shapes.control,
                     textStyle = AgiTheme.typography.body,
                     modifier = Modifier.fillMaxWidth(),
                 )

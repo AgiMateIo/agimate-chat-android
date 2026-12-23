@@ -247,7 +247,10 @@ private fun ConfirmStep(
                     ),
                     style = AgiTheme.typography.caption,
                     color = colors.accent,
-                    modifier = Modifier.clickable(onClick = onToggleInstructions),
+                    modifier = Modifier
+                        .clip(AgiTheme.shapes.control)
+                        .clickable(onClick = onToggleInstructions)
+                        .padding(horizontal = AgiTheme.spacing.xs, vertical = AgiTheme.spacing.xs),
                 )
             }
 

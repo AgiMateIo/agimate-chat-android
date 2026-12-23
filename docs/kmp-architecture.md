@@ -173,8 +173,9 @@ DTO и оркестрацию из `data` (перенос `PushSubscriptions` в
   трогает).
 - **Платформа и ввод.** `DesktopCrypto`, `DesktopLocaleProvider` (`Locale.setDefault` и выбор в
   `SettingsStore`), `DesktopPlatformFormatters` (`java.time`), `DesktopBrowserLauncher`
-  (`Desktop.browse`; dev-конфиг с `allowOriginOverride` открывает локальные `http://`, остальные —
-  только `https`, адреса с редиректом на `agimate://` отклоняются), `DesktopExternalActions` (буфер обмена, открытие
+  (`Desktop.browse`; `allowOriginOverride` на desktop открывает выбранный в настройках сервер,
+  включая `http://` с предупреждением, остальные — только `https`, адреса с редиректом на
+  `agimate://` отклоняются), `DesktopExternalActions` (буфер обмена, открытие
   файлов в системном приложении по белому списку расширений и mime), `DesktopHttpEngine` (OkHttp,
   как на Android), `DesktopMotionScale`, `DesktopDeviceInfo`, `DesktopLogger`, `DesktopUploadSource`
   и `PlatformPickers.desktop.kt` (системный `JFileChooser`; камера и разрешение на уведомления —
@@ -200,9 +201,10 @@ DTO и оркестрацию из `data` (перенос `PushSubscriptions` в
 `desktopApp/Main.kt` как `AppHost(DesktopPlatformDeps(desktopAppConfig(BuildInfo.DEV,
 BuildInfo.VERSION_NAME)))`. `desktopAppConfig` по умолчанию продакшн: `debug = false`,
 `apiOrigin = https://api.agimate.io`, `siteOrigin = https://www.agimate.io`,
-`allowOriginOverride = false`; dev-конфигурация с локальными `http://localhost:8000` и
-`http://localhost:3000` включается только сборочным флагом `AGIMATE_DEV=1` или
-`-PagimateDev=true` (`AGIMATE_DEV=1 ./gradlew :desktopApp:run`). `BuildInfo` (`VERSION_NAME`, `DEV`)
+`allowOriginOverride = true` — адрес сервера меняется в настройках в любом desktop-билде
+(self-hosted установка; `http://` разрешён с предупреждением под полем); dev-конфигурация с
+локальными `http://localhost:8000` и `http://localhost:3000` включается только сборочным флагом
+`AGIMATE_DEV=1` или `-PagimateDev=true` (`AGIMATE_DEV=1 ./gradlew :desktopApp:run`). `BuildInfo` (`VERSION_NAME`, `DEV`)
 генерируется задачей `generateDesktopBuildInfo` из `agimateVersion` и этого флага на этапе
 конфигурации; в рантайме переменная окружения не читается.
 

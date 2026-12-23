@@ -94,9 +94,14 @@ fun ProfileScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = AgiTheme.spacing.screen),
+                // Строки-переходы сами добавляют 8 dp внутри подсветки, остальной контент держит
+                // те же 16 dp от края за счёт внешнего отступа.
+                .padding(horizontal = AgiTheme.spacing.sm),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 AgentAvatar(name = state.displayName.ifBlank { state.email.orEmpty() }, size = 52.dp)
                 Spacer(Modifier.width(AgiTheme.spacing.md))
                 Column {
@@ -134,13 +139,15 @@ fun ProfileScreen(
                 text = stringResource(Res.string.profile_devices),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
+                modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
             )
 
             Spacer(Modifier.height(AgiTheme.spacing.sm))
 
             when {
                 state.loading -> Column(
-                    verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.md)
+                    modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(AgiTheme.spacing.md),
                 ) {
                     repeat(3) {
                         Skeleton(modifier = Modifier.fillMaxWidth(), height = 44.dp)
@@ -151,6 +158,7 @@ fun ProfileScreen(
                     text = state.error?.resolve() ?: stringResource(Res.string.profile_devices_empty),
                     style = AgiTheme.typography.secondary,
                     color = colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
                 )
 
                 else -> Column {
@@ -174,6 +182,7 @@ fun ProfileScreen(
                     text = state.error.resolve(),
                     style = AgiTheme.typography.caption,
                     color = colors.danger,
+                    modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
                 )
             }
 
@@ -183,6 +192,7 @@ fun ProfileScreen(
                 text = stringResource(Res.string.profile_revoke_note),
                 style = AgiTheme.typography.caption,
                 color = colors.textTertiary,
+                modifier = Modifier.padding(horizontal = AgiTheme.spacing.sm),
             )
 
             Spacer(Modifier.height(AgiTheme.spacing.xxl))
@@ -232,7 +242,7 @@ private fun DeviceRowView(device: DeviceRow, pushNote: PushNote?, onRevoke: () -
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = AgiTheme.spacing.md),
+            .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -283,7 +293,10 @@ private fun DeviceRowView(device: DeviceRow, pushNote: PushNote?, onRevoke: () -
                     text = stringResource(Res.string.profile_disconnect),
                     style = AgiTheme.typography.secondary,
                     color = colors.danger,
-                    modifier = Modifier.clickable(onClick = onRevoke),
+                    modifier = Modifier
+                        .clip(AgiTheme.shapes.control)
+                        .clickable(onClick = onRevoke)
+                        .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.xs),
                 )
             }
         }
@@ -297,8 +310,9 @@ private fun NavRow(title: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(AgiTheme.shapes.control)
             .clickable(onClick = onClick)
-            .padding(vertical = AgiTheme.spacing.md),
+            .padding(horizontal = AgiTheme.spacing.sm, vertical = AgiTheme.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

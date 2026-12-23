@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -102,6 +103,7 @@ fun OnboardingScreen(
                     style = AgiTheme.typography.action,
                     color = colors.textSecondary,
                     modifier = Modifier
+                        .clip(AgiTheme.shapes.control)
                         .clickable(role = Role.Button, onClick = onDone)
                         .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.md),
                 )
