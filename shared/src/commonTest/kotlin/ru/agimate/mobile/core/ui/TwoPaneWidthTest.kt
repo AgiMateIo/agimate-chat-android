@@ -1,10 +1,17 @@
 package ru.agimate.mobile.core.ui
 
+import ru.agimate.mobile.core.platform.PlatformCapabilities
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TwoPaneWidthTest {
+
+    @Test
+    fun `two-pane capability is declared by desktop only`() {
+        assertTrue(PlatformCapabilities.Desktop.twoPane)
+        assertFalse(PlatformCapabilities.Android.twoPane)
+    }
 
     @Test
     fun `desktop at threshold gets two panes`() {

@@ -201,12 +201,14 @@ private fun NarrowShellContent(
             tween(AgiMotion.nav, easing = AgiMotion.standard)
         }
         val navFade = tween<Float>(AgiMotion.nav, easing = AgiMotion.standard)
-        val bounds = SharedChatBounds(
-            sharedScope = sharedScope,
-            enter = fadeIn(navFade),
-            exit = fadeOut(navFade),
-            boundsTransform = boundsTransform,
-        )
+        val bounds = remember(sharedScope) {
+            SharedChatBounds(
+                sharedScope = sharedScope,
+                enter = fadeIn(navFade),
+                exit = fadeOut(navFade),
+                boundsTransform = boundsTransform,
+            )
+        }
 
         NavHost(
             navController = navController,

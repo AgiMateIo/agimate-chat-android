@@ -54,7 +54,12 @@ import ru.agimate.mobile.data.drafts.Draft
 private val DRAWER_WIDTH = 288.dp
 private const val DRAWER_ANIM_MS = 200
 
-/** С какой стороны выезжает панель переписок: слева на узком экране, справа в широкой раскладке. */
+/**
+ * С какой стороны выезжает панель переписок: слева на узком экране, справа в широкой раскладке.
+ *
+ * Сторона физическая — лево/право как в LTR, а не логические start/end: приложение только LTR,
+ * поэтому `LocalLayoutDirection` здесь не учитывается.
+ */
 enum class DrawerSide { Start, End }
 
 /**

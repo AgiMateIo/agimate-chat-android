@@ -259,10 +259,7 @@ private fun ContactRow(
             .fillMaxWidth()
             .then(modifier)
             .clip(AgiTheme.shapes.control)
-            .background(
-                if (active) colors.surfaceMuted else Color.Transparent,
-                AgiTheme.shapes.control,
-            )
+            .background(if (active) colors.surfaceMuted else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = AgiTheme.spacing.screen, vertical = AgiTheme.spacing.md),
         verticalAlignment = Alignment.CenterVertically,

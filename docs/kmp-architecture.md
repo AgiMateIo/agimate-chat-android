@@ -105,7 +105,7 @@ DTO и оркестрацию из `data` (перенос `PushSubscriptions` в
 universal links (v1 без APNs, `appLink = false`); вью, камера (на устройстве; в симуляторе picker
 возвращает `null`),
 файлы и share-sheet доступны. Флаг `twoPane` включает двухпанельную раскладку на широком окне;
-экраны проверяют не его напрямую, а `isTwoPaneLayout()` (`core/ui/WindowSize.kt`), который
+раскладку выбирает `MainGraph` через `isTwoPaneLayout()` (`core/ui/WindowSize.kt`), который
 учитывает и ширину окна. Флаги меняются в одном месте — `PlatformCapabilities.Desktop`,
 `PlatformCapabilities.Ios` и `*PlatformDeps`; экраны трогать не нужно.
 

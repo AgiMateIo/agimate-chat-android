@@ -42,6 +42,20 @@ class TwoPaneNavigationTest {
     }
 
     @Test
+    fun `left pane works before the right pane has a route`() {
+        assertEquals(Routes.PROFILE, leftPaneNavigation(null, null, true, LeftPaneTarget.Profile))
+        assertEquals(Routes.CREATE_AGENT, leftPaneNavigation(null, null, true, LeftPaneTarget.CreateAgent))
+    }
+
+    @Test
+    fun `create agent opens from profile`() {
+        assertEquals(
+            Routes.CREATE_AGENT,
+            leftPaneNavigation(Routes.PROFILE, null, true, LeftPaneTarget.CreateAgent),
+        )
+    }
+
+    @Test
     fun `secondary screens open from the placeholder or from chat`() {
         assertEquals(Routes.PROFILE, leftPaneNavigation(Routes.WIDE_EMPTY, null, true, LeftPaneTarget.Profile))
         assertEquals(Routes.CREATE_AGENT, leftPaneNavigation(Routes.CHAT, "a1", true, LeftPaneTarget.CreateAgent))

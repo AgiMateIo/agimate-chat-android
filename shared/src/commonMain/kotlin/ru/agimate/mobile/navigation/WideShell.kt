@@ -80,7 +80,7 @@ private fun WideShellContent(
                 agentName = target.agentName,
             )
         ) {
-            popUpTo(Routes.CHAT) { inclusive = true }
+            popUpTo(Routes.WIDE_EMPTY) { inclusive = false }
         }
         onPendingChatHandled()
     }

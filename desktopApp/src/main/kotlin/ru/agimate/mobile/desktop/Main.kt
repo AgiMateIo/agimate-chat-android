@@ -52,7 +52,7 @@ fun main() = application {
         onCloseRequest = ::exitApplication,
         title = "AgiMate",
         // 1100dp ширины — выше порога двухпанельной раскладки (840dp), чтобы desktop открывался
-        // сразу со списком агентов слева и диалогом справа.
+        // сразу со списком агентов слева и заглушкой диалога справа.
         state = rememberWindowState(size = DpSize(1100.dp, 760.dp)),
     ) {
         val owner = rememberNavigationEventDispatcherOwner(parent = null)

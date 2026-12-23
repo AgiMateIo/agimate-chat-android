@@ -21,7 +21,7 @@ fun windowSizeDp(): DpSize {
     return with(density) { DpSize(size.width.toDp(), size.height.toDp()) }
 }
 
-/** Ширина окна, с которой desktop показывает две колонки: список агентов и диалог. */
+/** Ширина, с которой двухпанельная раскладка показывает две колонки: список агентов и диалог. */
 const val TWO_PANE_MIN_WIDTH_DP = 840
 
 internal fun twoPaneLayoutAllowed(twoPane: Boolean, widthDp: Float): Boolean =
