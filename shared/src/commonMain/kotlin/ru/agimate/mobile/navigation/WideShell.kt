@@ -11,7 +11,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
@@ -79,6 +82,17 @@ internal fun WideShell(
         entry?.arguments?.read { getStringOrNull("agentId") },
     )
 
+    // Создание агента не публикует строку контакта, а левая колонка остаётся в композиции:
+    // после перехода из мастера в чат перечитываем список, чтобы новый агент в нём появился.
+    var contactsRefreshKey by remember { mutableIntStateOf(0) }
+    var previousRoute by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(currentRoute) {
+        if (previousRoute == Routes.CREATE_AGENT && currentRoute == Routes.CHAT) {
+            contactsRefreshKey++
+        }
+        previousRoute = currentRoute
+    }
+
     Row(modifier = Modifier.fillMaxSize()) {
         val shellOwner = remember { ShellViewModelStoreOwner() }
         DisposableEffect(shellOwner) {
@@ -87,6 +101,7 @@ internal fun WideShell(
         CompositionLocalProvider(LocalViewModelStoreOwner provides shellOwner) {
             ContactsPane(
                 activeAgentId = activeAgentId,
+                refreshKey = contactsRefreshKey,
                 onNavigate = { target ->
                     leftPaneNavigation(currentRoute, activeAgentId, canNavigateAway, target)?.let { route ->
                         rightNavController.navigate(route) {
@@ -123,10 +138,16 @@ internal fun WideShell(
 @Composable
 private fun ContactsPane(
     activeAgentId: String?,
+    refreshKey: Int,
     onNavigate: (LeftPaneTarget) -> Unit,
 ) {
     val viewModel: ContactsViewModel = metroViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Первая композиция и так грузит список через `init`; эффект нужен только для повторных
+    // срабатываний после создания агента.
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) viewModel.load(refresh = true)
+    }
     ContactsScreen(
         state = state,
         onQueryChange = viewModel::onQueryChange,

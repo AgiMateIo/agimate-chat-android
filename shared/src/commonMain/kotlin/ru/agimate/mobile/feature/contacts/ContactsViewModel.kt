@@ -19,6 +19,7 @@ import ru.agimate.mobile.core.realtime.RealtimeStatus
 import ru.agimate.mobile.core.realtime.upsertByActivity
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.uiText
+import ru.agimate.mobile.data.agents.AgentNames
 import ru.agimate.mobile.data.drafts.Draft
 import ru.agimate.mobile.data.drafts.DraftStore
 import ru.agimate.mobile.data.webchat.Contact
@@ -53,6 +54,7 @@ data class ContactsUiState(
 class ContactsViewModel @Inject constructor(
     private val repository: WebchatRepository,
     private val realtime: RealtimeClient,
+    private val agentNames: AgentNames,
     drafts: DraftStore,
 ) : ViewModel() {
 
@@ -70,11 +72,30 @@ class ContactsViewModel @Inject constructor(
      */
     private var liveDuringLoad = mutableMapOf<String, Contact>()
 
+    /** Последние известные переименования: накладываются и на ответ сервера, снятый до них. */
+    private var renames: Map<String, String> = emptyMap()
+
     init {
         observeLiveRows()
         observeRealtimeStatus()
+        observeAgentRenames()
         load()
         observeDrafts(drafts)
+    }
+
+    /**
+     * Переименование в чате живой строки контакта не порождает, поэтому имя в списке берём из
+     * [AgentNames]: список широкой раскладки не перечитывается при возврате на экран.
+     */
+    private fun observeAgentRenames() {
+        viewModelScope.launch {
+            agentNames.all().collect { map ->
+                renames = map
+                _state.update { current ->
+                    current.copy(contacts = applyAgentRenames(current.contacts, map))
+                }
+            }
+        }
     }
 
     /**
@@ -119,10 +140,12 @@ class ContactsViewModel @Inject constructor(
                 val merged = liveDuringLoad.values.fold(collected.toList()) { list, contact ->
                     list.upsertContact(contact, insertIfAbsent = true)
                 }
+                // Снимок сервера мог быть снят до переименования, которое уже знает процесс.
+                val renamed = applyAgentRenames(merged, renames)
                 loaded = true
                 _state.update {
                     it.copy(
-                        contacts = merged,
+                        contacts = renamed,
                         loading = false,
                         refreshing = false,
                         error = null,
@@ -193,4 +216,15 @@ class ContactsViewModel @Inject constructor(
         /** Защита от бесконечного дочитывания, если сервер вдруг не отдаст признак последней. */
         const val MAX_PAGES = 20
     }
+}
+
+/**
+ * Подставляет новое имя контактам, чей id есть в [renames]. Порядок строк и поля остальных
+ * контактов не меняются; контакт, которого в [renames] нет, остаётся как был.
+ */
+internal fun applyAgentRenames(
+    contacts: List<Contact>,
+    renames: Map<String, String>,
+): List<Contact> = contacts.map { contact ->
+    renames[contact.agentId]?.let { name -> contact.copy(name = name) } ?: contact
 }

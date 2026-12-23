@@ -30,4 +30,10 @@ class AgentNames @Inject constructor() {
     /** Новое имя агента — только если его переименовали; исходное у экрана своё. */
     fun of(agentId: String): Flow<String> =
         renamed.map { it[agentId] }.filterNotNull().distinctUntilChanged()
+
+    /**
+     * Все переименования, известные за эту жизнь процесса. Нужны спискам, которые не
+     * перечитываются при возврате на экран: живой строки контакта правка агента не порождает.
+     */
+    fun all(): Flow<Map<String, String>> = renamed
 }
