@@ -211,6 +211,9 @@ On Linux, sign-in and external links open through `xdg-open`, then `gio open`, w
 `java.awt.Desktop` as the fallback (`DesktopSystemOpener`), because `Desktop.browse` fails on
 some desktop environments; file open/share and "Open in browser" use the same opener. The
 `xdg-utils` (or `libglib2.0-bin` for `gio`) package should be installed on the target machine.
+On Linux the app also ensures `TMPDIR` ends with `/` before CEF starts (`setenv` via FFM):
+the pinned JCEF 152 otherwise builds the custom-scheme temp path without a separator and
+views fail with `VALIDATION_ERROR_DESERIALIZATION_FAILED` / renderer crash.
 
 **Renderer sandbox acceptance on Linux and Windows** is still **NOT VERIFIED** and remains an
 acceptance blocker — the flags are enabled in code, but views on those targets are not accepted

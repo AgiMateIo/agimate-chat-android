@@ -368,7 +368,13 @@ class DesktopCefRuntime private constructor(
         fun create(
             logger: Logger,
             onBeforeTerminate: () -> Boolean = { false },
-        ): DesktopCefRuntime = DesktopCefRuntime(logger, onBeforeTerminate)
+        ): DesktopCefRuntime {
+            // На Linux до инициализации CEF: JCEF 152 теряет custom scheme, если TMPDIR без слеша.
+            if (!prepareJcefTempDirForLinux()) {
+                logger.warn(TAG, "Не удалось выставить TMPDIR со слешем для JCEF")
+            }
+            return DesktopCefRuntime(logger, onBeforeTerminate)
+        }
 
         private const val TAG = "DesktopCef"
         private const val CACHE_DIR_PREFIX = "agimate-cef-"

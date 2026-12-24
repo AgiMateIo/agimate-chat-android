@@ -153,10 +153,12 @@ renderer sandbox: выключить `agentViews`/`inlineViews`/`htmlPreview`.
 - **`build_meta.json`**: проверка `release_tag`/`platform` идёт подстрокой (`contains`), а не
   разбором JSON; заменить на строгий разбор (или хотя бы точный regex с экранированием), чтобы
   неверный бандл не прошёл проверку.
-- **`$TMPDIR` и временные файлы JCEF на Linux/Windows**: проверить отсутствие `TMPDIR`,
-  пути с пробелами/не-ASCII, склейку разделителя (баг `util_posix.cpp` в JCEF 152 на Linux,
-  см. выше) и права на `$TMPDIR/jcef-p<pid>_scheme.tmp` и временный `agimate-cef-*`; для
-  Windows — пути с пробелами/кириллицей в `%TEMP%`.
+- **`$TMPDIR` и временные файлы JCEF на Linux/Windows**: обход склейки разделителя в
+  `util_posix.cpp` JCEF 152 (потеря custom scheme при `TMPDIR` без завершающего `/`) уже
+  встроен: `prepareJcefTempDirForLinux` до инициализации CEF выставляет `TMPDIR` со слешем
+  через `setenv`; остаётся проверить на Linux пути с пробелами/не-ASCII, права на
+  `$TMPDIR/jcef-p<pid>_scheme.tmp` и временный `agimate-cef-*`, а для Windows — пути с
+  пробелами/кириллицей в `%TEMP%`.
 
 Это блокеры приёмки Windows/Linux, а не macOS; на macOS упаковка и запуск проверены (см.
 README и `docs/kmp-architecture.md`). Живая проверка HTML-предпросмотра на Windows x64 и Linux
