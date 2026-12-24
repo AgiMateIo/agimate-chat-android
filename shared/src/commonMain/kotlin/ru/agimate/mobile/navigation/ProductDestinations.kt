@@ -9,6 +9,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.ResizeMode
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.RemeasureToBounds
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +44,8 @@ import ru.agimate.mobile.core.platform.rememberSaveGate
 import ru.agimate.mobile.core.ui.AgiBackHandler
 import ru.agimate.mobile.core.ui.locale.LocalAppLocale
 import ru.agimate.mobile.core.ui.theme.AgiTheme
+import ru.agimate.mobile.core.views.LocalViewSurfaceHidden
+import ru.agimate.mobile.core.views.viewSurfaceHiddenByTransition
 import ru.agimate.mobile.data.files.StoredFile
 import ru.agimate.mobile.feature.authmethods.AuthMethodsScreen
 import ru.agimate.mobile.feature.chat.ChatScreen
@@ -210,98 +213,104 @@ internal fun NavGraphBuilder.productDestinations(
             Modifier
         }
 
-        ChatScreen(
-            state = state,
-            fileUrl = viewModel::fileUrl,
-            onBack = { if (state.canNavigateAway) navController.popBackStack() },
-            showBack = !wide,
-            drawerSide = if (wide) DrawerSide.End else DrawerSide.Start,
-            onInputChange = viewModel::onInputChange,
-            onSend = viewModel::send,
-            onStop = viewModel::stop,
-            onAttachFile = picker,
-            onTakePhoto = camera,
-            onRemoveAttachment = viewModel::removeAttachment,
-            onLoadOlder = viewModel::loadOlder,
-            onRetryLoadOlder = viewModel::retryLoadOlder,
-            onRetryLoad = viewModel::reload,
-            onReachedBottom = viewModel::onReachedBottom,
-            actions = actions,
-            onOpenPlans = {
-                val url = plansUrl(siteOrigin, language)
-                // Страница тарифов открывается платформенным браузером; если браузера нет,
-                // остаётся системное открытие ссылки. Не смог ни тот, ни другой — нажатие
-                // остаётся без последствий, а не роняет чат.
-                plansScope.launch {
-                    val opened = browserLauncher.open(url, plansToolbar, plansToolbar)
-                    if (!opened) externalActions.openUrl(url)
-                }
-            },
-            onSelectSession = { session ->
-                val agent = state.agentId
-                if (agent != null && state.canNavigateAway &&
-                    session.sessionId != state.activeSessionId
-                ) {
-                    navController.navigate(
-                        Routes.chat(
-                            agentId = agent,
-                            sessionId = session.sessionId,
-                            agentName = state.agentName,
-                            agentEnabled = state.agentEnabled,
-                        )
-                    ) {
-                        popUpTo(Routes.CHAT) { inclusive = true }
+        // Heavyweight-канвасы CEF не участвуют в alpha-анимации Compose: на fade-переходе
+        // (contacts↔chat) уходящий чат остался бы непрозрачным поверх нового экрана и ловил бы
+        // клики. Пока переход не завершён на видимом состоянии, скрываем поверхности.
+        val hideViewSurfaces = viewSurfaceHiddenByTransition()
+        CompositionLocalProvider(LocalViewSurfaceHidden provides hideViewSurfaces) {
+            ChatScreen(
+                state = state,
+                fileUrl = viewModel::fileUrl,
+                onBack = { if (state.canNavigateAway) navController.popBackStack() },
+                showBack = !wide,
+                drawerSide = if (wide) DrawerSide.End else DrawerSide.Start,
+                onInputChange = viewModel::onInputChange,
+                onSend = viewModel::send,
+                onStop = viewModel::stop,
+                onAttachFile = picker,
+                onTakePhoto = camera,
+                onRemoveAttachment = viewModel::removeAttachment,
+                onLoadOlder = viewModel::loadOlder,
+                onRetryLoadOlder = viewModel::retryLoadOlder,
+                onRetryLoad = viewModel::reload,
+                onReachedBottom = viewModel::onReachedBottom,
+                actions = actions,
+                onOpenPlans = {
+                    val url = plansUrl(siteOrigin, language)
+                    // Страница тарифов открывается платформенным браузером; если браузера нет,
+                    // остаётся системное открытие ссылки. Не смог ни тот, ни другой — нажатие
+                    // остаётся без последствий, а не роняет чат.
+                    plansScope.launch {
+                        val opened = browserLauncher.open(url, plansToolbar, plansToolbar)
+                        if (!opened) externalActions.openUrl(url)
                     }
-                }
-            },
-            onNewChat = {
-                val agent = state.agentId
-                if (agent != null && !state.isDraft && state.canNavigateAway) {
-                    navController.navigate(
-                        Routes.chat(
-                            agentId = agent,
-                            new = true,
-                            agentName = state.agentName,
-                            agentEnabled = state.agentEnabled,
-                        )
+                },
+                onSelectSession = { session ->
+                    val agent = state.agentId
+                    if (agent != null && state.canNavigateAway &&
+                        session.sessionId != state.activeSessionId
                     ) {
-                        popUpTo(Routes.CHAT) { inclusive = true }
+                        navController.navigate(
+                            Routes.chat(
+                                agentId = agent,
+                                sessionId = session.sessionId,
+                                agentName = state.agentName,
+                                agentEnabled = state.agentEnabled,
+                            )
+                        ) {
+                            popUpTo(Routes.CHAT) { inclusive = true }
+                        }
                     }
-                }
-            },
-            onRetrySessions = viewModel::retrySessions,
-            onLoadMoreSessions = viewModel::loadMoreSessions,
-            onRetrySessionLoad = viewModel::retrySessionLoad,
-            onCloseSession = viewModel::closeSession,
-            onOpenFiles = {
-                if (state.activeSessionId != null) files = FilesMode.Browse
-            },
-            onOpenViews = { id ->
-                if (capabilities.agentViews) {
-                    navController.navigate(Routes.agentViews(id, state.agentName))
-                }
-            },
-            onPickStored = { files = FilesMode.Pick },
-            onStarter = viewModel::sendStarter,
-            onHideStarter = viewModel::hideStarter,
-            onRename = viewModel::startRename,
-            onRenameConfirm = viewModel::rename,
-            onRenameDismiss = viewModel::dismissRename,
-            onExpandView = viewModel::expandView,
-            onCollapseView = viewModel::collapseView,
-            onRetryView = viewModel::retryView,
-            onOpenFullScreenView = { toolCallId ->
-                val agent = state.agentId
-                val sessionId = state.activeSessionId
-                if (capabilities.agentViews && agent != null && sessionId != null) {
-                    navController.navigate(Routes.agentView(agent, sessionId, toolCallId))
-                }
-            },
-            onCallViewTool = viewModel::callViewTool,
-            onViewRendererGone = viewModel::onViewRendererGone,
-            windowModifier = windowModifier,
-            headerAgentModifier = headerAgentModifier,
-        )
+                },
+                onNewChat = {
+                    val agent = state.agentId
+                    if (agent != null && !state.isDraft && state.canNavigateAway) {
+                        navController.navigate(
+                            Routes.chat(
+                                agentId = agent,
+                                new = true,
+                                agentName = state.agentName,
+                                agentEnabled = state.agentEnabled,
+                            )
+                        ) {
+                            popUpTo(Routes.CHAT) { inclusive = true }
+                        }
+                    }
+                },
+                onRetrySessions = viewModel::retrySessions,
+                onLoadMoreSessions = viewModel::loadMoreSessions,
+                onRetrySessionLoad = viewModel::retrySessionLoad,
+                onCloseSession = viewModel::closeSession,
+                onOpenFiles = {
+                    if (state.activeSessionId != null) files = FilesMode.Browse
+                },
+                onOpenViews = { id ->
+                    if (capabilities.agentViews) {
+                        navController.navigate(Routes.agentViews(id, state.agentName))
+                    }
+                },
+                onPickStored = { files = FilesMode.Pick },
+                onStarter = viewModel::sendStarter,
+                onHideStarter = viewModel::hideStarter,
+                onRename = viewModel::startRename,
+                onRenameConfirm = viewModel::rename,
+                onRenameDismiss = viewModel::dismissRename,
+                onExpandView = viewModel::expandView,
+                onCollapseView = viewModel::collapseView,
+                onRetryView = viewModel::retryView,
+                onOpenFullScreenView = { toolCallId ->
+                    val agent = state.agentId
+                    val sessionId = state.activeSessionId
+                    if (capabilities.agentViews && agent != null && sessionId != null) {
+                        navController.navigate(Routes.agentView(agent, sessionId, toolCallId))
+                    }
+                },
+                onCallViewTool = viewModel::callViewTool,
+                onViewRendererGone = viewModel::onViewRendererGone,
+                windowModifier = windowModifier,
+                headerAgentModifier = headerAgentModifier,
+            )
+        }
     }
 
     // Вью агента открываются из переписки, но живут отдельным маршрутом: страница занимает

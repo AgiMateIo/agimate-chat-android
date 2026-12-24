@@ -76,13 +76,35 @@ const val INLINE_VIEW_MIN_DP = 320
 const val INLINE_VIEW_MAX_DP = 720
 
 /**
+ * Максимальная высота содержимого инлайн-карточки в dp, при которой карточка целиком помещается
+ * во вьюпорт списка.
+ *
+ * Во вьюпорт входит заголовок карточки и зазор её элемента списка; их вычитаем. Нижняя граница —
+ * 0: при нехватке места карточка всё равно не должна становиться выше вьюпорта, иначе она никогда
+ * не окажется видимой целиком и heavyweight-канвас останется скрытым навсегда.
+ */
+fun inlineViewContentMaxHeightDp(
+    viewportHeightDp: Int,
+    itemGapDp: Int,
+    headerHeightDp: Int,
+): Int = (viewportHeightDp - itemGapDp - headerHeightDp).coerceAtLeast(0)
+
+/**
  * Высота кадра в dp из запрошенной страницей высоты в CSS px.
  *
  * При viewport-мете обёртки 1 CSS px ≈ 1 dp. Верхний предел не опускается ниже минимума: в
  * ландшафте 70% экрана меньше 320 dp, и `coerceIn` с перевёрнутым диапазоном бросил бы исключение.
+ * [maxAvailableHeightDp] ограничивает высоту вьюпортом списка: если места меньше минимума, минимум
+ * опускается до доступного, чтобы карточку можно было прокрутить в видимую область целиком.
  */
-fun clampInlineViewHeight(requested: Double, screenHeightDp: Int): Int {
-    val ceiling = minOf(INLINE_VIEW_MAX_DP, (screenHeightDp * 0.7).toInt())
-        .coerceAtLeast(INLINE_VIEW_MIN_DP)
-    return requested.toInt().coerceIn(INLINE_VIEW_MIN_DP, ceiling)
+fun clampInlineViewHeight(
+    requested: Double,
+    screenHeightDp: Int,
+    maxAvailableHeightDp: Int = Int.MAX_VALUE,
+): Int {
+    val available = maxAvailableHeightDp.coerceAtLeast(0)
+    val floor = minOf(INLINE_VIEW_MIN_DP, available)
+    val ceiling = minOf(INLINE_VIEW_MAX_DP, (screenHeightDp * 0.7).toInt(), available)
+        .coerceAtLeast(floor)
+    return requested.toInt().coerceIn(floor, ceiling)
 }

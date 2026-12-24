@@ -62,6 +62,7 @@ import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.core.ui.text.UiText
 import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiTheme
+import ru.agimate.mobile.core.views.TrackViewSurfaceOverlay
 import ru.agimate.mobile.data.files.PendingAttachment
 import ru.agimate.mobile.shared.generated.resources.*
 
@@ -246,6 +247,7 @@ internal fun Composer(
                     // У «+» три пути: снять, загрузить с телефона и взять то, что уже лежит на
                     // сервере. Третий не стоит ни байта трафика — у такого файла id уже есть.
                     var attachMenu by remember { mutableStateOf(false) }
+                    TrackViewSurfaceOverlay(attachMenu)
                     Box {
                         Box(
                             modifier = Modifier

@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -61,7 +62,11 @@ import ru.agimate.mobile.core.ui.text.resolve
 import ru.agimate.mobile.core.ui.theme.AgiMotion
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.theme.chatCanvas
+import ru.agimate.mobile.core.views.LocalViewSurfaceHidden
+import ru.agimate.mobile.core.views.LocalViewSurfaceOverlayTracker
 import ru.agimate.mobile.core.views.ViewHostContext
+import ru.agimate.mobile.core.views.ViewSurfaceOverlayTracker
+import ru.agimate.mobile.core.views.isItemFullyVisible
 import ru.agimate.mobile.core.views.viewHostContext
 import ru.agimate.mobile.data.agents.Starter
 import ru.agimate.mobile.data.views.ToolCallDescriptor
@@ -194,6 +199,11 @@ fun ChatScreen(
     val colors = AgiTheme.colors
     val listState = rememberLazyListState()
     val capabilities = LocalPlatformCapabilities.current
+    // Счётчик открытых меню экрана: пока они открыты, инлайн-канвасы CEF скрываются, иначе
+    // heavyweight-поверхность нарисуется поверх меню (Compose Desktop рисует попапы на том же
+    // полотне) и перехватит клики. Внешнее скрытие (HTML-предпросмотр) сохраняется.
+    val overlayTracker = remember { ViewSurfaceOverlayTracker() }
+    val outerSurfaceHidden = LocalViewSurfaceHidden.current
 
     // Группы разворачиваются в карточки: карточка — отдельный элемент перевёрнутого списка.
     // Платформа без inline-вью карточек не рисует — остаются строки прогресса, по которым
@@ -201,6 +211,37 @@ fun ChatScreen(
     val rows = remember(state.items, state.inlineViews, state.agentId, capabilities.inlineViews) {
         val built = buildChatRows(state.items, state.inlineViews, state.agentId)
         if (capabilities.inlineViews) built else built.filterNot { it is ChatRow.Card }
+    }
+    // Полностью видимые карточки: частично ушедшую вью нельзя показывать под шапкой или
+    // панелью ввода. Смещения берутся из layoutInfo — он уже учитывает contentPadding и
+    // служебный элемент «печатает…».
+    val cardKeys = remember(rows) {
+        rows.filterIsInstance<ChatRow.Card>().mapTo(HashSet()) { it.key }
+    }
+    val density = LocalDensity.current
+    val fullyVisibleCardKeys by remember(listState, cardKeys) {
+        derivedStateOf {
+            val layout = listState.layoutInfo
+            val viewportStart = layout.viewportStartOffset
+            val viewportEnd = layout.viewportEndOffset
+            layout.visibleItemsInfo
+                .asSequence()
+                .filter { it.key in cardKeys }
+                .filter { isItemFullyVisible(it.offset, it.size, viewportStart, viewportEnd) }
+                .mapTo(HashSet()) { it.key }
+        }
+    }
+    // Высота вьюпорта ленты, доступная элементам: разница смещений учитывает перевёрнутый
+    // список и видимую область padding, а сам padding вычитаем, чтобы карточка не упиралась в
+    // края и не обрезалась шапкой/панелью. Окно/баннер меняют высоту — derivedState пересчитает
+    // ограничение высоты инлайн-карточки.
+    val listViewportHeightDp by remember(listState, density) {
+        derivedStateOf {
+            val layout = listState.layoutInfo
+            val span = layout.viewportEndOffset - layout.viewportStartOffset
+            val available = span - layout.beforeContentPadding - layout.afterContentPadding
+            if (available <= 0) null else with(density) { available.toDp().value.toInt() }
+        }
     }
     val openLink = rememberViewLinkOpener()
     val locale = LocalAppLocale.current
@@ -224,7 +265,6 @@ fun ChatScreen(
         }
     }
     val atBottom by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-    val density = LocalDensity.current
     val bottomSlop = remember(density) { with(density) { STICK_TO_BOTTOM_SLOP.roundToPx() } }
 
     // Упавшая старая страница отключает автоподгрузку до ручного повтора: иначе лента у верха
@@ -296,288 +336,299 @@ fun ChatScreen(
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     AgiBackHandler(enabled = drawerOpen || state.sending) { if (drawerOpen) drawerOpen = false }
 
-    Box(
-        modifier = Modifier
-            // sharedBounds снаружи fillMaxSize: при переходе из списка он перемеряет окно под
-            // анимируемую высоту, а fillMaxSize заполняет уже её. Наоборот — размер был бы
-            // жёстко полным экраном и высота не анимировалась бы.
-            .then(windowModifier)
-            .fillMaxSize()
-            .clipToBounds()
-            .background(colors.surface),
-    ) {
-        Column(
+    // Любой внутриоконный Compose-оверлей поверх чата: ящик, просмотрщик, диалог и меню.
+    val overlayActive = drawerOpen || viewer != null || state.renaming != null ||
+        overlayTracker.anyOpen
+    val visibleCards = fullyVisibleCardKeys
+
+    CompositionLocalProvider(LocalViewSurfaceOverlayTracker provides overlayTracker) {
+        Box(
             modifier = Modifier
+                // sharedBounds снаружи fillMaxSize: при переходе из списка он перемеряет окно под
+                // анимируемую высоту, а fillMaxSize заполняет уже её. Наоборот — размер был бы
+                // жёстко полным экраном и высота не анимировалась бы.
+                .then(windowModifier)
                 .fillMaxSize()
-                // Чат занимает весь экран; снизу отступают только клавиатура и навигационная
-                // панель, а статус-бар учитывается внутри шапки. Объединение вставок, а не
-                // imePadding с navigationBarsPadding под ним: клавиатура рисуется поверх
-                // навигационной панели, и два отступа подряд дали бы лишнюю полосу фона.
-                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                .clipToBounds()
+                .background(colors.surface),
         ) {
-            ChatHeader(
-                state = state,
-                drawerOpen = drawerOpen,
-                onBack = onBack,
-                onToggleDrawer = { drawerOpen = !drawerOpen },
-                onNewChat = onNewChat,
-                onCloseSession = onCloseSession,
-                onOpenFiles = onOpenFiles,
-                onOpenViews = onOpenViews,
-                onRename = onRename,
-                agentModifier = headerAgentModifier,
-                showBack = showBack,
-            )
-
-            // Полоска забирает высоту у ленты, и появлением встык она сдвигает всё содержимое
-            // рывком. Раскрытие показывает, что подвинулось и почему.
-            AnimatedVisibility(
-                visible = state.realtime == RealtimeStatus.Disconnected,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
-            ) {
-                Text(
-                    text = stringResource(Res.string.chat_realtime_lost),
-                    style = AgiTheme.typography.caption,
-                    color = colors.textSecondary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colors.surfaceMuted)
-                        .padding(horizontal = AgiTheme.spacing.screen, vertical = AgiTheme.spacing.sm),
-                )
-            }
-
-            Box(
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .chatCanvas(),
-                contentAlignment = Alignment.TopCenter,
+                    .fillMaxSize()
+                    // Чат занимает весь экран; снизу отступают только клавиатура и навигационная
+                    // панель, а статус-бар учитывается внутри шапки. Объединение вставок, а не
+                    // imePadding с navigationBarsPadding под ним: клавиатура рисуется поверх
+                    // навигационной панели, и два отступа подряд дали бы лишнюю полосу фона.
+                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             ) {
-                when {
-                    state.resolvingSessions -> SessionsLoading()
+                ChatHeader(
+                    state = state,
+                    drawerOpen = drawerOpen,
+                    onBack = onBack,
+                    onToggleDrawer = { drawerOpen = !drawerOpen },
+                    onNewChat = onNewChat,
+                    onCloseSession = onCloseSession,
+                    onOpenFiles = onOpenFiles,
+                    onOpenViews = onOpenViews,
+                    onRename = onRename,
+                    agentModifier = headerAgentModifier,
+                    showBack = showBack,
+                )
 
-                    state.entryError != null -> ErrorState(
-                        message = state.entryError.resolve(),
-                        onRetry = onRetrySessions,
+                // Полоска забирает высоту у ленты, и появлением встык она сдвигает всё содержимое
+                // рывком. Раскрытие показывает, что подвинулось и почему.
+                AnimatedVisibility(
+                    visible = state.realtime == RealtimeStatus.Disconnected,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.chat_realtime_lost),
+                        style = AgiTheme.typography.caption,
+                        color = colors.textSecondary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(colors.surfaceMuted)
+                            .padding(horizontal = AgiTheme.spacing.screen, vertical = AgiTheme.spacing.sm),
                     )
+                }
 
-                    state.loading -> ChatSkeleton()
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .chatCanvas(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    when {
+                        state.resolvingSessions -> SessionsLoading()
 
-                    // Порядок веток важнее, чем кажется: без этой человек с оборвавшейся связью
-                    // видел приглашение написать первое сообщение в переписку, где их сотни, —
-                    // то есть решал, что всё стёрлось.
-                    state.error != null && state.items.isEmpty() -> ErrorState(
-                        message = state.error.resolve(),
-                        onRetry = onRetryLoad,
-                    )
-
-                    state.items.isEmpty() -> {
-                        val starters = state.visibleStarters
-                        val hasGreeting = starters?.greeting?.isNotBlank() == true
-                        val hasStarters = starters?.items?.isNotEmpty() == true
-                        val hasRecents = state.sessions.sessions.isNotEmpty()
-                        val sessionsLoading =
-                            state.sessions.loading && state.sessions.sessions.isEmpty()
-                        val sessionsError = state.sessions.error != null
-                        val isEmpty = !state.loading && state.items.isEmpty() &&
-                            !state.isRunning && state.error == null
-                        val mode = emptyChatMode(
-                            isEmpty = isEmpty,
-                            isDraft = state.isDraft,
-                            closed = state.closed,
-                            hasGreeting = hasGreeting,
-                            hasStarters = hasStarters,
-                            startersPending = state.startersPending,
-                            sessionsLoading = sessionsLoading,
-                            sessionsError = sessionsError,
-                            hasRecents = hasRecents,
+                        state.entryError != null -> ErrorState(
+                            message = state.entryError.resolve(),
+                            onRetry = onRetrySessions,
                         )
-                        val greeting = starters?.greeting?.takeIf { it.isNotBlank() }
-                        val startersList = starters?.items.orEmpty()
-                        val moreLabel: @Composable (Int) -> String = { count ->
-                            pluralStringResource(Res.plurals.chat_more_starters, count, count)
-                        }
-                        when (mode) {
-                            // Подсказки ещё в пути: пустой экран ждёт, чтобы плейсхолдер не
-                            // мелькнул перед приветствием.
-                            null -> Unit
 
-                            EmptyChatMode.Placeholder -> EmptyChatPlaceholder()
+                        state.loading -> ChatSkeleton()
 
-                            EmptyChatMode.StartersOnly -> EmptyChatColumn {
-                                ChatIntro(agentName = state.agentName, greeting = greeting)
-                                if (startersList.isNotEmpty()) {
+                        // Порядок веток важнее, чем кажется: без этой человек с оборвавшейся связью
+                        // видел приглашение написать первое сообщение в переписку, где их сотни, —
+                        // то есть решал, что всё стёрлось.
+                        state.error != null && state.items.isEmpty() -> ErrorState(
+                            message = state.error.resolve(),
+                            onRetry = onRetryLoad,
+                        )
+
+                        state.items.isEmpty() -> {
+                            val starters = state.visibleStarters
+                            val hasGreeting = starters?.greeting?.isNotBlank() == true
+                            val hasStarters = starters?.items?.isNotEmpty() == true
+                            val hasRecents = state.sessions.sessions.isNotEmpty()
+                            val sessionsLoading =
+                                state.sessions.loading && state.sessions.sessions.isEmpty()
+                            val sessionsError = state.sessions.error != null
+                            val isEmpty = !state.loading && state.items.isEmpty() &&
+                                !state.isRunning && state.error == null
+                            val mode = emptyChatMode(
+                                isEmpty = isEmpty,
+                                isDraft = state.isDraft,
+                                closed = state.closed,
+                                hasGreeting = hasGreeting,
+                                hasStarters = hasStarters,
+                                startersPending = state.startersPending,
+                                sessionsLoading = sessionsLoading,
+                                sessionsError = sessionsError,
+                                hasRecents = hasRecents,
+                            )
+                            val greeting = starters?.greeting?.takeIf { it.isNotBlank() }
+                            val startersList = starters?.items.orEmpty()
+                            val moreLabel: @Composable (Int) -> String = { count ->
+                                pluralStringResource(Res.plurals.chat_more_starters, count, count)
+                            }
+                            when (mode) {
+                                // Подсказки ещё в пути: пустой экран ждёт, чтобы плейсхолдер не
+                                // мелькнул перед приветствием.
+                                null -> Unit
+
+                                EmptyChatMode.Placeholder -> EmptyChatPlaceholder()
+
+                                EmptyChatMode.StartersOnly -> EmptyChatColumn {
+                                    ChatIntro(agentName = state.agentName, greeting = greeting)
+                                    if (startersList.isNotEmpty()) {
+                                        Spacer(Modifier.height(AgiTheme.spacing.lg))
+                                        StarterList(
+                                            starters = startersList,
+                                            enabled = state.canSendStarter,
+                                            onStarter = onStarter,
+                                            onHideStarter = onHideStarter,
+                                            showMoreLabel = moreLabel,
+                                        )
+                                    }
+                                }
+
+                                EmptyChatMode.Sections -> EmptyChatColumn {
+                                    ChatIntro(agentName = state.agentName, greeting = greeting)
                                     Spacer(Modifier.height(AgiTheme.spacing.lg))
-                                    StarterList(
+                                    ChatSections(
+                                        recentSessions = state.sessions.sessions,
+                                        hasMoreSessions = !state.sessions.endReached,
+                                        sessionsLoading = sessionsLoading,
+                                        sessionsError = state.sessions.error,
+                                        activeSessionId = state.activeSessionId,
+                                        drafts = state.drafts,
                                         starters = startersList,
-                                        enabled = state.canSendStarter,
+                                        startersEnabled = state.canSendStarter,
+                                        canNavigate = state.canNavigateAway,
+                                        onSelectSession = { id ->
+                                            if (state.canNavigateAway) {
+                                                state.sessions.sessions
+                                                    .firstOrNull { it.sessionId == id }
+                                                    ?.let(onSelectSession)
+                                            }
+                                        },
+                                        onShowSessions = { drawerOpen = true },
                                         onStarter = onStarter,
                                         onHideStarter = onHideStarter,
-                                        showMoreLabel = moreLabel,
+                                        onRetrySessions = onRetrySessions,
+                                    )
+                                }
+                            }
+                        }
+
+                        else -> LazyColumn(
+                            state = listState,
+                            reverseLayout = true,
+                            modifier = Modifier
+                                .widthIn(max = READABLE_COLUMN_MAX)
+                                .fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                horizontal = AgiTheme.spacing.screen,
+                                vertical = AgiTheme.spacing.md,
+                            ),
+                            // Выравнивание к низу, а не просто отступ между элементами.
+                            // reverseLayout переворачивает порядок, но не аррангемент: короткая
+                            // переписка висела бы под шапкой, оторванная от поля ввода. Зазоры
+                            // между строками теперь считает каждая строка (`rowTopGapDp`): между
+                            // progress-строками без карточек он 2 dp, и общий spacedBy его не дал бы.
+                            verticalArrangement = Arrangement.Bottom,
+                        ) {
+                            // Заготовка объявлена первой: список перевёрнут, и первый элемент — самый низ.
+                            //
+                            // Уходит без затухания: место она освобождает ровно под пузырь ответа, и
+                            // гаснущая копия оставалась бы поверх него — вместо замены вышло бы мигание.
+                            if (state.isRunning) {
+                                item(key = "typing") {
+                                    TypingBubble(
+                                        modifier = Modifier
+                                            .animateItem(
+                                                fadeInSpec = tween(APPEAR_MS, easing = AgiMotion.arriveEasing),
+                                                fadeOutSpec = null,
+                                            )
+                                            .padding(top = CHAT_GAP_DP.dp),
                                     )
                                 }
                             }
 
-                            EmptyChatMode.Sections -> EmptyChatColumn {
-                                ChatIntro(agentName = state.agentName, greeting = greeting)
-                                Spacer(Modifier.height(AgiTheme.spacing.lg))
-                                ChatSections(
-                                    recentSessions = state.sessions.sessions,
-                                    hasMoreSessions = !state.sessions.endReached,
-                                    sessionsLoading = sessionsLoading,
-                                    sessionsError = state.sessions.error,
-                                    activeSessionId = state.activeSessionId,
-                                    drafts = state.drafts,
-                                    starters = startersList,
-                                    startersEnabled = state.canSendStarter,
-                                    canNavigate = state.canNavigateAway,
-                                    onSelectSession = { id ->
-                                        if (state.canNavigateAway) {
-                                            state.sessions.sessions
-                                                .firstOrNull { it.sessionId == id }
-                                                ?.let(onSelectSession)
-                                        }
-                                    },
-                                    onShowSessions = { drawerOpen = true },
-                                    onStarter = onStarter,
-                                    onHideStarter = onHideStarter,
-                                    onRetrySessions = onRetrySessions,
-                                )
-                            }
-                        }
-                    }
+                            chatItems(
+                                rows = rows,
+                                state = state,
+                                fileUrl = fileUrl,
+                                actions = actions,
+                                onOpenPlans = onOpenPlans,
+                                onOpenImage = { viewer = it },
+                                hostContext = hostContext,
+                                openLink = openLink,
+                                onExpandView = onExpandView,
+                                onCollapseView = onCollapseView,
+                                onRetryView = onRetryView,
+                                onOpenFullScreenView = onOpenFullScreenView,
+                                onCallViewTool = onCallViewTool,
+                                onViewRendererGone = onViewRendererGone,
+                                overlayActive = overlayActive,
+                                visibleCards = visibleCards,
+                                outerSurfaceHidden = outerSurfaceHidden,
+                                viewportHeightDp = listViewportHeightDp,
+                            )
 
-                    else -> LazyColumn(
-                        state = listState,
-                        reverseLayout = true,
-                        modifier = Modifier
-                            .widthIn(max = READABLE_COLUMN_MAX)
-                            .fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            horizontal = AgiTheme.spacing.screen,
-                            vertical = AgiTheme.spacing.md,
-                        ),
-                        // Выравнивание к низу, а не просто отступ между элементами.
-                        // reverseLayout переворачивает порядок, но не аррангемент: короткая
-                        // переписка висела бы под шапкой, оторванная от поля ввода. Зазоры
-                        // между строками теперь считает каждая строка (`rowTopGapDp`): между
-                        // progress-строками без карточек он 2 dp, и общий spacedBy его не дал бы.
-                        verticalArrangement = Arrangement.Bottom,
-                    ) {
-                        // Заготовка объявлена первой: список перевёрнут, и первый элемент — самый низ.
-                        //
-                        // Уходит без затухания: место она освобождает ровно под пузырь ответа, и
-                        // гаснущая копия оставалась бы поверх него — вместо замены вышло бы мигание.
-                        if (state.isRunning) {
-                            item(key = "typing") {
-                                TypingBubble(
-                                    modifier = Modifier
-                                        .animateItem(
-                                            fadeInSpec = tween(APPEAR_MS, easing = AgiMotion.arriveEasing),
-                                            fadeOutSpec = null,
+                            if (state.loadingOlder) {
+                                item(key = "older-loading") {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(AgiTheme.spacing.md),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = colors.textTertiary,
                                         )
-                                        .padding(top = CHAT_GAP_DP.dp),
-                                )
-                            }
-                        }
-
-                        chatItems(
-                            rows = rows,
-                            state = state,
-                            fileUrl = fileUrl,
-                            actions = actions,
-                            onOpenPlans = onOpenPlans,
-                            onOpenImage = { viewer = it },
-                            hostContext = hostContext,
-                            openLink = openLink,
-                            onExpandView = onExpandView,
-                            onCollapseView = onCollapseView,
-                            onRetryView = onRetryView,
-                            onOpenFullScreenView = onOpenFullScreenView,
-                            onCallViewTool = onCallViewTool,
-                            onViewRendererGone = onViewRendererGone,
-                        )
-
-                        if (state.loadingOlder) {
-                            item(key = "older-loading") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(AgiTheme.spacing.md),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                        color = colors.textTertiary,
+                                    }
+                                }
+                            } else if (state.olderError != null) {
+                                // Там же, где крутился спиннер: верх ленты — то самое место, куда
+                                // человек смотрит, не дождавшись продолжения истории. Само оно не
+                                // повторится, поэтому здесь единственная кнопка, которая это делает.
+                                item(key = "older-error") {
+                                    OlderPageError(
+                                        message = state.olderError.resolve(),
+                                        onRetry = onRetryLoadOlder,
                                     )
                                 }
                             }
-                        } else if (state.olderError != null) {
-                            // Там же, где крутился спиннер: верх ленты — то самое место, куда
-                            // человек смотрит, не дождавшись продолжения истории. Само оно не
-                            // повторится, поэтому здесь единственная кнопка, которая это делает.
-                            item(key = "older-error") {
-                                OlderPageError(
-                                    message = state.olderError.resolve(),
-                                    onRetry = onRetryLoadOlder,
-                                )
-                            }
                         }
                     }
+
                 }
 
-            }
-
-            // Пока вход не разрешён, писать некуда: черновик и переписка ещё не выбраны.
-            if (!state.resolvingSessions && state.entryError == null) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    Composer(
-                        state = state,
-                        onInputChange = onInputChange,
-                        onSend = { onSend(); sent++ },
-                        onStop = onStop,
-                        onAttachFile = onAttachFile,
-                        onTakePhoto = onTakePhoto,
-                        onPickStored = onPickStored,
-                        onRemoveAttachment = onRemoveAttachment,
-                    )
+                // Пока вход не разрешён, писать некуда: черновик и переписка ещё не выбраны.
+                if (!state.resolvingSessions && state.entryError == null) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        Composer(
+                            state = state,
+                            onInputChange = onInputChange,
+                            onSend = { onSend(); sent++ },
+                            onStop = onStop,
+                            onAttachFile = onAttachFile,
+                            onTakePhoto = onTakePhoto,
+                            onPickStored = onPickStored,
+                            onRemoveAttachment = onRemoveAttachment,
+                        )
+                    }
                 }
             }
-        }
 
-        SessionsDrawer(
-            open = drawerOpen,
-            sessionsState = state.sessions,
-            agentKnown = state.agentKnown,
-            sessionLoadError = state.sessionLoadError,
-            activeSessionId = state.activeSessionId,
-            drafts = state.drafts,
-            canNavigate = state.canNavigateAway,
-            onClose = { drawerOpen = false },
-            onSelect = { id ->
-                drawerOpen = false
-                state.sessions.sessions.firstOrNull { it.sessionId == id }?.let(onSelectSession)
-            },
-            onLoadMore = onLoadMoreSessions,
-            onRetrySessions = onRetrySessions,
-            onRetrySessionLoad = onRetrySessionLoad,
-            side = drawerSide,
-        )
-
-        viewer?.let { open ->
-            ImageViewer(
-                image = open.image,
-                onSave = { actions.onSaveFile(open.attachment) },
-                onShare = { actions.onShareFile(open.attachment) },
-                onClose = { viewer = null },
-                // Полоска чата осталась под слоем просмотрщика: свой ответ ему нужен свой.
-                status = state.fileNotice?.text?.resolve(),
+            SessionsDrawer(
+                open = drawerOpen,
+                sessionsState = state.sessions,
+                agentKnown = state.agentKnown,
+                sessionLoadError = state.sessionLoadError,
+                activeSessionId = state.activeSessionId,
+                drafts = state.drafts,
+                canNavigate = state.canNavigateAway,
+                onClose = { drawerOpen = false },
+                onSelect = { id ->
+                    drawerOpen = false
+                    state.sessions.sessions.firstOrNull { it.sessionId == id }?.let(onSelectSession)
+                },
+                onLoadMore = onLoadMoreSessions,
+                onRetrySessions = onRetrySessions,
+                onRetrySessionLoad = onRetrySessionLoad,
+                side = drawerSide,
             )
+
+            viewer?.let { open ->
+                ImageViewer(
+                    image = open.image,
+                    onSave = { actions.onSaveFile(open.attachment) },
+                    onShare = { actions.onShareFile(open.attachment) },
+                    onClose = { viewer = null },
+                    // Полоска чата осталась под слоем просмотрщика: свой ответ ему нужен свой.
+                    status = state.fileNotice?.text?.resolve(),
+                )
+            }
         }
     }
 
@@ -618,6 +669,10 @@ private fun LazyListScope.chatItems(
     onOpenFullScreenView: (String) -> Unit,
     onCallViewTool: suspend (connectionId: String, name: String, arguments: JsonObject) -> JsonObject,
     onViewRendererGone: (String) -> Unit,
+    overlayActive: Boolean,
+    visibleCards: Set<Any>,
+    outerSurfaceHidden: Boolean,
+    viewportHeightDp: Int?,
 ) {
     items(count = rows.size, key = { rows[it].key }) { index ->
         val row = rows[index]
@@ -628,11 +683,12 @@ private fun LazyListScope.chatItems(
         //
         // Зазор — верхний отступ самой строки: список перевёрнут, и сосед сверху — следующий
         // элемент списка. Карточки и их строка прогресса glued на 2 dp, обычный блок — 12 dp.
+        val topGapDp = rowTopGapDp(row, isOldest = index == rows.lastIndex)
         val appear = Modifier
             .animateItem(
                 fadeInSpec = if (index == 0) tween(APPEAR_MS, easing = AgiMotion.arriveEasing) else null,
             )
-            .padding(top = rowTopGapDp(row, isOldest = index == rows.lastIndex).dp)
+            .padding(top = topGapDp.dp)
 
         when (row) {
             is ChatRow.Message -> when (val item = row.item) {
@@ -654,31 +710,39 @@ private fun LazyListScope.chatItems(
                 val agentId = state.agentId ?: return@items
                 val card = state.inlineViews.cards[row.ref.toolCallId]
                 val phase = card?.phase ?: InlineViewPhase.Collapsed
-                InlineViewCard(
-                    ref = row.ref,
-                    state = card,
-                    hostContext = hostContext,
-                    background = AgiTheme.colors.background,
-                    onToggle = {
-                        if (phase == InlineViewPhase.Collapsed) {
-                            onExpandView(row.ref.descriptor)
-                        } else {
-                            onCollapseView(row.ref.toolCallId)
-                        }
-                    },
-                    onFullScreen = { onOpenFullScreenView(row.ref.toolCallId) },
-                    onRetry = { onRetryView(row.ref.descriptor) },
-                    onCallTool = { name, arguments ->
-                        onCallViewTool(
-                            checkNotNull(row.ref.descriptor.connectionId),
-                            name,
-                            arguments,
-                        )
-                    },
-                    onOpenLink = openLink,
-                    onRendererGone = { onViewRendererGone(row.ref.toolCallId) },
-                    modifier = appear,
-                )
+                // Канвас CEF — heavyweight: он рисуется поверх Compose и ловит клики. Поэтому он
+                // скрывается, если карточка видна не целиком, если поверх открыт любой оверлей
+                // (ящик, просмотрщик, диалог, меню) или внешний слой уже попросил скрытия.
+                val surfaceHidden = outerSurfaceHidden || overlayActive || row.key !in visibleCards
+                CompositionLocalProvider(LocalViewSurfaceHidden provides surfaceHidden) {
+                    InlineViewCard(
+                        ref = row.ref,
+                        state = card,
+                        hostContext = hostContext,
+                        background = AgiTheme.colors.background,
+                        viewportHeightDp = viewportHeightDp,
+                        itemGapDp = topGapDp,
+                        onToggle = {
+                            if (phase == InlineViewPhase.Collapsed) {
+                                onExpandView(row.ref.descriptor)
+                            } else {
+                                onCollapseView(row.ref.toolCallId)
+                            }
+                        },
+                        onFullScreen = { onOpenFullScreenView(row.ref.toolCallId) },
+                        onRetry = { onRetryView(row.ref.descriptor) },
+                        onCallTool = { name, arguments ->
+                            onCallViewTool(
+                                checkNotNull(row.ref.descriptor.connectionId),
+                                name,
+                                arguments,
+                            )
+                        },
+                        onOpenLink = openLink,
+                        onRendererGone = { onViewRendererGone(row.ref.toolCallId) },
+                        modifier = appear,
+                    )
+                }
             }
         }
     }

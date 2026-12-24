@@ -54,8 +54,11 @@ import ru.agimate.mobile.core.views.LocalDesktopCefRuntime
  *
  * Движок вью (CEF) живёт в [DesktopCefRuntime] и инициализируется лениво — только при первом
  * открытии вью, не при старте окна. `LocalDesktopCefRuntime` отдаёт его desktop-хосту через
- * композицию. После закрытия окна и снятия композиции runtime освобождается (`shutdown`), а
- * `exitProcess(0)` завершает процесс, не дожидаясь 1–4 с остановки AWT-потоков.
+ * композицию. После закрытия окна и снятия композиции runtime освобождается (`shutdown`) и
+ * дожидается уборки CEF/кэша (`awaitShutdown`), после чего `exitProcess(0)` завершает процесс, не
+ * дожидаясь 1–4 с остановки AWT-потоков. Если `shutdown` пришёл на EDT (например, `Cmd+Q`), он не
+ * блокирует EDT, а ожидание и выход выполняет отдельный не-daemon поток — иначе инициализация CEF
+ * не смогла бы доработать `invokeAndWait` и погаснуть.
  *
  * На macOS `Cmd+Q` и AppleScript `quit` по умолчанию завершают JVM в обход `finally` и
  * `runtime.shutdown()`: jcefmaven'овский shutdown hook пытается остановить CEF на EDT, не
@@ -144,8 +147,27 @@ fun main() {
         }
     } finally {
         runtime.shutdown()
-        quitAction.set(null)
     }
+    if (SwingUtilities.isEventDispatchThread()) {
+        // shutdown() на EDT уже запустил остановку/уборку, но не ждёт её (инициализация CEF может
+        // ждать EDT). Не выходим сразу: не-daemon поток дождётся очистки и завершит процесс, пока
+        // EDT остаётся свободным для CEF. quitAction не сбрасываем до конца очистки, чтобы
+        // повторный Cmd+Q/quit оставался перехваченным.
+        Thread({
+            try {
+                runtime.awaitShutdown()
+            } finally {
+                quitAction.set(null)
+                exitProcess(0)
+            }
+        }, EXIT_THREAD_NAME).apply {
+            isDaemon = false
+            start()
+        }
+        return
+    }
+    // Вне EDT shutdown() уже дождался уборки (или её таймаута); повторно не ждём.
+    quitAction.set(null)
     exitProcess(0)
 }
 
@@ -200,6 +222,7 @@ private fun requestQuit(quitAction: AtomicReference<(() -> Unit)?>): Boolean {
 }
 
 private const val TAG = "DesktopQuit"
+private const val EXIT_THREAD_NAME = "agimate-exit"
 
 /** Ресурсы окна из jar приложения: класс-владелец задаёт загрузчик, видящий `src/main/resources`. */
 private object MainResources {

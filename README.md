@@ -41,18 +41,70 @@ The Compose UI, view models and navigation live in `shared/src/commonMain/kotlin
 Android, desktop and iOS from the same code. `desktopApp` is a thin JVM entry point that opens a
 window with `:shared`. The desktop implementations in `shared/src/desktopMain/kotlin` are
 permanent: the app supports password sign-in and provider sign-in, chat, files, the system file
-picker, realtime over Centrifuge, agent views (the views space, full-screen views and inline
-views in chat) and settings (theme and language, including back to the system language, and the
-server address). Views are rendered by Chromium Embedded Framework (CEF 152 / Chromium 152)
-shipped inside the app — there is no engine download at start-up, and CEF initializes lazily on
-the first view. The sandbox contract is the same as on Android and iOS: one-shot document
-delivery over the `agimateview` scheme, CSP in the response header, `iframe sandbox="allow-scripts"`,
-a bridge accepted only from the wrapper's main frame with its per-instance token, a separate
-non-persistent request context, no network beyond the page's allow-list, and no dialogs, popups,
-downloads, file pickers or device permissions. Push notifications, camera capture and the share
-sheet are not available; they are hidden through `PlatformCapabilities.Desktop` flags
-(`push = false`, `agentViews = true`, `inlineViews = true`, `photoCapture = false`,
-`shareSheet = false`).
+picker, realtime over Centrifuge, and settings (theme and language, including back to the system
+language, and the server address). Agent views (the views space, full-screen views and inline
+views in chat) are implemented and verified by targeted probes over the production components
+(not a full real-chat/navigation UI pass) on Chromium Embedded Framework (CEF 152 /
+Chromium 152) shipped inside the app — there is no engine download at start-up, and CEF
+initializes lazily on the first view — and are **enabled** on desktop
+(`PlatformCapabilities.Desktop.agentViews = true`, `inlineViews = true`). Views use the same
+application-level sandbox contract as on Android and iOS: one-shot document delivery over the
+`agimateview` scheme, CSP in the response header, `iframe sandbox="allow-scripts"`, a bridge
+accepted only from the wrapper's main frame with its per-instance token, a separate non-persistent
+request context, no URL-based network beyond the page's allow-list (fetch/XHR/WebSocket/images and
+other subresources are restricted by CSP and CEF interception; **WebRTC** STUN/TURN/ICE and data
+channels plus **DNS prefetch** are not covered by this allow-list and remain residual channels —
+pre-existing on Android/iOS too, see `docs/roadmap.md`), and no dialogs, popups, downloads, file
+pickers or device permissions. Push notifications, camera capture and the share sheet are not
+available; they are hidden through `PlatformCapabilities.Desktop` flags (`push = false`,
+`photoCapture = false`, `shareSheet = false`).
+
+The renderer sandbox is an invariant on our side: the engine arguments we pass never contain
+`--no-sandbox`, `--disable-gpu-sandbox` or `--single-process`, and `DesktopCefRuntime` checks this
+fail-closed before starting CEF (a violation makes the engine fail to initialize and the view
+reports `onRendererGone`; no platform adds these switches as a workaround). **However, the OS
+renderer sandbox is currently NOT ACTIVE (known accepted risk):** live inspection on macOS arm64
+while a view was open showed every CEF helper process — renderer, GPU and utility — launched with
+`--no-sandbox`, because upstream JCEF 152 hardcodes `settings.no_sandbox = true` in
+`Context::Initialize` (`native/context.cpp`) after reading Java settings, and the Java
+`CefSettings` has no field to override it. The helper apps in the shipped CEF bundle are signed by
+jcefbuild with the hardened runtime (`flags=0x10000(runtime)`, TeamIdentifier `LJMR2TQRB5`) and
+its entitlements, but helper signing does not re-enable the Chromium sandbox; AgiMate itself is
+unsigned, not notarized and not App-Sandboxed. Untrusted views therefore execute in an
+unsandboxed renderer process with the app user's privileges; the application-level sandbox above
+still applies. The risk was accepted on 2026-12-24 to enable the views, requires a future fix
+(patched/replacement JCEF), and is tracked with alternative paths and an acceptance checklist in
+`docs/roadmap.md`; no `--no-sandbox` was added by this project and no runtime workaround is used.
+On Linux x64 and Windows x64 the renderer-sandbox check is still unverified (see below).
+
+Heavyweight view surfaces are guarded separately from the sandbox. CEF renders through an
+OpenGL OSR canvas hosted with Compose `SwingPanel`. Compose 1.13 computes clipped bounds for a
+`SwingPanel`, but the heavyweight JOGL canvas still paints its full unclipped bounds and
+intercepts clicks — live macOS probes showed a partially scrolled card painting over the fixed
+header, and the sessions drawer, image viewer, rename dialog and dropdown menu rendering below
+the canvas with their clicks eaten by the page. The interop layer also sits above the Compose
+canvas, while menus, popups and dialogs are drawn in the same window below it. The chat
+therefore hides inline canvases (`LocalViewSurfaceHidden`) whenever a card is not fully inside
+the list viewport or whenever an in-window overlay is open: the sessions drawer, the image
+viewer, the rename dialog, and any open header/message/attachment/composer dropdown menu
+(`ViewSurfaceOverlayTracker`). A hidden canvas is laid out at zero size, so it neither paints nor
+receives clicks, and the same CEF session renders and accepts input again when it is shown;
+compressing the live page viewport to 0×0 causes a reflow on hide/show, which is an accepted
+trade-off of this mechanism. So a rendered card can always be scrolled fully into the list
+viewport, its content height is clamped by the actual `LazyColumn` viewport height (`layoutInfo`
+offsets minus content padding, the card header and the row gap) in addition to the 70% window
+limit; the clamp follows window resize and the disconnect banner, and the 320 dp minimum shrinks to
+the available height when needed. Page-driven `size-changed` reports are ignored while hidden and the card keeps its last
+height. A session is not created while its surface is hidden at creation, and after creation
+`DesktopSandboxBrowser.start()` waits for `onAfterCreated` and the first surface show
+(`notifySurfaceShown`) before loading the URL, because loading into 0×0 before the first show leaves
+the canvas black. On navigation
+fades (contacts↔chat) the outgoing chat hides its surfaces through the route's
+`AnimatedContentScope` transition, because Compose alpha does not apply to the heavyweight
+interop layer (the incoming chat is the destination and loads normally). The occlusion probe was
+a harness over production components, not a full real-chat/navigation UI pass. The occlusion
+guards are implemented, tested and live-verified on macOS. Live macOS results and the remaining
+Linux/Windows renderer-sandbox acceptance checks are recorded in `docs/kmp-architecture.md`.
 
 Desktop data lives in the OS locations: on macOS `~/Library/Application Support/AgiMate`,
 `~/Library/Caches/AgiMate` and `~/Downloads/AgiMate`; on Linux `$XDG_DATA_HOME/agimate` (or
@@ -125,6 +177,29 @@ On Linux, JDK 25 `jpackage` derives the DEB `Depends` from the bundled ELF files
 (`ldd` + `dpkg -S`), including `libcef.so` and its helper processes; libraries that Chromium
 loads dynamically can be added with `-PagimateDebExtraDepends="pkg1,pkg2"` (comma-separated;
 passed to `jpackage --linux-package-deps pkg1,pkg2`). This is unverified on Linux here.
+
+**Renderer sandbox acceptance on Linux and Windows** is still **NOT VERIFIED** and remains an
+acceptance blocker — the flags are enabled in code, but views on those targets are not accepted
+until these checks run; see also `docs/roadmap.md`:
+
+- **Linux x64:** the DEB must make the renderer sandbox usable: either a root-owned setuid
+  `chrome-sandbox` (mode `4755`) or kernel unprivileged user namespaces enabled for the user;
+  helpers must keep their executable bit after packaging, DEB `Depends` must cover the bundled
+  libraries, and the packaged app must start views without `--no-sandbox`. Verify the renderer
+  and GPU helper command lines have no `--no-sandbox`/`--disable-gpu-sandbox` and that the log
+  has no sandbox startup errors (for example missing/unconfigured SUID helper or "No usable
+  sandbox!"). Because upstream JCEF 152 hardcodes `no_sandbox = true`, this check is expected to
+  fail until JCEF is patched/replaced; until then the sandbox is NOT ACTIVE there too (accepted
+  risk, `docs/roadmap.md`). If Linux packaging cannot guarantee the sandbox, do not add
+  `--no-sandbox`.
+- **Windows x64:** launch the MSI app, open a view, and verify the renderer/GPU helper command
+  lines contain no `--no-sandbox`/`--disable-gpu-sandbox` and the log has no sandbox errors (the
+  same JCEF hardcode applies until fixed).
+- **Windows/Linux build hardening (acceptance blockers):** `CefBundleExtractor` silently skips
+  unknown tar entry types (including symlinks and PAX/GNU long-name entries) instead of failing
+  fast, `restoreExecutableBits` is a silent no-op when no `resources/cef` target is found in the
+  app image, and `build_meta.json` is validated by substring match rather than JSON parsing; also
+  verify `$TMPDIR`/temp scheme-file path handling on Linux and Windows (see `docs/roadmap.md`).
 
 License texts for the view engine ship in the app resources under `resources/licenses`:
 `CEF-LICENSE.txt` (CEF, JCEF and Chromium BSD texts) and `THIRD-PARTY-NOTICES.txt` (jcefmaven

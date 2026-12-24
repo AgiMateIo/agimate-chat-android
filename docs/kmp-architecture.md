@@ -96,8 +96,11 @@ DTO и оркестрацию из `data` (перенос `PushSubscriptions` в
 `filePicker = true`, `shareSheet = false`, `appLink = false`, `clipboard = true`,
 `browserAuth = true`, `blurEffects = true`, `twoPane = true`. Поэтому на desktop доступны
 вью-пространство (пункт меню, маршруты и экраны вью), full-screen вью и inline-карточки в чате
-(движок CEF поставляется внутри приложения — см. «Desktop» ниже), но скрыты
-разрешения/настройки пушей и съёмка камерой; share-sheet заменяется копией в буфер; вход и
+(движок CEF внутри приложения — см. «Desktop» ниже; реализация и проверки — на временном probe
+поверх production-компонентов, не в полном UI-потоке чата/навигации). Renderer sandbox ОС при
+этом **не активен** — принятый риск, см. «Renderer sandbox — инвариант и принятый риск» и
+`docs/roadmap.md`. На desktop скрыты также разрешения/настройки пушей и съёмка камерой;
+share-sheet заменяется копией в буфер; вход и
 привязка через провайдера доступны — браузер открывается системный (`Desktop.browse`), а возврат
 идёт на loopback `127.0.0.1` (подробнее ниже). iOS объявляет:
 `push = false`, `agentViews = true`, `inlineViews = true`, `photoCapture = true`,
@@ -200,7 +203,10 @@ universal links (v1 без APNs, `appLink = false`); вью, камера (на 
   через `kotlin.srcDir` к `androidMain` и `desktopMain`: Kotlin не поддерживает общий source set
   JVM+Android, поэтому каталог компилируется дважды. На Android и desktop это один и тот же
   транспорт.
-- **Вью (CEF).** `PlatformViewHost.desktop.kt` — `actual` с `rememberPlatformViewAvailable() = true`:
+- **Вью (CEF).** Флаги `agentViews`/`inlineViews` на desktop включены решением 2026-12-24;
+  renderer sandbox ОС не активен — принятый риск и обязательный пункт `docs/roadmap.md`
+  (HTML-предпросмотр этапа 2 пойдёт на том же движке и под тем же риском).
+  `PlatformViewHost.desktop.kt` — `actual` с `rememberPlatformViewAvailable() = true`:
   шаблон `host.html` читается общим `loadViewHostTemplate()`, движок берётся из
   `LocalDesktopCefRuntime`, сеанс создаётся в `LaunchedEffect` и освобождается в
   `DisposableEffect`; отсутствие движка, ошибка его инициализации или создания сеанса и падение
@@ -213,16 +219,53 @@ universal links (v1 без APNs, `appLink = false`); вью, камера (на 
   процесса с очисткой при `shutdown()`, OSR через JOGL `GLCanvas` в `SwingPanel`. Поверх него
   работают тонкие сеансы: `DesktopViewSession` (обёртка, `iframe sandbox="allow-scripts"`, мост
   `CefMessageRouter` с `__agimateHostPost`/`__agimateHostReceive`, `ViewHostSession`) и будущий
-  сеанс HTML-предпросмотра (этап 2); `DesktopCefSurface` монтирует GLCanvas только после
+  сеанс HTML-предпросмотра (этап 2). `DesktopCefSurface` монтирует GLCanvas только после
   `onAfterCreated` (`ready`), иначе первый `paint` до завершения создания в JCEF 152 запускает
-  второй нативный браузер. `DesktopViewSchemeHandler` — адаптер общего
-  `ViewHostDocumentResponder`; `DesktopViewBridge`/`allowedDesktopViewMessage` проверяют главный
-  фрейм, точный origin `agimateview://views` и токен до `parseViewBridgeEnvelope`. Общие части в
+  второй нативный браузер. Interop-компонент лежит выше Compose-полотна и фактически не
+  обрезается предками: Compose 1.13 вычисляет `clipBounds` по ближайшим обрезающим предкам
+  (вьюпорт `LazyColumn`, рамка карточки) и сжимает AWT-группу, но heavyweight JOGL-канвас CEF
+  рисует полные необрезанные границы (живая проверка ниже: прокрученная карточка закрывала
+  шапку); оверлеи, меню, попапы и диалоги рисуются на том же полотне под канвасом и не получают
+  клики. Поэтому `DesktopCefSurface` при `LocalViewSurfaceHidden` переводит `SwingPanel` в нулевой размер
+  (AWT-группа снимается с отрисовки и из hit-testing, а тот же holder/сеанс переиспользуется при
+  показе; перемонтировать `SwingPanel` с тем же AWT-компонентом нельзя), а `ChatScreen` скрывает
+  инлайн-вью, когда карточка не целиком во вьюпорте (`isItemFullyVisible` по
+  `LazyListLayoutInfo` с учётом `contentPadding` и служебной строки «печатает…») или открыт
+  внутриоконный оверлей — ящик, просмотрщик, диалог переименования и любое меню
+  (`ViewSurfaceOverlayTracker`/`TrackViewSurfaceOverlay`); HTML-предпросмотр (этап 2) использует
+  тот же `LocalViewSurfaceHidden`. Скрытие сжимает живой вьюпорт страницы до 0×0 (reflow —
+  осознанная цена механизма), поэтому `size-changed` во время скрытия отбрасываются в
+  desktop-хосте (`PlatformViewHost.desktop` не форвардит `onResize`, пока
+  `LocalViewSurfaceHidden == true`), а сырая запрошенная высота в `InlineViewCard` сохраняется
+  сама собой; Android/iOS `LocalViewSurfaceHidden` не читают, их поведение не меняется. Высота
+  содержимого инлайн-карточки дополнительно ограничивается фактической высотой вьюпорта
+  `LazyColumn` (`viewportEndOffset - viewportStartOffset` из `layoutInfo` минус
+  `beforeContentPadding`/`afterContentPadding`, зазор элемента списка и измеренный заголовок;
+  `inlineViewContentMaxHeightDp`/`clampInlineViewHeight`), а не
+  только 70% окна: иначе карточка выше вьюпорта никогда не стала бы полностью видимой и её
+  канвас оставался бы скрытым навсегда (пустая карточка). Ограничение пересчитывается при
+  изменении размера окна и появлении/скрытии баннера обрыва связи, а минимум 320 dp опускается до
+  доступного места. Сеанс не создаётся, пока поверхность скрыта при создании, а
+  `DesktopSandboxBrowser.start` откладывает загрузку URL до `onAfterCreated` и первого показа
+  (`notifySurfaceShown`), поэтому скрытие между созданием и `ready` не загружает документ в 0×0;
+  `DesktopCefSurface` до первого показа не монтирует `SwingPanel` нулевым.
+  На fade-переходах навигации (contacts↔chat) уходящий `ChatScreen` скрывает поверхности через
+  `viewSurfaceHiddenByTransition()` (`targetState == PostExit`); входящий экран — цель перехода и
+  грузится сразу. `DesktopViewSchemeHandler` — адаптер общего
+  `ViewHostDocumentResponder`; `allowedDesktopViewMessage` пропускает только главный фрейм с
+  точным origin `agimateview://views` и строковое тело, а `parseViewBridgeEnvelope` проверяет
+  токен до разбора типа сообщения. Принятые запросы `CefMessageRouter.onQuery` переносятся на
+  EDT через `DesktopQueryDispatcher` (на Windows/Linux CEF UI-поток не совпадает с EDT, а
+  состояние `ViewHostSession` живёт на UI-потоке): `onQuery` сразу возвращает `true` и не ждёт
+  EDT, отказ по release/фрейму/origin по-прежнему приходит немедленно, а release перепроверяется
+  атомарно внутри задачи на EDT. Общие части в
   `commonMain`: `ViewHostAddress`/`viewWrapperCsp`, `ViewHostDocumentResponder`, `ViewHostSession`
-  (протокол, вызовы, доставка данных инлайн-вызова и порядок ответов на ссылки),
-  `ViewSandboxPolicy` (`ViewNavigationRule` используют iOS и desktop, `decideViewResourceRequest` —
-  перехват подресурсов desktop; iOS ограничивает сеть CSP), `ViewBridgeCodec`; их
-  используют iOS и desktop, а Android делит `ViewHostSession` и `viewWrapperCsp`. **Исключение
+  (протокол, вызовы, доставка данных инлайн-вызова и порядок ответов на ссылки; контракт
+  потоковой принадлежности — один UI-поток платформы),
+  `ViewSandboxPolicy` (`ViewNavigationRule` используют iOS и desktop; `decideViewResourceRequest`
+  применяет только desktop в перехвате подресурсов, iOS ограничивает сеть CSP),
+  `ViewBridgeCodec`; их используют iOS и desktop, а Android делит `ViewHostSession` и
+  `viewWrapperCsp`. **Исключение
   Android:** он оставляет собственный WebView-адаптер с фиксированным origin
   `https://appassets.androidplatform.net` и перехватом, жёстко привязанным к WebView, и не
   делегирует навигацию/сетевую политику общим `ViewNavigationRule`/`decideViewResourceRequest`
@@ -230,9 +273,12 @@ universal links (v1 без APNs, `appLink = false`); вью, камера (на 
   третью копию). `DesktopCefRuntime` владеет единственным `CefApp`: инициализация ленивая (первый
   `app()`), с `setSkipInstallation(true)` на распакованном бандле, отключёнными background
   networking/spellcheck/autofill/component updates/DevTools и регистрацией схемы в
-  `onRegisterCustomSchemes`; `shutdown()` идемпотентен и чистит временный кэш. Публичный API
-  `DesktopCefRuntime` не содержит типов JCEF; `:desktopApp` знает только `create`/`shutdown` и
-  `LocalDesktopCefRuntime`.
+  `onRegisterCustomSchemes`; `shutdown()` идемпотентен и чистит временный кэш. Аргументы
+  Chromium (`DesktopCefRuntime.CEF_ARGS`) проверяются fail-closed: `--no-sandbox`,
+  `--disable-gpu-sandbox` и `--single-process` запрещены (`sandboxArgumentsFailure`), и при
+  нарушении `app()` возвращает ошибку, не поднимая движок; обходного `--no-sandbox` нет ни на
+  одной платформе. Публичный API `DesktopCefRuntime` не содержит типов JCEF; `:desktopApp` знает
+  только `create`/`shutdown` и `LocalDesktopCefRuntime`.
 - **Осознанные заглушки.** `DesktopPushTransport` и `DesktopNotificationPresenter` — пушей на
   desktop нет (`push = false`), пуши на desktop вне объёма. Это отсутствие функции, скрытое
   флагом `PlatformCapabilities`, а не «пока не готово».
@@ -327,8 +373,12 @@ tar.gz дублируются рядом с распакованным банд�
 (`sun.lwawt*` на macOS, `sun.awt.windows` на Windows, `sun.awt.X11` на Linux, плюс `java.desktop`
 /`java.base` для OSR); модули runtime-образа проверяются на упакованном приложении. Временный
 `root_cache_path` Chromium живёт в отдельном каталоге процесса и удаляется в
-`DesktopCefRuntime.shutdown()`; `Cmd+Q`/AppleScript `quit` на macOS перехватываются в штатный
-`exitApplication` (см. ниже), поэтому очистка выполняется и при этих способах выхода.
+`DesktopCefRuntime.shutdown()`; если `shutdown()` пришёл во время первой инициализации, её ветка
+`stopAfterInit` сама гасит частично поднятый CEF и чистит каталог. Вне EDT `shutdown()` ждёт
+очистки, а на EDT (например, `Cmd+Q`) не блокирует поток: `Main.kt` дожидается `awaitShutdown()`
+в отдельном не-daemon потоке и только потом вызывает `exitProcess(0)` — EDT остаётся свободным,
+чтобы `invokeAndWait` инициализации не завис. `Cmd+Q`/AppleScript `quit` на macOS перехватываются
+в штатный `exitApplication` (см. ниже), поэтому очистка выполняется и при этих способах выхода.
 
 **Лицензии в поставке.** `desktopApp/licenses/CEF-LICENSE.txt` (BSD-тексты CEF/JCEF и Chromium) и
 `desktopApp/licenses/THIRD-PARTY-NOTICES.txt` (Apache-2.0 `jcefmaven`, уведомления JOGL/GlueGen из
@@ -344,7 +394,8 @@ tar.gz дублируются рядом с распакованным банд�
 read-only DMG офлайн — 4,4 с первый запуск и 0,9 с повторный (для сравнения спайк базовой сборки
 1,94 с); CEF инициализируется только при первом открытии вью (до этого нет ни helper-процессов,
 ни временного `agimate-cef-*`). Read-only DMG офлайн, ленивая инициализация, реальный список вью и
-открытие вью `ui://time/settings` из упакованного приложения проверены на macOS arm64. **Windows
+открытие вью `ui://time/settings` из упакованного приложения проверены на macOS arm64.
+**Windows
 x64** (MSI с DLL/helper'ами из бандла, запуск без сети и WebView2, `sun.awt.windows`, GUI-чек-лист)
 и **Linux x64** (DEB, бит исполнения helper'ов, `sun.awt.X11`, софтверный GL/JOGL, GUI-чек-лист) в
 этой среде **NOT VERIFIED — блокеры приёмки**, а не «пройдено». JDK 25 `jpackage` для DEB сам
@@ -388,6 +439,73 @@ onSuccess/onFailure, BLOCK-разрешения камеры/микрофона/
 нативный браузер, который не закрывался и мешал `CefApp.dispose()` завершиться;
 `DesktopCefSurface` теперь монтирует канвас только после `ready` (`onAfterCreated`), и
 стресс-прогон `Cmd+Q` с открытой вью проходит без дублей и хвостов.
+
+**Task 9: heavyweight-поверхности и renderer sandbox (macOS arm64, 2026-12-24).** Временный
+Compose-probe на базе production `PlatformViewHost`/`DesktopCefSurface`/`InlineViewCard`
+(упакованный app image, окно 940×692 pt, density 2, шапка и нижняя панель фиксированы,
+`LazyColumn` с карточкой, страница-маркер `#ff00ff`; probe и его код удалены до коммита, полные
+скриншоты и логи зафиксированы в отчёте Task 9):
+
+- **Обрезка до фикса.** Compose 1.13 не спасает: при прокрутке карточки (частично `card@-300`
+  и почти полностью `card@-788` за вьюпортом) пиксели шапки — `#FF00FF` (канвас поверх шапки),
+  хотя `LazyListLayoutInfo` и `clipBounds` считают карточку частично/полностью скрытой. JOGL
+  `GLCanvas` рисует полные необрезанные границы своей AWT-группы.
+- **Оверлеи до фикса.** `SessionsDrawer`, `ImageViewer`, `RenameDialog` (`AlertDialog`) и
+  `DropdownMenu` рисуются под канвасом: пиксели внутри карточки — `#FF00FF`; клики по ним уходят
+  в страницу (события `mousedown`), ящик/просмотрщик/диалог не закрываются, пункт меню не
+  срабатывает (`menuClicks=0`).
+- **После фикса.** Частично прокрученная карточка оставляет шапку `#FF0000`/`#FFFDFD`, на месте
+  скрытого канваса фон-заглушка `#05AA02`; ящик/просмотрщик/диалог/меню полностью видны
+  (`#FFFFFF`/`#000000`, scrim над скрытой карточкой `#027702`/`#004400`), клик по scrim/центру
+  просмотрщика/пункту меню закрывает оверлей (`DRAWER_CLOSED_BY_SCRIM=true`,
+  `VIEWER_CLOSED_BY_TAP=true`, `DIALOG_CLOSED_BY_SCRIM=true`, `MENU_CLOSED_BY_ITEM=true`,
+  `menuClicks=1`). Скрытый канвас не ловит клик (`HIDDEN_CLICK_REACHED_PAGE=false`) и не получает
+  клавиатуру при открытом диалоге (`PAGE_GOT_KEYS_WHILE_DIALOG=false`).
+- **Скрытие/показ без потери сеанса.** По сохранённому `probe.log`: страница загрузилась один раз
+  (`CALL tag=loaded loaded=1`), после скрытия и показа канвас снова `#FF00FF`, ввод в `<input>`
+  до скрытия дал `ab`, после показа — `abcd` (ключи `c`,`d` дошли до той же страницы, второго
+  `loaded`/перезагрузки не было; rect карточки не изменился). Строки консольного лога probe про
+  `SURFACE resized`/`dispose` в сохранённый `probe.log` не входят и здесь не цитируются.
+- **Renderer sandbox.** Во время открытой вью `ps -axo pid,command | grep "jcef Helper"` показал
+  все helper-процессы с `--no-sandbox`: renderer (`--type=renderer --no-sandbox`), GPU
+  (`--type=gpu-process --no-sandbox`), utility network/storage (`--type=utility ... --no-sandbox`).
+  Причина — upstream JCEF 152 (`Context::Initialize` жёстко выставляет `settings.no_sandbox =
+  true`); наши `CEF_ARGS` не содержат запрещённых флагов, но это не включает песочницу. Все пять
+  helper-приложений в бандле подписаны jcefbuild (`codesign -dv`: `flags=0x10000(runtime)`,
+  `TeamIdentifier=LJMR2TQRB5`; entitlements включают JIT/unsigned executable memory и
+  отключённую library validation), но подпись хелперов не заменяет Chromium sandbox. Итог:
+  renderer sandbox на macOS **NOT ACTIVE** — известный принятый риск (решение 2026-12-24,
+  `docs/roadmap.md`); Linux/Windows — **NOT VERIFIED**. Флаги
+  `PlatformCapabilities.Desktop.agentViews`/`inlineViews` включены; probe работал с
+  production-компонентами напрямую.
+- **Probe — harness, а не полный UI-поток.** Все живые проверки Task 9 (обрезка, оверлеи,
+  скрытие/показ, размер, fade) — временный Compose-probe поверх production-компонентов
+  (`PlatformViewHost`/`DesktopCefSurface`/`InlineViewCard`, `ViewSurfaceVisibility.kt`), а не
+  реальный `ChatScreen` с живой перепиской, меню и навигацией. Проводка `ChatScreen`/меню/маршрута
+  закрыта код-ревью, pure-тестами и тем, что используются те же предикаты/трекер/провайдер.
+- **Fix round (2026-12-24, повторный probe, логи в отчёте Task 9):** `size-changed` во время
+  скрытия (страница шлёт 100 при `innerHeight < 200`) не меняет высоту карточки — `cardH=544`
+  до скрытия, в скрытии и после показа, скрытая область `#05AA02`, после показа `#FF00FF`.
+  Карточка, **созданная скрытой**, при показе загружается и рисуется (`loaded=0` в скрытии,
+  `loaded=1`, `cardH=544`, `#FF00FF` после показа). На fade-переходе уходящий чат скрыт:
+  `hidden=true current=Visible target=PostExit`, середина fade — `magenta=0.000` (кадр
+  `#797A79`/`topLeft=#075407`), затем `OTHER` (`#FEFFFD`); при возврате входящий чат грузится
+  заново и после перехода показывает `#FF00FF` (`magenta=0.997`).
+
+**Финальное ревью ветки (2026-12-24).** Исправлены находки ревью: высота инлайн-карточки
+ограничивается доступной высотой вьюпорта `LazyColumn` (без `contentPadding`, зазора элемента и
+заголовка) и пересчитывается при resize/баннере; принятые запросы `CefMessageRouter.onQuery`
+переносятся на EDT (`DesktopQueryDispatcher`), rejected/foreign по-прежнему отказывают сразу;
+`DesktopSandboxBrowser` освобождает частично созданные нативный клиент/контекст/браузер, если
+конструктор бросил; `DesktopCefRuntime` отслеживает `initInProgress`/`termination` и
+`awaitShutdown()`, а `Main.kt` дожидается очистки перед `exitProcess(0)` даже при shutdown на EDT;
+в README/документации сетевой контракт уточнён до URL-запросов (WebRTC/DNS-prefetch — остаточные
+каналы в `docs/roadmap.md`), а tar-харденинг `CefBundleExtractor` и `$TMPDIR` внесены в блокеры
+приёмки Windows/Linux. Юнит-тесты (включая `DesktopQueryDispatcherTest`, `InlineViewsTest`,
+`ViewSurfaceVisibilityTest`, `DesktopCefRuntimeTest`) зелёные; живой macOS-прогон клампа
+вьюпорта в этой волне **не выполнен** — экран был заблокирован (`CGSSessionScreenIsLocked=Yes`),
+AWT/CEF-probe не дошёл до композиции; probe-код и процессы удалены, оставшаяся проверка —
+живой GUI-прогон карточки выше вьюпорта/с баннером/resize на разблокированном экране.
 
 Версия одна на Android, desktop и iOS — `agimateVersion` в `gradle.properties` (semver `M.m.p`);
 `settings.gradle.kts` проверяет её до настройки проектов (major/minor ≤ 255 — предел Windows MSI в
@@ -861,15 +979,66 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
   свой заголовок из `ViewPolicy` (наследования от обёртки нет, у обёртки — `viewWrapperCsp`).
   Заголовок и перехват сети собираются из одного `ViewPolicy`, чтобы разрешённое CSP и
   разрешённое перехватчиком не разошлись.
+- **Покрытие сети — только URL-запросы.** CSP и `decideViewResourceRequest` ограничивают
+  fetch/XHR/WebSocket/подресурсы, но не `RTCPeerConnection` (STUN/TURN/ICE, data channels) и не
+  DNS-prefetch: эти каналы остаются вне allow-list на всех платформах (включая Android/iOS) и
+  зафиксированы в `docs/roadmap.md` вместе с планом проверки отключающих флагов. Поэтому
+  формулировка контракта — «нет URL-сети сверх allow-list», а не «сеть отключена полностью».
 - **Недоверенный HTML не сохраняет состояние.** Движок работает с неперсистентным
   `root_cache_path` во временном каталоге процесса (чистится в `shutdown()`), а каждый браузер
   создаётся в изолированном `CefRequestContext.createContext(handler)`; в `onAfterCreated` до
   первой загрузки выставляются `BLOCK`-настройки разрешений. JS-диалоги, popup'ы, скачивания,
   файловый диалог, контекстное меню и внешние протоколы отклоняются. Профиль и кэш экземпляра
   не переживают его закрытие и не переносятся на другой экземпляр.
-- **Поверх Compose.** Heavyweight-канвас CEF рисуется поверх Compose, поэтому под
-  Compose-оверлеем (HTML-предпросмотр) инлайн-вью скрываются общим сигналом
-  `LocalViewSurfaceHidden`, а не остаются под ним.
+- **Поверх Compose (heavyweight-поверхности).** Компонент interop (канвас CEF) лежит выше
+  Compose-полотна и фактически не обрезается предками: Compose 1.13 вычисляет `clipBounds` по
+  ближайшим обрезающим предкам (вьюпорт `LazyColumn`, рамка карточки) и сжимает AWT-группу, но
+  heavyweight JOGL-канвас рисует полные необрезанные границы (живая проверка macOS: частично
+  прокрученная карточка закрывала шапку и перехватывала клики). Оверлеи, меню, попапы и диалоги
+  рисуются на том же полотне и оказались бы под канвасом; канвас также перехватывает их клики.
+  Поэтому экран-владелец выставляет общий сигнал `LocalViewSurfaceHidden`, а `DesktopCefSurface`
+  убирает компонент из отрисовки и hit-testing (нулевой размер `SwingPanel`, без перемонтирования
+  и без потери сеанса/страницы/ввода — живая проверка ниже; уже показанная поверхность переживает
+  скрытие/показ, а созданная скрытой — не создаёт/не стартует сеанс до первого показа, см.
+  `PlatformViewHost.desktop`). В чате это: карточка не целиком во вьюпорте (`isItemFullyVisible`
+  по `LazyListLayoutInfo`), открытые ящик, просмотрщик, диалог переименования и меню
+  шапки/сообщения/вложения/композера (`ViewSurfaceOverlayTracker` + `TrackViewSurfaceOverlay`),
+  а также уходящий экран на fade-переходе навигации (`viewSurfaceHiddenByTransition`).
+  `size-changed` во время скрытия отбрасываются desktop-хостом (`PlatformViewHost.desktop`), а
+  последняя высота карточки сохраняется; `DesktopSandboxBrowser.start` ждёт
+  `onAfterCreated` + первого показа (`notifySurfaceShown`), так что скрытие до `ready` не
+  загружает документ в 0×0; Android/iOS `LocalViewSurfaceHidden` не читают. Скрытие сжимает живой
+  вьюпорт CEF до 0×0 (reflow страницы — осознанная цена механизма; альтернатива — рендер OSR в
+  Compose-битмап — отдельный редизайн). HTML-предпросмотр
+  (этап 2) использует тот же сигнал. Чистый предикат, переход и счётчик закрыты
+  `ViewSurfaceVisibilityTest`; resize-гейт desktop-хоста и отложенная загрузка проверены живым
+  probe и сохраняют поведение Android/iOS без изменений. Механизм опирается на внутреннее
+  поведение Compose 1.13
+  (`SwingInteropViewHolder` скрывает группу при пустых границах) — в чек-листе ревью есть
+  smoke-пункт при обновлении Compose.
+- **Renderer sandbox — инвариант и принятый риск.** Аргументы, которые передаёт наш код
+  (`DesktopCefRuntime.CEF_ARGS`), никогда не содержат `--no-sandbox`, `--disable-gpu-sandbox` и
+  `--single-process` (fail-closed проверка `sandboxArgumentsFailure` при инициализации
+  `DesktopCefRuntime`, тест в `DesktopCefRuntimeTest`), и обходной флаг не добавляется ни на одной
+  платформе. Однако живая проверка на macOS arm64 (2026-12-24) показала: **OS renderer sandbox
+  NOT ACTIVE** — все helper-процессы CEF (`--type=renderer`, GPU, utility) запускаются с
+  `--no-sandbox`, потому что upstream JCEF 152 в `Context::Initialize` (`native/context.cpp`)
+  жёстко ставит `settings.no_sandbox = true` после чтения Java `CefSettings`, а в Java-API поля
+  для переопределения нет (custom-scheme механизм JCEF рассчитан на работу без песочницы).
+  Прикладная песочница вью при этом работает (iframe/CSP/мост/сеть/разрешения). Хелперы в
+  бандле подписаны jcefbuild с hardened runtime и entitlements (`flags=0x10000(runtime)`,
+  `TeamIdentifier=LJMR2TQRB5`), но подпись хелперов не включает Chromium-песочницу; сам AgiMate
+  не подписан/не нотаризован и не App-Sandboxed, поэтому показатели приложения работают с
+  правами пользователя. Решением 2026-12-24 риск **принят** ради включения вью
+  (`agentViews = true`, `inlineViews = true`); исправление обязательно в будущем и отслеживается
+  в `docs/roadmap.md` (два патча JCEF: `no_sandbox` и транспорт custom schemes; альтернативы —
+  форк/другой движок/системные WebView; чек-лист приёмки macOS/Linux/Windows). При изменении
+  модели угроз флаги нужно снова выключить до исправления. Windows x64 и Linux x64 — тоже
+  **NOT VERIFIED** (ожидается та же проблема JCEF): обязательные проверки (отсутствие
+  запрещённых аргументов у хелперов, отсутствие sandbox-ошибок, на Linux root-owned setuid
+  `chrome-sandbox` 4755 или user namespaces, `+x`, DEB `Depends`; при невозможности гарантировать
+  песочницу — не отключать её) в разделе «Упаковка» README; до проверки на этих ОС включение вью
+  там не считать принятым.
 - **Явное «Открыть в браузере».** Активное содержимое не уходит в системный браузер само:
   только явное действие пользователя после fail-closed проверки (файл в кэше, не симлинк,
   допустимое расширение). Многофайловые локальные HTML-ресурсы не поддерживаются — в кэше
@@ -922,6 +1091,13 @@ CEF живёт только в `desktopMain`.
 - [ ] Новая поверхность с недоверенным HTML или новая платформа не обходит общие компоненты
       песочницы (см. «Недоверенный HTML: одна песочница на все поверхности»); тесты общей
       логики в `commonTest`, живая проверка на macOS/Windows/Linux.
+- [ ] Heavyweight-поверхность вью не остаётся под внутриоконным Compose-оверлеем/меню и не
+      перехватывает клики (включая уходящий экран на fade-переходе навигации); renderer sandbox
+      не отключается и не обходится флагами (см. «Renderer sandbox — инвариант и принятый
+      риск»).
+- [ ] При обновлении Compose Desktop — smoke-проверка скрытия/показа `SwingPanel` (нулевой размер
+      должен скрывать группу без отрисовки/перехвата кликов; живой probe: прокрутка, оверлеи,
+      `size-changed` в скрытии, fade contacts↔chat, ввод после показа).
 - [ ] Проверки проходят: `:shared:verifyCommonPurity`, `:shared:verifyLayering`,
       `:shared:compileKotlinDesktop`,
       `:shared:desktopTest`, `:shared:testAndroidHostTest`, `:desktopApp:compileKotlin`,

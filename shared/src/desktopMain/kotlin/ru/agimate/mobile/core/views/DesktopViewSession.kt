@@ -26,6 +26,11 @@ import ru.agimate.mobile.core.platform.Logger
  * поэтому вызывающий хост оборачивает его в обработку ошибки и сообщает `onRendererGone`.
  * [release] идемпотентен и снимает всё в безопасном порядке: выдачу документов и сессию, затем
  * браузер (он снимает роутер с клиента) и только после этого — сам роутер.
+ *
+ * Все обращения к [ViewHostSession] идут с UI-потока: на macOS CEF UI-поток совпадает с AppKit/EDT,
+ * а на Windows/Linux он отдельный, поэтому принятые запросы `CefMessageRouter.onQuery`
+ * переносятся на EDT через [DesktopQueryDispatcher]; `onQuery` при этом возвращает `true` сразу и
+ * не блокирует CEF-поток.
  */
 internal class DesktopViewSession(
     app: CefApp,
@@ -102,14 +107,19 @@ internal class DesktopViewSession(
         onHello = {},
         onRpc = session::onMessage,
     )
+    private val queryDispatcher = DesktopQueryDispatcher(
+        isReleased = { synchronized(lock) { released } },
+        handle = bridge::handle,
+    )
     private val router: CefMessageRouter = CefMessageRouter.create(
         CefMessageRouter.CefMessageRouterConfig(JS_QUERY_FUNCTION, JS_CANCEL_FUNCTION),
         MessageRouterHandler(),
     )
 
     /**
-     * Подключает мост и загружает обёртку. Роутер ставится до загрузки, иначе `hello` из неё
-     * некому принять; вызов выполняется один раз после конструктора.
+     * Подключает мост и запрашивает загрузку обёртки. Роутер ставится до загрузки, иначе `hello`
+     * из неё некому принять; вызов выполняется один раз после конструктора. Фактическая загрузка
+     * в `DesktopSandboxBrowser` ждёт `onAfterCreated` и первого показа поверхности.
      */
     fun start() {
         synchronized(lock) {
@@ -186,8 +196,13 @@ internal class DesktopViewSession(
                 callback.failure(-1, FORBIDDEN)
                 return true
             }
-            bridge.handle(body)
-            callback.success("")
+            // Принятый запрос трогает ViewHostSession (callData, sendJob, linkJobs), поэтому идёт
+            // на EDT вместе с release/updateToolCall; проверка release — атомарно внутри задачи.
+            queryDispatcher.dispatch(
+                body = body,
+                onAccepted = { callback.success("") },
+                onForbidden = { callback.failure(-1, FORBIDDEN) },
+            )
             return true
         }
     }
@@ -197,5 +212,33 @@ internal class DesktopViewSession(
         const val JS_QUERY_FUNCTION = "__agimateHostPost"
         const val JS_CANCEL_FUNCTION = "__agimateHostCancel"
         const val FORBIDDEN = "forbidden"
+    }
+}
+
+/**
+ * Переносит принятый запрос моста на EDT.
+ *
+ * [isReleased] проверяется внутри задачи на EDT, до [handle]: `release` вызывается с того же
+ * потока, поэтому после закрытия сеанса запоздавший запрос получает `forbidden`, а не трогает
+ * уже снятое состояние. [schedule] вынесен параметром для тестов; по умолчанию — [runOnEdt].
+ */
+internal class DesktopQueryDispatcher(
+    private val isReleased: () -> Boolean,
+    private val handle: (String) -> Unit,
+    private val schedule: (() -> Unit) -> Unit = ::runOnEdt,
+) {
+    fun dispatch(
+        body: String,
+        onAccepted: () -> Unit,
+        onForbidden: () -> Unit,
+    ) {
+        schedule {
+            if (isReleased()) {
+                onForbidden()
+            } else {
+                handle(body)
+                onAccepted()
+            }
+        }
     }
 }

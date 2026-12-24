@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +56,12 @@ import kotlin.math.roundToInt
  * До тапа здесь нет ни данных вызова, ни страницы. Раскрытие — два параллельных запроса в
  * контроллере; пока они едут, место держит заглушка не ниже 320 dp, чтобы лента не прыгала.
  * Свёрнутая карточка остаётся на месте и стоит одну строку.
+ *
+ * [viewportHeightDp] — доступная элементам высота вьюпорта ленты (без contentPadding), в который
+ * должен целиком помещаться элемент карточки (включая зазор [itemGapDp] и заголовок). По ней
+ * ограничивается высота кадра: карточка выше вьюпорта никогда не станет полностью видимой, а
+ * значит её heavyweight-канвас останется скрытым. `null` — вьюпорт ещё не измерен, действует
+ * только ограничение по высоте окна.
  */
 @Composable
 internal fun InlineViewCard(
@@ -60,6 +69,8 @@ internal fun InlineViewCard(
     state: InlineCardState?,
     hostContext: ViewHostContext,
     background: Color,
+    viewportHeightDp: Int?,
+    itemGapDp: Int,
     onToggle: () -> Unit,
     onFullScreen: () -> Unit,
     onRetry: () -> Unit,
@@ -72,9 +83,28 @@ internal fun InlineViewCard(
     val phase = state?.phase ?: InlineViewPhase.Collapsed
     val expanded = phase != InlineViewPhase.Collapsed
     val screenHeight = windowSizeDp().height.value.roundToInt()
-    var height by remember(ref.toolCallId, state?.revision) {
-        mutableIntStateOf(INLINE_VIEW_MIN_DP)
+    val density = LocalDensity.current
+    // Сырая просьба страницы: ограничение по вьюпорту применяется при каждой композиции, поэтому
+    // уменьшение окна или появление баннера сразу подтягивает высоту кадра, а возврат места —
+    // возвращает запрошенную.
+    var requestedHeight by remember(ref.toolCallId, state?.revision) {
+        mutableDoubleStateOf(INLINE_VIEW_MIN_DP.toDouble())
     }
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    val headerHeightDp = if (headerHeightPx > 0) {
+        with(density) { headerHeightPx.toDp().value.toInt() }
+    } else {
+        INLINE_VIEW_HEADER_DP
+    }
+    val maxContentHeightDp = viewportHeightDp?.let {
+        inlineViewContentMaxHeightDp(it, itemGapDp, headerHeightDp)
+    }
+    val contentHeight = clampInlineViewHeight(
+        requested = requestedHeight,
+        screenHeightDp = screenHeight,
+        maxAvailableHeightDp = maxContentHeightDp ?: Int.MAX_VALUE,
+    )
+    val fallbackMinHeight = minOf(INLINE_VIEW_MIN_DP, maxContentHeightDp ?: INLINE_VIEW_MIN_DP)
     val shape = AgiTheme.shapes.card
 
     Column(
@@ -87,6 +117,7 @@ internal fun InlineViewCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { headerHeightPx = it.height }
                 .clickable(onClick = onToggle)
                 .padding(horizontal = AgiTheme.spacing.md, vertical = AgiTheme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
@@ -132,9 +163,10 @@ internal fun InlineViewCard(
 
         if (expanded) {
             when (phase) {
-                InlineViewPhase.Loading -> ViewCardPlaceholder(stringResource(Res.string.views_loading))
+                InlineViewPhase.Loading ->
+                    ViewCardPlaceholder(stringResource(Res.string.views_loading), fallbackMinHeight)
                 is InlineViewPhase.AwaitingResult ->
-                    ViewCardPlaceholder(stringResource(Res.string.chat_view_waiting))
+                    ViewCardPlaceholder(stringResource(Res.string.chat_view_waiting), fallbackMinHeight)
                 is InlineViewPhase.Ready -> key(state?.revision ?: 0) {
                     PlatformViewHost(
                         content = phase.content.html,
@@ -146,10 +178,10 @@ internal fun InlineViewCard(
                         onRendererGone = onRendererGone,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(height.dp),
+                            .height(contentHeight.dp),
                         toolCall = ViewCallData(phase.call.input, phase.call.result),
                         onResize = { requested ->
-                            height = clampInlineViewHeight(requested, screenHeight)
+                            requestedHeight = requested
                         },
                     )
                 }
@@ -157,11 +189,13 @@ internal fun InlineViewCard(
                     message = phase.message.resolve(),
                     retry = stringResource(Res.string.action_retry),
                     onRetry = onRetry,
+                    minHeightDp = fallbackMinHeight,
                 )
                 InlineViewPhase.Unavailable -> ViewCardMessage(
                     message = stringResource(Res.string.chat_view_unavailable),
                     retry = null,
                     onRetry = null,
+                    minHeightDp = fallbackMinHeight,
                 )
                 InlineViewPhase.Collapsed -> Unit
             }
@@ -170,11 +204,11 @@ internal fun InlineViewCard(
 }
 
 @Composable
-private fun ViewCardPlaceholder(text: String) {
+private fun ViewCardPlaceholder(text: String, minHeightDp: Int) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = INLINE_VIEW_MIN_DP.dp)
+            .heightIn(min = minHeightDp.dp)
             .padding(AgiTheme.spacing.md),
         contentAlignment = Alignment.Center,
     ) {
@@ -195,11 +229,16 @@ private fun ViewCardPlaceholder(text: String) {
 }
 
 @Composable
-private fun ViewCardMessage(message: String, retry: String?, onRetry: (() -> Unit)?) {
+private fun ViewCardMessage(
+    message: String,
+    retry: String?,
+    onRetry: (() -> Unit)?,
+    minHeightDp: Int,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = INLINE_VIEW_MIN_DP.dp)
+            .heightIn(min = minHeightDp.dp)
             .padding(AgiTheme.spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -220,6 +259,13 @@ private fun ViewCardMessage(message: String, retry: String?, onRetry: (() -> Uni
         }
     }
 }
+
+/**
+ * Ожидаемая высота заголовка карточки в dp: строка с `IconButton` (минимум 48 dp) и вертикальные
+ * отступы 8 + 8 dp. Нужна только до первого измерения заголовка, чтобы первая же раскладка не
+ * превысила вьюпорт.
+ */
+private const val INLINE_VIEW_HEADER_DP = 64
 
 /** Неразрешённый вход: ждём первую страницу списка, из которой правило выберет разговор. */
 @Composable

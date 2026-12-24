@@ -124,7 +124,7 @@ internal class DesktopSandboxBrowser(
         val background: Color,
     )
 
-    private val client: CefClient = app.createClient()
+    private val client: CefClient
     private val context: CefRequestContext
     private val resourceRequestHandler: CefResourceRequestHandlerAdapter
 
@@ -156,45 +156,91 @@ internal class DesktopSandboxBrowser(
     private var closed = false
     private var rendererGoneReported = false
     private var pendingUrl: String? = null
+
+    /**
+     * Поверхность хотя бы раз показана. До этого URL не загружается: загрузка документа в
+     * ещё не смонтированный/нулевой `SwingPanel` (0×0) оставляет канвас чёрным после показа.
+     */
+    private var surfaceShown = false
     private var messageRouter: CefMessageRouter? = null
 
     /** Внешние ссылки: не зависят от жизненного цикла композиции и отменяются в [close]. */
     private val linkScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
-        // Контекст пустой: все запросы перехватывает per-browser CefRequestHandler клиента.
-        context = CefRequestContext.createContext(object : CefRequestContextHandlerAdapter() {})
-        resourceRequestHandler = SandboxResourceRequestHandler()
-        client.addRequestHandler(SandboxRequestHandler())
-        client.addLifeSpanHandler(SandboxLifeSpanHandler())
-        client.addJSDialogHandler(SandboxJSDialogHandler())
-        client.addContextMenuHandler(SandboxContextMenuHandler())
-        client.addDownloadHandler(SandboxDownloadHandler())
-        client.addDialogHandler(SandboxDialogHandler())
+        val createdClient = app.createClient()
+        var createdContext: CefRequestContext? = null
+        var createdBrowser: CefBrowser? = null
+        try {
+            // Контекст пустой: все запросы перехватывает per-browser CefRequestHandler клиента.
+            val newContext = CefRequestContext.createContext(object : CefRequestContextHandlerAdapter() {})
+            createdContext = newContext
+            val handler = SandboxResourceRequestHandler()
+            createdClient.addRequestHandler(SandboxRequestHandler())
+            createdClient.addLifeSpanHandler(SandboxLifeSpanHandler())
+            createdClient.addJSDialogHandler(SandboxJSDialogHandler())
+            createdClient.addContextMenuHandler(SandboxContextMenuHandler())
+            createdClient.addDownloadHandler(SandboxDownloadHandler())
+            createdClient.addDialogHandler(SandboxDialogHandler())
 
-        val createdBrowser = client.createBrowser("about:blank", true, false, context)
-        browser = createdBrowser
-        component = createdBrowser.uiComponent
-        component.background = config.background.toAwtColor()
-        // Создание сразу: ленивое создание из onPaint в JCEF 152 гоняется и плодит браузеры.
-        createdBrowser.createImmediately()
+            val created = createdClient.createBrowser("about:blank", true, false, newContext)
+            createdBrowser = created
+            val createdComponent = created.uiComponent
+            createdComponent.background = config.background.toAwtColor()
+            // Создание сразу: ленивое создание из onPaint в JCEF 152 гоняется и плодит браузеры.
+            created.createImmediately()
+
+            client = createdClient
+            context = newContext
+            resourceRequestHandler = handler
+            browser = created
+            component = createdComponent
+        } catch (throwable: Throwable) {
+            // Конструктор бросил — close() не вызовут: снимаем уже созданные нативные ресурсы,
+            // иначе клиент/контекст/браузер утекают до конца процесса.
+            createdBrowser?.let { browser ->
+                runCatching { browser.close(true) }
+                    .onFailure { logger.warn(TAG, "Не удалось закрыть браузер после ошибки создания", it) }
+            }
+            runCatching { createdClient.dispose() }
+                .onFailure { logger.warn(TAG, "Не удалось освободить клиент после ошибки создания", it) }
+            createdContext?.let {
+                runCatching { it.dispose() }
+                    .onFailure { logger.warn(TAG, "Не удалось освободить контекст после ошибки создания", it) }
+            }
+            throw throwable
+        }
     }
 
     /**
-     * Загружает [url] в главный фрейм. До `onAfterCreated` адрес запоминается и загружается сразу
-     * после применения настроек песочницы; если браузер уже создан — загружается немедленно.
+     * Загружает [url] в главный фрейм. Адрес запоминается до двух событий: браузер создан
+     * (`onAfterCreated`, настройки песочницы применены) и поверхность хотя бы раз показана
+     * ([notifySurfaceShown]). Раньше загрузка в 0×0 оставляла канвас чёрным после показа.
      */
     fun start(url: String) {
         val loadNow = synchronized(lock) {
             if (closed) return
-            if (created) {
-                true
+            pendingUrl = url
+            if (created && surfaceShown) {
+                pendingUrl.also { pendingUrl = null }
             } else {
-                pendingUrl = url
-                false
+                null
             }
         }
-        if (loadNow) onEdt { load(url) }
+        if (loadNow != null) runOnEdt { load(loadNow) }
+    }
+
+    /**
+     * Поверхность впервые показана (вызывается из `DesktopCefSurface`, когда `ready` и не
+     * скрыта). После этого отложенный [start] загружает документ; повторные вызовы безопасны.
+     */
+    fun notifySurfaceShown() {
+        val url = synchronized(lock) {
+            if (closed || surfaceShown) return
+            surfaceShown = true
+            if (created) pendingUrl.also { pendingUrl = null } else null
+        }
+        if (url != null) runOnEdt { load(url) }
     }
 
     /**
@@ -206,7 +252,7 @@ internal class DesktopSandboxBrowser(
      * и нативный вызов падает, а сеанс (Task 6) шлёт сообщения только в ответ на события страницы.
      */
     fun executeJavaScript(script: String) {
-        onEdt {
+        runOnEdt {
             if (!isClosed() && isCreated()) {
                 browser.executeJavaScript(script, browser.url, 0)
             }
@@ -271,7 +317,7 @@ internal class DesktopSandboxBrowser(
         val url = synchronized(lock) {
             if (closed) return
             created = true
-            pendingUrl.also { pendingUrl = null }
+            if (surfaceShown) pendingUrl.also { pendingUrl = null } else null
         }
         readyState.value = true
         if (url != null) load(url)
@@ -347,10 +393,6 @@ internal class DesktopSandboxBrowser(
             ownScheme = config.scheme,
             ownHost = config.host,
         ) == ViewResourceDecision.BLOCK
-    }
-
-    private fun onEdt(block: () -> Unit) {
-        if (SwingUtilities.isEventDispatchThread()) block() else SwingUtilities.invokeLater(block)
     }
 
     private fun isClosed(): Boolean = synchronized(lock) { closed }

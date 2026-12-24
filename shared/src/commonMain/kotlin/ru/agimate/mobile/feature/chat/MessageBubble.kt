@@ -33,6 +33,7 @@ import ru.agimate.mobile.core.ui.format.LocalTimeFormat
 import ru.agimate.mobile.core.ui.theme.AgiShapes
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.ui.windowSizeDp
+import ru.agimate.mobile.core.views.TrackViewSurfaceOverlay
 import ru.agimate.mobile.data.webchat.ChatMessage
 import ru.agimate.mobile.data.webchat.MessageStream
 import ru.agimate.mobile.shared.generated.resources.*
@@ -58,6 +59,9 @@ internal fun MessageBubble(
     // Известную ошибку показываем сами; неизвестный код или старый бэкенд — серверным текстом.
     val errorContent = if (isError) message.error?.content() else null
     var menuOpen by remember { mutableStateOf(false) }
+    // Открытое меню — внутриоконный Compose-слой поверх инлайн-вью: канвас CEF должен скрыться,
+    // иначе нарисуется над меню и перехватит клики.
+    TrackViewSurfaceOverlay(menuOpen)
 
     val background = when {
         isError -> colors.bubbleError

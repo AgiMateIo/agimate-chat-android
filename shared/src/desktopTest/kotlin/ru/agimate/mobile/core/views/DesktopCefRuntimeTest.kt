@@ -64,11 +64,19 @@ class DesktopCefRuntimeTest {
 
                 runtime.shutdown()
                 runtime.shutdown()
+                assertTrue(runtime.awaitShutdown(timeoutMillis = 1_000))
                 assertTrue(runtime.app().isFailure)
             }
         } finally {
             resources.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `shutdown before initialization completes awaiters`() {
+        val runtime = DesktopCefRuntime.create(SilentLogger)
+        runtime.shutdown()
+        assertTrue(runtime.awaitShutdown(timeoutMillis = 1_000))
     }
 
     @Test
@@ -103,6 +111,29 @@ class DesktopCefRuntimeTest {
                 .orEmpty()
                 .contains(ViewHostAddress.SCHEME),
         )
+    }
+
+    @Test
+    fun `our cef arguments never contain forbidden sandbox switches`() {
+        assertNull(sandboxArgumentsFailure(DesktopCefRuntime.CEF_ARGS))
+        assertTrue(DesktopCefRuntime.CEF_ARGS.isNotEmpty())
+        assertEquals(
+            listOf("--no-sandbox", "--disable-gpu-sandbox", "--single-process"),
+            FORBIDDEN_SANDBOX_SWITCHES,
+        )
+        for (switch in FORBIDDEN_SANDBOX_SWITCHES) {
+            val failure = sandboxArgumentsFailure(
+                DesktopCefRuntime.CEF_ARGS + switch,
+            )
+            assertTrue(failure != null, "должен отклонить $switch")
+            assertTrue(failure.orEmpty().contains(switch), "сообщение называет переключатель")
+        }
+        // Формы со значением и другой регистр тоже отклоняются: Chromium читает их так же.
+        for (arg in listOf("--no-sandbox=true", "--NO-SANDBOX", "--disable-gpu-sandbox=1", "--Single-Process")) {
+            assertTrue(sandboxArgumentsFailure(listOf(arg)) != null, "должен отклонить $arg")
+        }
+        // Похожие, но не отключающие песочницу переключатели не считаются нарушением.
+        assertNull(sandboxArgumentsFailure(listOf("--no-sandboxing", "--disable-gpu-sandbox-foo", "--enable-features=X")))
     }
 
     @Test

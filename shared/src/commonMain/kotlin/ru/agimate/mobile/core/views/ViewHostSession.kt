@@ -22,6 +22,11 @@ import kotlinx.serialization.json.JsonObject
  *
  * Сессия держит собственный [SupervisorJob] дочерним к переданному [scope] и отменяет его в
  * [release]; сам переданный скоуп не отменяется — им владеет вызывающая сторона.
+ *
+ * Потоковая принадлежность: [onMessage], [updateToolCall] и [release] не синхронизированы между
+ * собой и должны вызываться с одного потока — UI-потока платформы (главный поток Android/iOS,
+ * EDT на desktop). Платформенный мост, который получает события с другого потока (CEF UI-поток на
+ * Windows/Linux), обязан перенести их на UI-поток до вызова [onMessage].
  */
 class ViewHostSession(
     private val hostContext: ViewHostContext,

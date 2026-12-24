@@ -48,11 +48,14 @@ expect fun PlatformViewHost(
 expect fun rememberPlatformViewAvailable(): Boolean
 
 /**
- * Скрыть платформенные heavyweight-поверхности вью, пока поверх экрана показан Compose-оверлей
- * (HTML-предпросмотр).
+ * Скрыть платформенные heavyweight-поверхности вью на время, когда их нельзя показывать.
  *
- * На desktop канвас CEF рисуется поверх Compose и перекрыл бы оверлей; `DesktopCefSurface`
- * читает это значение и прячет свой компонент. Android и iOS значение не читают: их
- * WebView/UIView под Compose-оверлеем не рисуются поверх.
+ * На desktop компонент interop (канвас CEF) лежит выше Compose-полотна и фактически не
+ * обрезается предками: он рисуется поверх шапки, оверлеев, меню, попапов и диалогов, которые
+ * Compose Desktop рисует на том же полотне, и перехватывает их клики. Поэтому экран-владелец
+ * выставляет `true` под открытым оверлеем, у частично ушедшей за вьюпорт карточки и под
+ * HTML-предпросмотром (этап 2); `DesktopCefSurface` читает значение и убирает компонент из
+ * отрисовки и hit-testing. Android и iOS значение не читают: их WebView/UIView под
+ * Compose-оверлеем не рисуются поверх.
  */
 val LocalViewSurfaceHidden = staticCompositionLocalOf { false }

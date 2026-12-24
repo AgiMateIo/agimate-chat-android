@@ -34,6 +34,7 @@ import ru.agimate.mobile.core.ui.components.AgentAvatar
 import ru.agimate.mobile.core.ui.format.LocalTimeFormat
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.core.ui.theme.AgiTheme
+import ru.agimate.mobile.core.views.TrackViewSurfaceOverlay
 import ru.agimate.mobile.shared.generated.resources.*
 
 // Модификатор относится только к блоку «аватар + имя», а не ко всей шапке.
@@ -56,6 +57,7 @@ internal fun ChatHeader(
     val timeFormat = LocalTimeFormat.current
     val capabilities = LocalPlatformCapabilities.current
     var menuOpen by remember { mutableStateOf(false) }
+    TrackViewSurfaceOverlay(menuOpen)
 
     val closedAt = state.closedAt
     val baseTitle = state.sessionTitle ?: stringResource(Res.string.sessions_untitled)

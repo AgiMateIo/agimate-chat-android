@@ -37,6 +37,7 @@ import ru.agimate.mobile.core.ui.components.Skeleton
 import ru.agimate.mobile.core.ui.components.ViewerImage
 import ru.agimate.mobile.core.ui.icons.AgiIcons
 import ru.agimate.mobile.core.ui.theme.AgiTheme
+import ru.agimate.mobile.core.views.TrackViewSurfaceOverlay
 import ru.agimate.mobile.data.webchat.Attachment
 import ru.agimate.mobile.shared.generated.resources.*
 
@@ -109,6 +110,7 @@ internal fun AttachmentView(
     val colors = AgiTheme.colors
     val url = attachment.url?.let(fileUrl)
     var menuOpen by remember { mutableStateOf(false) }
+    TrackViewSurfaceOverlay(menuOpen)
 
     // Пропорцию помним между композициями: место под картинку резервируется до загрузки, и
     // приехавшая картинка не двигает ленту. Первый раз пропорция неизвестна — тогда одна правка

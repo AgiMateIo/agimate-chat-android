@@ -47,9 +47,11 @@ private data class DesktopViewRequest(
  * `rememberUpdatedState`, чтобы рекомпозиция не пересоздавала браузер и не сжигала одноразовую
  * выдачу документов.
  *
- * Heavyweight-канвас CEF рисуется поверх Compose и не обрезается вьюпортом `LazyColumn`, поэтому
- * экран-владелец не должен помещать его под перекрывающую Compose-шапку; на время Compose-оверлея
- * поверхность скрывается через [LocalViewSurfaceHidden].
+ * Interop-компонент CEF лежит выше Compose-полотна и фактически не обрезается предками
+ * (`clipBounds` Compose 1.13 сжимает AWT-группу, но JOGL-канвас рисует полные границы — проверено
+ * живьём). Оверлеи, меню, попапы и диалоги рисуются на том же полотне под канвасом и не получают
+ * клики. Поэтому экран-владелец скрывает поверхность через [LocalViewSurfaceHidden], когда она
+ * видна не целиком или поверх открыт Compose-оверлей.
  */
 @Composable
 actual fun PlatformViewHost(
@@ -65,11 +67,13 @@ actual fun PlatformViewHost(
     onResize: (Double) -> Unit,
 ) {
     val runtime = LocalDesktopCefRuntime.current
+    val hidden = LocalViewSurfaceHidden.current
     val scope = rememberCoroutineScope()
     val currentOnCallTool = rememberUpdatedState(onCallTool)
     val currentOnOpenLink = rememberUpdatedState(onOpenLink)
     val currentOnRendererGone = rememberUpdatedState(onRendererGone)
     val currentOnResize = rememberUpdatedState(onResize)
+    val currentSurfaceHidden = rememberUpdatedState(LocalViewSurfaceHidden.current)
     val currentToolCall = rememberUpdatedState(toolCall)
 
     // Один guard на хост: ошибка движка, создание сеанса и падение renderer'а сообщаются
@@ -98,8 +102,13 @@ actual fun PlatformViewHost(
         onDispose { session?.release() }
     }
 
-    LaunchedEffect(request) {
-        if (failureReported.get()) return@LaunchedEffect
+    LaunchedEffect(request, hidden) {
+        // Пока поверхность скрыта на входе, сеанс не создаём: загрузка в 0×0 и последующее
+        // разворачивание оставляют канвас чёрным. Если поверхность скрыли уже после создания, но
+        // до ready, DesktopSandboxBrowser.start ждёт первого показа (notifySurfaceShown), а
+        // DesktopCefSurface не монтирует SwingPanel нулевым до show. Дальше скрытие/показ
+        // работает через нулевой размер уже показанной поверхности.
+        if (hidden || failureReported.get() || sessionState.value != null) return@LaunchedEffect
         val activeRuntime = request.runtime
         if (activeRuntime == null) {
             reportRendererGone()
@@ -125,7 +134,11 @@ actual fun PlatformViewHost(
                 },
                 policy = request.policy,
                 toolCall = currentToolCall.value,
-                onResize = { height -> currentOnResize.value(height) },
+                // Скрытый канвас сжат до 0×0: его size-changed — шум нулевого вьюпорта, а не
+                // реальная высота карточки.
+                onResize = { height ->
+                    if (!currentSurfaceHidden.value) currentOnResize.value(height)
+                },
                 logger = activeRuntime.logger,
             )
             created = newSession

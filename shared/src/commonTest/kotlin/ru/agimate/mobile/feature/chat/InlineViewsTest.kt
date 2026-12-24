@@ -136,4 +136,44 @@ class InlineViewsTest {
         // Ландшафт: 70% экрана меньше минимума — минимум побеждает, coerceIn не бросает.
         assertEquals(320, clampInlineViewHeight(2000.0, screenHeightDp = 300))
     }
+
+    @Test
+    fun `height is also capped by the list viewport`() {
+        assertEquals(500, clampInlineViewHeight(2000.0, screenHeightDp = 760, maxAvailableHeightDp = 500))
+        assertEquals(320, clampInlineViewHeight(100.0, screenHeightDp = 760, maxAvailableHeightDp = 500))
+        // Доступное место меньше 320 dp: нижняя граница опускается до него, а не переворачивает диапазон.
+        assertEquals(294, clampInlineViewHeight(2000.0, screenHeightDp = 600, maxAvailableHeightDp = 294))
+        assertEquals(0, clampInlineViewHeight(2000.0, screenHeightDp = 600, maxAvailableHeightDp = 0))
+    }
+
+    @Test
+    fun `oversized page fits the list viewport with and without the disconnect banner`() {
+        // Доступная элементам высота ленты: окно минус шапка 64 dp, композер ~124 dp и
+        // contentPadding 2*12 dp; баннер обрыва ~28 dp. Зазор элемента карточки — 2 dp,
+        // заголовок — 64 dp.
+        val cases = listOf(
+            760 to 548, // окно по умолчанию, без баннера
+            600 to 388, // минимальное окно, без баннера
+            600 to 360, // минимальное окно с баннером обрыва связи
+            760 to 520, // окно по умолчанию с баннером
+        )
+        for ((windowHeight, viewport) in cases) {
+            val maxContent = inlineViewContentMaxHeightDp(
+                viewportHeightDp = viewport,
+                itemGapDp = 2,
+                headerHeightDp = 64,
+            )
+            val content = clampInlineViewHeight(
+                requested = 2000.0,
+                screenHeightDp = windowHeight,
+                maxAvailableHeightDp = maxContent,
+            )
+            assertTrue(
+                2 + 64 + content <= viewport,
+                "карточка ($windowHeight/$viewport) не должна быть выше вьюпорта: $content",
+            )
+        }
+        // Вьюпорт ниже заголовка и зазора даёт нулевую высоту содержимого, а не отрицательную.
+        assertEquals(0, inlineViewContentMaxHeightDp(viewportHeightDp = 60, itemGapDp = 2, headerHeightDp = 64))
+    }
 }

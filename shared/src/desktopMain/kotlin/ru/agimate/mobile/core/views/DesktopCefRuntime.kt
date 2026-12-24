@@ -4,6 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.SwingUtilities
@@ -39,7 +40,10 @@ val LocalDesktopCefRuntime = staticCompositionLocalOf<DesktopCefRuntime?> { null
  * клиентом и возвращает ошибку (с записью в лог и очисткой временного кэша), если CEF не перешёл в
  * `INITIALIZED` или не зарегистрировал свою схему; успех и ошибка кэшируются, чтобы повторный
  * показ вью не зацикливал инициализацию. [shutdown] освобождает [CefApp] ровно один раз и удаляет
- * временный `root_cache_path` процесса.
+ * временный `root_cache_path` процесса. Если [shutdown] пришёл во время первой инициализации,
+ * инициализация сама гасит частично поднятый движок и чистит каталог (вне EDT [shutdown] ждёт
+ * этого, а на EDT ожидание вынесено в [awaitShutdown], чтобы не заблокировать поток, которого ждёт
+ * `invokeAndWait` инициализации).
  *
  * [onBeforeTerminate] — системное завершение приложения (на macOS `Cmd+Q`): JCEF зовёт его на EDT
  * до собственной остановки. `true` означает «приложение само завершит процесс штатным
@@ -65,6 +69,12 @@ class DesktopCefRuntime private constructor(
 
     private var stopped = false
 
+    /** Первая инициализация выполняется прямо сейчас; [shutdown] должен дождаться её уборки. */
+    private var initInProgress = false
+
+    /** Завершена очистка после [shutdown] (включая уборку прерванной инициализации). */
+    private val termination = CountDownLatch(1)
+
     /**
      * Гарантирует инициализированный CEF и возвращает закэшированный [CefApp] или ошибку.
      *
@@ -79,7 +89,15 @@ class DesktopCefRuntime private constructor(
         outcome?.let { return it }
         return mutex.withLock {
             outcome?.let { return@withLock it }
-            if (synchronized(stateLock) { stopped }) {
+            val start = synchronized(stateLock) {
+                if (stopped) {
+                    false
+                } else {
+                    initInProgress = true
+                    true
+                }
+            }
+            if (!start) {
                 return@withLock Result.failure(IllegalStateException("CEF-рантайм уже остановлен"))
             }
             withContext(Dispatchers.IO + NonCancellable) {
@@ -91,25 +109,53 @@ class DesktopCefRuntime private constructor(
     /**
      * Освобождает движок и удаляет временный кэш. Повторный вызов безопасен, как и вызов до
      * первой инициализации; вызывать лучше после снятия композиции, чтобы не блокировать UI.
+     *
+     * Вне EDT, если идёт первая инициализация, ждёт её завершения и уборки (чтобы `exitProcess`
+     * не оборвал её посреди очистки). На EDT не блокирует: ожидание доступно через [awaitShutdown].
      */
     fun shutdown() {
         val cached: Result<CefApp>?
         val dir: File?
+        val initRunning: Boolean
         synchronized(stateLock) {
             if (stopped) return
             stopped = true
             cached = outcome
             dir = cacheDir
+            initRunning = initInProgress
             outcome = null
             cacheDir = null
         }
-        val cefApp = cached?.getOrNull() ?: return
+        if (initRunning) {
+            // init() увидит stopped и сам погасит движок/удалит каталог в ветке stopAfterInit.
+            if (!SwingUtilities.isEventDispatchThread() && !awaitShutdown()) {
+                logger.warn(TAG, "Не дождались уборки прерванной инициализации CEF")
+            }
+            return
+        }
+        val cefApp = cached?.getOrNull()
+        if (cefApp == null) {
+            termination.countDown()
+            return
+        }
         if (dir == null) {
-            cefApp.dispose()
+            try {
+                cefApp.dispose()
+            } finally {
+                termination.countDown()
+            }
         } else {
             disposeApp(cefApp, dir)
         }
     }
+
+    /**
+     * Ждёт завершения очистки после [shutdown]: остановки CEF и удаления временного кэша, в том
+     * числе после прерванной первой инициализации. Возвращает `false`, если [timeoutMillis] вышло.
+     * На EDT вызывать нельзя, пока идёт инициализация: она сама может ждать EDT в `invokeAndWait`.
+     */
+    fun awaitShutdown(timeoutMillis: Long = SHUTDOWN_TIMEOUT_MILLIS): Boolean =
+        termination.await(timeoutMillis, TimeUnit.MILLISECONDS)
 
     private fun init(): Result<CefApp> {
         val dir = try {
@@ -117,10 +163,25 @@ class DesktopCefRuntime private constructor(
         } catch (throwable: Throwable) {
             logger.error(TAG, "Не удалось создать временный каталог CEF", throwable)
             val failure = Result.failure<CefApp>(throwable)
-            synchronized(stateLock) {
-                if (!stopped) outcome = failure
+            val stoppedNow = synchronized(stateLock) {
+                initInProgress = false
+                if (stopped) {
+                    true
+                } else {
+                    outcome = failure
+                    false
+                }
             }
+            if (stoppedNow) termination.countDown()
             return failure
+        }
+        if (synchronized(stateLock) { stopped }) {
+            // shutdown() успел между записью initInProgress и созданием каталога: не поднимаем
+            // движок вовсе, сразу чистим каталог и отпускаем ожидающего.
+            dir.deleteRecursively()
+            synchronized(stateLock) { initInProgress = false }
+            termination.countDown()
+            return Result.failure(IllegalStateException("CEF-рантайм уже остановлен"))
         }
         val schemeRegistered = AtomicBoolean(false)
         var builtApp: CefApp? = null
@@ -143,25 +204,42 @@ class DesktopCefRuntime private constructor(
             } else {
                 if (result.isSuccess) cacheDir = dir
                 outcome = result
+                initInProgress = false
                 false
             }
         }
         if (stopAfterInit) {
-            // shutdown() пришёл, пока движок поднимался: гасим его и чистим кэш сами.
-            result.getOrNull()?.let { disposeApp(it, dir) }
-            if (result.isFailure) dir.deleteRecursively()
+            // shutdown() пришёл, пока движок поднимался: гасим его и чистим кэш сами, затем
+            // отпускаем shutdown()/awaitShutdown().
+            try {
+                val cefApp = result.getOrNull()
+                if (cefApp != null) {
+                    disposeApp(cefApp, dir)
+                } else {
+                    dir.deleteRecursively()
+                }
+            } finally {
+                synchronized(stateLock) { initInProgress = false }
+                termination.countDown()
+            }
             return Result.failure(IllegalStateException("CEF-рантайм уже остановлен"))
         }
         return result
     }
 
     private fun buildApp(dir: File, schemeRegistered: AtomicBoolean): CefApp {
+        // Наши аргументы не должны отключать renderer sandbox (fail closed: init вернёт ошибку,
+        // хост — onRendererGone). Важный факт: upstream JCEF 152 в Context::Initialize сам
+        // жёстко ставит settings.no_sandbox = true, поэтому helper'ы всё равно запускаются с
+        // --no-sandbox; эта проверка защищает только от добавления обходных флагов нами и не
+        // делает песочницу активной (принятый риск; см. docs/roadmap.md и docs/kmp-architecture.md).
+        sandboxArgumentsFailure(CEF_ARGS)?.let { error(it) }
         val installDir = DesktopCefBundle.installDir()
             ?: error("Каталог CEF не найден: бандл не распакован в ресурсы приложения")
         val builder = CefAppBuilder().apply {
             setSkipInstallation(true)
             setInstallDir(installDir)
-            addJcefArgs(*JCEF_ARGS)
+            addJcefArgs(*CEF_ARGS.toTypedArray())
             getCefSettings().apply {
                 // OSR-рендер через JOGL GLCanvas; кэш Chromium — во временном каталоге процесса.
                 windowless_rendering_enabled = true
@@ -232,15 +310,27 @@ class DesktopCefRuntime private constructor(
      * отдельный фоновый поток.
      */
     private fun disposeApp(cefApp: CefApp, dir: File) {
-        cefApp.dispose()
-        if (SwingUtilities.isEventDispatchThread()) {
-            Thread({ finishCleanup(dir) }, CLEANUP_THREAD_NAME).apply {
-                isDaemon = true
-                start()
+        var cleanupAsync = false
+        try {
+            cefApp.dispose()
+            if (SwingUtilities.isEventDispatchThread()) {
+                Thread({
+                    try {
+                        finishCleanup(dir)
+                    } finally {
+                        termination.countDown()
+                    }
+                }, CLEANUP_THREAD_NAME).apply {
+                    isDaemon = true
+                    start()
+                }
+                cleanupAsync = true
+                return
             }
-            return
+            finishCleanup(dir)
+        } finally {
+            if (!cleanupAsync) termination.countDown()
         }
-        finishCleanup(dir)
     }
 
     private fun finishCleanup(dir: File) {
@@ -283,9 +373,15 @@ class DesktopCefRuntime private constructor(
         private const val CACHE_DIR_PREFIX = "agimate-cef-"
         private const val SHUTDOWN_WAIT_SECONDS = 5L
         private const val SHUTDOWN_POLL_MILLIS = 10L
+        private const val SHUTDOWN_TIMEOUT_MILLIS = 15_000L
         private const val CLEANUP_THREAD_NAME = "cef-cache-cleanup"
 
-        private val JCEF_ARGS = arrayOf(
+        /**
+         * Аргументы JCEF/Chromium. В них нет отключающих renderer sandbox переключателей —
+         * это проверяет [sandboxArgumentsFailure] в [buildApp]; тест в `DesktopCefRuntimeTest`
+         * фиксирует инвариант.
+         */
+        internal val CEF_ARGS: List<String> = listOf(
             "--disable-background-networking",
             "--disable-component-update",
             "--disable-sync",
@@ -297,6 +393,33 @@ class DesktopCefRuntime private constructor(
             "--disable-features=AutofillServerCommunication",
         )
     }
+}
+
+/**
+ * Переключатели Chromium, отключающие renderer sandbox или запускающие renderer в процессе
+ * браузера. Их нельзя добавлять в аргументы JCEF ни на одной платформе: без песочницы
+ * недоверенный HTML получает права процесса приложения. Проверка ловит только наши аргументы;
+ * сам JCEF 152 жёстко выставляет `settings.no_sandbox = true` (принятый риск, см.
+ * `docs/roadmap.md`).
+ */
+internal val FORBIDDEN_SANDBOX_SWITCHES: List<String> = listOf(
+    "--no-sandbox",
+    "--disable-gpu-sandbox",
+    "--single-process",
+)
+
+/**
+ * Причина, по которой список аргументов CEF нарушает инвариант renderer sandbox, или `null`.
+ *
+ * Сравнение без учёта регистра и значения после `=`; аргумент проверяется целиком до `=`, чтобы
+ * `--no-sandboxing` не считался запрещённым, а `--no-sandbox=true` — считался.
+ */
+internal fun sandboxArgumentsFailure(args: Iterable<String>): String? {
+    val forbidden = args.firstOrNull { arg ->
+        val name = arg.substringBefore('=').trim().lowercase()
+        name in FORBIDDEN_SANDBOX_SWITCHES
+    } ?: return null
+    return "Аргументы CEF отключают renderer sandbox: $forbidden"
 }
 
 /**
