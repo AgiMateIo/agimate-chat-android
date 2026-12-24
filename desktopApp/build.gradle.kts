@@ -1,5 +1,136 @@
+import java.io.File
+import java.io.InputStream
+import java.util.zip.GZIPInputStream
+import java.util.zip.ZipFile
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+/**
+ * Распаковка нативного бандла JCEF из jar-артефакта `me.friwi:jcef-natives-*` в единый
+ * `installDir` для установщика. Объект, а не top-level функция: вызов из `doLast` не захватывает
+ * скрипт целиком и не ломает configuration cache.
+ */
+object CefBundleExtractor {
+    private const val BLOCK = 512
+
+    fun extract(jarFile: File, outDir: File, expectedTag: String, expectedPlatform: String) {
+        outDir.deleteRecursively()
+        check(outDir.mkdirs()) { "Не удалось создать каталог бандла JCEF: $outDir" }
+        ZipFile(jarFile).use { zip ->
+            val entry = zip.entries().asSequence().firstOrNull { it.name.endsWith(".tar.gz") }
+                ?: error("В ${jarFile.name} нет .tar.gz с нативным бандлом JCEF")
+            zip.getInputStream(entry).use { raw ->
+                GZIPInputStream(raw).use { gz -> extractTar(gz, outDir) }
+            }
+        }
+        val meta = File(outDir, "build_meta.json")
+        check(meta.isFile) { "В бандле JCEF нет build_meta.json: $outDir" }
+        val metaText = meta.readText()
+        check(metaText.contains("\"release_tag\": \"$expectedTag\"")) {
+            "build_meta.json не совпадает с jcefNativesTag=$expectedTag: $metaText"
+        }
+        check(metaText.contains("\"platform\": \"$expectedPlatform\"")) {
+            "build_meta.json не совпадает с платформой $expectedPlatform: $metaText"
+        }
+        val lock = File(outDir, "install.lock")
+        check(lock.createNewFile()) { "Не удалось создать install.lock: $lock" }
+    }
+
+    private fun extractTar(input: InputStream, outDir: File) {
+        val header = ByteArray(BLOCK)
+        val root = outDir.canonicalPath + File.separator
+        while (readBlock(input, header)) {
+            if (header.all { it.toInt() == 0 }) break
+            val name = readString(header, 0, 100)
+            val prefix = readString(header, 345, 155)
+            val fullName = if (prefix.isEmpty()) name else "$prefix/$name"
+            val mode = readOctal(header, 100, 8)
+            val size = readOctal(header, 124, 12)
+            val type = header[156].toInt().toChar()
+            val target = File(outDir, fullName)
+            require(target.canonicalPath.startsWith(root)) { "Небезопасный путь в архиве JCEF: $fullName" }
+            if (type == '5') {
+                target.mkdirs()
+                skipFully(input, size)
+            } else if (type == '0' || type == '\u0000') {
+                target.parentFile?.mkdirs()
+                target.outputStream().use { out -> copyFully(input, out, size) }
+                if (mode and 0b001_001_001L != 0L) target.setExecutable(true, false)
+            } else {
+                skipFully(input, size)
+            }
+            skipFully(input, (BLOCK - (size % BLOCK)) % BLOCK)
+        }
+    }
+
+    /**
+     * jpackage-копия ресурсов приложения (AbstractJPackageTask) теряет биты исполнения: `File.copyTo`
+     * создаёт файлы с правами по умолчанию. Helper'ы CEF на Unix без `+x` не запускаются (Chromium
+     * возвращает launch failed), поэтому права зеркалируем из распакованного бандла в app image.
+     */
+    fun restoreExecutableBits(sourceCef: File, appImageRoot: File) {
+        if (!sourceCef.isDirectory) return
+        val targets = appImageRoot.walkTopDown()
+            .filter { it.isDirectory && it.name == "cef" && it.parentFile?.name == "resources" }
+            .toList()
+        for (target in targets) {
+            sourceCef.walkTopDown().forEach { src ->
+                val dst = File(target, src.relativeTo(sourceCef).path)
+                if (src.isFile && dst.isFile && src.canExecute()) {
+                    dst.setExecutable(true, false)
+                }
+            }
+        }
+    }
+
+    private fun readBlock(input: InputStream, buffer: ByteArray): Boolean {
+        var offset = 0
+        while (offset < buffer.size) {
+            val read = input.read(buffer, offset, buffer.size - offset)
+            if (read < 0) return offset > 0 && error("Обрыв заголовка tar в бандле JCEF")
+            offset += read
+        }
+        return true
+    }
+
+    private fun readString(header: ByteArray, offset: Int, length: Int): String {
+        var end = offset
+        while (end < offset + length && header[end].toInt() != 0) end++
+        return String(header, offset, end - offset, Charsets.UTF_8)
+    }
+
+    private fun readOctal(header: ByteArray, offset: Int, length: Int): Long {
+        var value = 0L
+        for (i in offset until offset + length) {
+            val c = header[i].toInt() and 0xff
+            if (c == 0 || c == ' '.code) continue
+            if (c < '0'.code || c > '7'.code) break
+            value = value * 8 + (c - '0'.code)
+        }
+        return value
+    }
+
+    private fun copyFully(input: InputStream, out: java.io.OutputStream, size: Long) {
+        val buffer = ByteArray(64 * 1024)
+        var remaining = size
+        while (remaining > 0) {
+            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+            if (read < 0) error("Обрыв данных tar в бандле JCEF")
+            out.write(buffer, 0, read)
+            remaining -= read
+        }
+    }
+
+    private fun skipFully(input: InputStream, size: Long) {
+        var remaining = size
+        val buffer = ByteArray(64 * 1024)
+        while (remaining > 0) {
+            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+            if (read < 0) error("Обрыв данных tar в бандле JCEF")
+            remaining -= read
+        }
+    }
+}
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -17,6 +148,63 @@ val agimateVersion = providers.gradleProperty("agimateVersion").get()
 // DMG/образа macOS подставляем валидную 1.0.0. При версии >= 1.0.0 значения совпадают, поэтому
 // расхождение CFBundle-версии с версией приложения существует только до 1.0.0.
 val macOSPackageVersion = if (agimateVersion.startsWith("0.")) "1.0.0" else agimateVersion
+
+val buildOs = System.getProperty("os.name").lowercase()
+val buildArch = System.getProperty("os.arch").lowercase()
+
+// Нативный бандл JCEF выбирается по ОС/архитектуре сборки. Идентификатор платформы совпадает
+// с тем, что пишет jcefmaven в build_meta.json и что ждёт EnumPlatform.
+val jcefNativesTag = libs.versions.jcefNativesTag.get()
+val jcefPlatform: String = when {
+    buildOs.contains("mac") || buildOs.contains("darwin") -> when (buildArch) {
+        "aarch64", "arm64" -> "macosx-arm64"
+        "amd64", "x86_64" -> "macosx-amd64"
+        else -> null
+    }
+    buildOs.contains("win") -> if (buildArch == "amd64" || buildArch == "x86_64") "windows-amd64" else null
+    buildOs.contains("linux") -> if (buildArch == "amd64" || buildArch == "x86_64") "linux-amd64" else null
+    else -> null
+} ?: throw GradleException(
+    "JCEF: нет нативного бандла для ОС/архитектуры «$buildOs/$buildArch». " +
+        "Поддержаны macOS arm64/x64, Windows x64 и Linux x64.",
+)
+
+// Открытые пакеты для JCEF/JOGL: AWT и OSR-рендер читают внутренние классы JDK через reflection.
+// Набор платформенный, потому что AWT берёт peer'ы из пакета своей ОС; неверный пакет не ломает
+// запуск, но оставленный без него peer недоступен. Список один для run и упакованного приложения.
+val jcefJvmArgs = buildList {
+    add("--add-opens")
+    add("java.desktop/sun.awt=ALL-UNNAMED")
+    add("--add-opens")
+    add("java.desktop/java.awt.peer=ALL-UNNAMED")
+    // OSR: CefBrowserOsr и JOGL читают reflect-доступом внутренности java.desktop и java.lang.
+    add("--add-exports")
+    add("java.base/java.lang=ALL-UNNAMED")
+    add("--add-exports")
+    add("java.desktop/sun.awt=ALL-UNNAMED")
+    add("--add-exports")
+    add("java.desktop/sun.java2d=ALL-UNNAMED")
+    when {
+        buildOs.contains("mac") || buildOs.contains("darwin") -> {
+            add("--add-opens")
+            add("java.desktop/sun.lwawt=ALL-UNNAMED")
+            add("--add-opens")
+            add("java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
+        }
+        buildOs.contains("win") -> {
+            add("--add-opens")
+            add("java.desktop/sun.awt.windows=ALL-UNNAMED")
+            add("--add-exports")
+            add("java.desktop/sun.awt.windows=ALL-UNNAMED")
+        }
+        buildOs.contains("linux") -> {
+            add("--add-opens")
+            add("java.desktop/sun.awt.X11=ALL-UNNAMED")
+            add("--add-exports")
+            add("java.desktop/sun.awt.X11=ALL-UNNAMED")
+        }
+    }
+}
 
 // Dev-конфиг выбирается на этапе конфигурации и зашивается в генерируемый BuildInfo: в рантайме
 // переменная не читается, а configuration cache сам инвалидируется при смене AGIMATE_DEV или
@@ -80,6 +268,60 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+val cefNativesConfiguration = configurations.create("cefNatives") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+dependencies {
+    cefNativesConfiguration("me.friwi:jcef-natives-$jcefPlatform:$jcefNativesTag")
+}
+
+// Нативный jar JCEF нужен только задаче распаковки: в рантайме CEF читается из распакованного
+// бандла в ресурсах приложения (`setSkipInstallation(true)`), поэтому в установщик jar не кладём —
+// иначе ~140 МБ дублируются в app image рядом с распакованным бандлом.
+configurations.named("runtimeClasspath") {
+    exclude(group = "me.friwi", module = "jcef-natives-$jcefPlatform")
+}
+
+val cefAppResourcesDir = layout.buildDirectory.dir("cefAppResources")
+val cefNativeJar: Provider<File> = cefNativesConfiguration.elements.map { elements ->
+    val files = elements.map { it.asFile }
+    check(files.size == 1) { "Ожидался один jar нативного бандла JCEF, а пришло: $files" }
+    files.single()
+}
+
+val extractCefBundle by tasks.registering {
+    group = "build"
+    description = "Распаковывает нативный бандл JCEF в ресурсы desktop-приложения"
+    val outRoot = cefAppResourcesDir
+    val jar = cefNativeJar
+    val tag = jcefNativesTag
+    val platform = jcefPlatform
+    inputs.file(jar)
+    inputs.property("tag", tag)
+    inputs.property("platform", platform)
+    outputs.dir(outRoot.map { it.dir("common/cef") })
+    doLast {
+        val outDir = outRoot.get().asFile.resolve("common/cef")
+        CefBundleExtractor.extract(jar.get(), outDir, tag, platform)
+    }
+}
+
+tasks.matching { it.name == "prepareAppResources" || it.name == "prepareReleaseAppResources" }.configureEach {
+    dependsOn(extractCefBundle)
+}
+
+// jpackage-копия app image теряет биты исполнения helper'ов CEF (см. restoreExecutableBits).
+tasks.matching { it.name == "createDistributableImpl" || it.name == "createReleaseDistributableImpl" }
+    .configureEach {
+        val sourceCef = cefAppResourcesDir.map { it.dir("common/cef") }
+        val imageRoot = outputs.files
+        doLast {
+            CefBundleExtractor.restoreExecutableBits(sourceCef.get().asFile, imageRoot.singleFile)
+        }
+    }
+
 compose.desktop {
     application {
         mainClass = "ru.agimate.mobile.desktop.MainKt"
@@ -91,8 +333,11 @@ compose.desktop {
             "--enable-native-access=ALL-UNNAMED",
             "--sun-misc-unsafe-memory-access=allow",
         )
+        jvmArgs += jcefJvmArgs
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            // Распакованный бандл JCEF попадает в ресурсы приложения ($APPDIR/resources/cef).
+            appResourcesRootDir.set(cefAppResourcesDir)
             packageName = "AgiMate"
             packageVersion = agimateVersion
             description = "AgiMate chat"

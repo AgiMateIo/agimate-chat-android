@@ -41,6 +41,10 @@ markdown = "0.46.0"
 rustorePush = "7.6.1"
 # Совпадает с версией slf4j-api, которую резолвит ktor-client-core 3.6.3.
 slf4j = "2.0.20"
+# Движок вью на desktop: JCEF/CEF. Тег нативных артефактов совпадает с тегом сборки CEF,
+# которую несёт jcefmaven, и задан отдельно: `me.friwi:jcef-natives-*` версионируются им.
+jcefmaven = "152.0.6"
+jcefNativesTag = "jcef-17e805a+cef-152.0.6+g708dc14+chromium-152.0.7977.83"
 # Не прямая зависимость, а пин транзитивной: пуш-SDK тянет WorkManager 2.7.1, а тот — Room 2.2.5,
 # чьи consumer-правила держат класс базы, но не его конструктор. R8 в full mode конструктор
 # вырезает, и релизная сборка падала на старте процесса, не дойдя ни до одной нашей строки:
@@ -116,6 +120,12 @@ rustore-universalfcm = { group = "ru.rustore.sdk", name = "universalfcm", versio
 androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
 # Ktor тянет только slf4j-api; без провайдера SLF4J пишет в консоль предупреждение о NOP-логгере.
 slf4j-simple = { group = "org.slf4j", name = "slf4j-simple", version.ref = "slf4j" }
+
+jcefmaven = { group = "me.friwi", name = "jcefmaven", version.ref = "jcefmaven" }
+jcef-natives-macosx-arm64 = { group = "me.friwi", name = "jcef-natives-macosx-arm64", version.ref = "jcefNativesTag" }
+jcef-natives-macosx-amd64 = { group = "me.friwi", name = "jcef-natives-macosx-amd64", version.ref = "jcefNativesTag" }
+jcef-natives-windows-amd64 = { group = "me.friwi", name = "jcef-natives-windows-amd64", version.ref = "jcefNativesTag" }
+jcef-natives-linux-amd64 = { group = "me.friwi", name = "jcef-natives-linux-amd64", version.ref = "jcefNativesTag" }
 
 metro-runtime = { group = "dev.zacsweers.metro", name = "runtime", version.ref = "metro" }
 metro-viewmodel-compose = { group = "dev.zacsweers.metro", name = "metrox-viewmodel-compose", version.ref = "metro" }

@@ -360,6 +360,31 @@ object LayeringCheck {
     }
 }
 
+// Нативный бандл JCEF выбирается по ОС/архитектуре машины сборки: desktop-установщик собирается
+// под текущую ОС, а не кросс-компилируется. Поддержаны только цели приёмки; для остальных пар —
+// ошибка конфигурации, а не тихий запуск без нативов.
+val jcefNatives: Provider<MinimalExternalModuleDependency> = run {
+    val os = System.getProperty("os.name").lowercase()
+    val arch = System.getProperty("os.arch").lowercase()
+    val isAmd64 = arch == "amd64" || arch == "x86_64"
+    val artifact = when {
+        os.contains("mac") || os.contains("darwin") -> when (arch) {
+            "aarch64", "arm64" -> libs.jcef.natives.macosx.arm64
+            else -> if (isAmd64) libs.jcef.natives.macosx.amd64 else null
+        }
+        os.contains("win") -> if (isAmd64) libs.jcef.natives.windows.amd64 else null
+        os.contains("linux") -> if (isAmd64) libs.jcef.natives.linux.amd64 else null
+        else -> null
+    }
+    if (artifact == null) {
+        throw GradleException(
+            "JCEF: нет нативного бандла для ОС/архитектуры «$os/$arch». " +
+                "Поддержаны macOS arm64/x64, Windows x64 и Linux x64.",
+        )
+    }
+    artifact
+}
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.compose.multiplatform)
@@ -491,6 +516,8 @@ kotlin {
                 implementation(libs.centrifuge)
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.kotlinx.coroutines.swing)
+                implementation(libs.jcefmaven)
+                runtimeOnly(jcefNatives)
             }
         }
         iosMain.dependencies {
