@@ -120,6 +120,7 @@ internal class IosViewHostController(
     private val messageHandler = IosViewMessageHandler(::onScriptMessage)
     private val navigationDelegate = IosNavigationDelegate(::decideNavigation, onRendererGone)
     private val uiDelegate = IosUiDelegate()
+    private val navigationRule = ViewNavigationRule()
 
     /** `WKWebView` создаётся на главном потоке в конструкторе (его зовёт Compose). */
     val webView: WKWebView = buildWebView()
@@ -245,27 +246,28 @@ internal class IosViewHostController(
     }
 
     /**
-     * Решение по навигации: свои документы (`agimateview://views/...`) разрешены и главному
-     * фрейму, и подфрейму (вью живёт в `iframe`), всё остальное отменяется. Внешняя `https`-ссылка
-     * главного фрейма уходит в общий обработчик ссылок; внешние подфреймы и не-`https` гасятся
-     * молча, чтобы страница не могла уйти в сеть в обход CSP.
+     * Решение по навигации по общему правилу [navigationRule]: свои документы
+     * (`agimateview://views/...`) разрешены и главному фрейму, и подфрейму (вью живёт в `iframe`),
+     * всё остальное отменяется. Внешняя `https`-ссылка главного фрейма уходит в общий обработчик
+     * ссылок; внешние подфреймы и не-`https` гасятся молча, чтобы страница не могла уйти в сеть в
+     * обход CSP. Отсутствие `targetFrame` — новая навигация, то есть главный фрейм.
      */
     private fun decideNavigation(action: WKNavigationAction): WKNavigationActionPolicy {
         val url = action.request.URL
         val target = action.targetFrame
-        val decision = decideIosNavigation(
-            scheme = url?.scheme?.lowercase(),
+        val decision = navigationRule.decide(
+            scheme = url?.scheme,
             host = url?.host,
             url = url?.absoluteString,
             isMainFrame = target?.mainFrame ?: true,
         )
         return when (decision) {
-            IosNavigationDecision.Allow -> WKNavigationActionPolicy.WKNavigationActionPolicyAllow
-            is IosNavigationDecision.OpenExternal -> {
+            ViewNavigationDecision.Allow -> WKNavigationActionPolicy.WKNavigationActionPolicyAllow
+            is ViewNavigationDecision.OpenExternal -> {
                 linkScope.launch { onOpenLink(decision.url) }
                 WKNavigationActionPolicy.WKNavigationActionPolicyCancel
             }
-            IosNavigationDecision.Cancel -> WKNavigationActionPolicy.WKNavigationActionPolicyCancel
+            ViewNavigationDecision.Cancel -> WKNavigationActionPolicy.WKNavigationActionPolicyCancel
         }
     }
 
@@ -278,35 +280,6 @@ internal class IosViewHostController(
             "window.AgimateHost = { postMessage: function(text) { " +
                 "window.webkit.messageHandlers.AgimateHost.postMessage(text); } };"
     }
-}
-
-/**
- * Решение по навигации без WebKit, чтобы его можно было проверить тестом.
- *
- * Свои документы (`agimateview://views/...`) разрешены в любом фрейме — страница вью живёт в
- * `iframe` на `page.html`. Внешняя `https`-ссылка главного фрейма уходит в общий обработчик
- * ссылок; внешние подфреймы и всё остальное гасится молча, чтобы страница не могла уйти в сеть
- * в обход CSP. Отсутствие `targetFrame` — новая навигация, то есть главный фрейм.
- */
-internal sealed interface IosNavigationDecision {
-    data object Allow : IosNavigationDecision
-    data object Cancel : IosNavigationDecision
-    data class OpenExternal(val url: String) : IosNavigationDecision
-}
-
-internal fun decideIosNavigation(
-    scheme: String?,
-    host: String?,
-    url: String?,
-    isMainFrame: Boolean,
-): IosNavigationDecision {
-    if (scheme == IosViewWrapper.SCHEME && host == IosViewWrapper.HOST) {
-        return IosNavigationDecision.Allow
-    }
-    if (isMainFrame && scheme == "https" && url != null) {
-        return IosNavigationDecision.OpenExternal(url)
-    }
-    return IosNavigationDecision.Cancel
 }
 
 private fun Color.toUIColor(): UIColor = UIColor(
