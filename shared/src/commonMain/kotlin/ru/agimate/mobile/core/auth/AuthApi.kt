@@ -78,7 +78,7 @@ data class AuthResponseDto(
  * рекурсию, а вход по паролю получил бы к своему 401 бессмысленный круг обновления.
  */
 @SingleIn(AppScope::class)
-class AuthApi @Inject constructor(
+@Inject class AuthApi(
     @param:PlainClient private val client: HttpClient,
 ) {
 

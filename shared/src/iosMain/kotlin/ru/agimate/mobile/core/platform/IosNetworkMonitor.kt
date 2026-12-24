@@ -49,7 +49,7 @@ internal class NetworkAvailabilityTracker {
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosNetworkMonitor @Inject constructor(
+@Inject class IosNetworkMonitor(
     @param:ApplicationScope scope: CoroutineScope,
 ) : NetworkMonitor {
 

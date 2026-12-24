@@ -51,7 +51,7 @@ data class LetterUiState(
  */
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
-class LoginViewModel @Inject constructor(
+@Inject class LoginViewModel(
     private val auth: AuthRepository,
 ) : ViewModel() {
 

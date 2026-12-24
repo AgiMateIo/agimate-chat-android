@@ -31,7 +31,7 @@ import ru.agimate.mobile.core.network.OriginProvider
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosBrowserLauncher @Inject constructor(
+@Inject class IosBrowserLauncher(
     private val config: AppConfig,
     private val origins: OriginProvider,
     private val coordinator: IosOAuthCoordinator,

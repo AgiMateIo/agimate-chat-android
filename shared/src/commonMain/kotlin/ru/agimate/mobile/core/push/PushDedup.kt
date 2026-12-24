@@ -17,7 +17,7 @@ import kotlinx.atomicfu.locks.synchronized
  * нечему — после него шторка всё равно пуста.
  */
 @SingleIn(AppScope::class)
-class PushDedup @Inject constructor() {
+@Inject class PushDedup() {
 
     private val lock = SynchronizedObject()
 

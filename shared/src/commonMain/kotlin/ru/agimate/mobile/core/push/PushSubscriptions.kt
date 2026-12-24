@@ -39,7 +39,7 @@ import ru.agimate.mobile.data.user.PushSubscriptionDto
  */
 @OptIn(ExperimentalAtomicApi::class)
 @SingleIn(AppScope::class)
-class PushSubscriptions @Inject constructor(
+@Inject class PushSubscriptions(
     private val transport: PushTransport,
     private val api: PushApi,
     private val registrations: PushRegistrationLog,

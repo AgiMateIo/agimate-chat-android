@@ -38,7 +38,7 @@ import ru.agimate.mobile.shared.generated.resources.*
  * корень не переживает `ViewModelStore`, потому что он один на процесс.
  */
 @SingleIn(AppScope::class)
-class AppController @Inject constructor(
+@Inject class AppController(
     private val sessionManager: SessionManager,
     private val authRepository: AuthRepository,
     private val linking: ProviderLinking,

@@ -11,7 +11,7 @@ import ru.agimate.mobile.core.network.unwrap
 data class Paged<T>(val items: List<T>, val isLast: Boolean, val totalElements: Long)
 
 @SingleIn(AppScope::class)
-class WebchatRepository @Inject constructor(
+@Inject class WebchatRepository(
     private val api: WebchatApi,
 ) {
     suspend fun contacts(page: Int, size: Int = PAGE_SIZE): Paged<Contact> =

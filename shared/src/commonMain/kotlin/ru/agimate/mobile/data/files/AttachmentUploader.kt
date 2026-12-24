@@ -22,7 +22,7 @@ import ru.agimate.mobile.core.ui.text.uiText
  * 30 загрузок в минуту (429; заголовка `Retry-After` нет — паузу подбираем сами).
  */
 @SingleIn(AppScope::class)
-class AttachmentUploader @Inject constructor(
+@Inject class AttachmentUploader(
     private val repository: FilesRepository,
 ) {
     suspend fun describe(source: UploadSource, localId: String): PendingAttachment =

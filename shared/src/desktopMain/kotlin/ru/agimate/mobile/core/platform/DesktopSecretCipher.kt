@@ -35,7 +35,7 @@ import javax.crypto.spec.SecretKeySpec
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopSecretCipher @Inject constructor(
+@Inject class DesktopSecretCipher(
     private val paths: DesktopPaths,
 ) : SecretCipher {
 

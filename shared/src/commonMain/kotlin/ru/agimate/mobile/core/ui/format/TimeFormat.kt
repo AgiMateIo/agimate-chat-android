@@ -36,7 +36,7 @@ import kotlin.time.Instant
  * спрашивается у платформы через [PlatformFormatters].
  */
 @SingleIn(AppScope::class)
-class TimeFormat @Inject constructor(
+@Inject class TimeFormat(
     private val formatters: PlatformFormatters,
 ) {
 

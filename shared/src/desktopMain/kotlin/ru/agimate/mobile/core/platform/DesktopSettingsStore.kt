@@ -24,7 +24,7 @@ import java.util.Properties
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopSettingsStore @Inject constructor(
+@Inject class DesktopSettingsStore(
     private val paths: DesktopPaths,
 ) : SettingsStore {
 

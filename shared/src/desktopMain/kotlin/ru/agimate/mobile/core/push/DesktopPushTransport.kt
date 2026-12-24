@@ -12,7 +12,7 @@ import dev.zacsweers.metro.SingleIn
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopPushTransport @Inject constructor() : PushTransport {
+@Inject class DesktopPushTransport() : PushTransport {
 
     override val configured: Boolean = false
 

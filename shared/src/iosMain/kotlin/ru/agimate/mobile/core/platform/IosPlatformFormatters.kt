@@ -29,7 +29,7 @@ import kotlin.time.Instant
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosPlatformFormatters @Inject constructor() : PlatformFormatters {
+@Inject class IosPlatformFormatters() : PlatformFormatters {
 
     override val localeTag: String
         get() = NSLocale.preferredLanguages.firstOrNull() as? String ?: "en"

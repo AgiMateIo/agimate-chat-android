@@ -56,7 +56,7 @@ fun AppTheme.isDark(systemDark: Boolean): Boolean = when (this) {
  * сообщает его композиции, а пересоздание активности просит экран через `LocalAppRecreate`.
  */
 @SingleIn(AppScope::class)
-class ThemeController @Inject constructor(
+@Inject class ThemeController(
     private val settings: SettingsStore,
 ) {
     private val _theme = MutableStateFlow(AppTheme.of(settings.getString(PREFS, KEY)))

@@ -54,7 +54,7 @@ data class SessionToolCall(
 }
 
 @SingleIn(AppScope::class)
-class ViewsRepository @Inject constructor(private val api: ViewsApi) {
+@Inject class ViewsRepository(private val api: ViewsApi) {
 
     suspend fun list(agentId: String): List<AgentView> =
         apiCall { api.views(agentId) }.unwrap("список вью агента").map {

@@ -58,7 +58,7 @@ data class ProfileUiState(
 
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
-class ProfileViewModel @Inject constructor(
+@Inject class ProfileViewModel(
     private val userApi: UserApi,
     private val sessionManager: SessionManager,
     private val subscriptions: PushSubscriptions,

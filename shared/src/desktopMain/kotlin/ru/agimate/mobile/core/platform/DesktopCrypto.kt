@@ -13,7 +13,7 @@ import java.util.Base64
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopCrypto @Inject constructor() : Crypto {
+@Inject class DesktopCrypto() : Crypto {
 
     private val random = SecureRandom()
 

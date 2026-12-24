@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosSchemeOAuthRedirectConfig @Inject constructor(
+@Inject class IosSchemeOAuthRedirectConfig(
     private val coordinator: IosOAuthCoordinator,
 ) : OAuthRedirectConfig {
     override suspend fun openRound(): String = coordinator.openRound()

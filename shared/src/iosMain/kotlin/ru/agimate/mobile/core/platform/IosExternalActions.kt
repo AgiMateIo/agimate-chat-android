@@ -40,7 +40,7 @@ import ru.agimate.mobile.core.files.IosCachedFile
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosExternalActions @Inject constructor() : ExternalActions {
+@Inject class IosExternalActions() : ExternalActions {
 
     override val clipboardConfirmsItself: Boolean = false
 

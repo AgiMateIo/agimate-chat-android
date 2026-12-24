@@ -11,7 +11,7 @@ import dev.zacsweers.metro.SingleIn
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosPushTransport @Inject constructor() : PushTransport {
+@Inject class IosPushTransport() : PushTransport {
 
     override val configured: Boolean = false
 

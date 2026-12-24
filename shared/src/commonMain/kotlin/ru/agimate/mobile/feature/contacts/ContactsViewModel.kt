@@ -51,7 +51,7 @@ data class ContactsUiState(
 
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
-class ContactsViewModel @Inject constructor(
+@Inject class ContactsViewModel(
     private val repository: WebchatRepository,
     private val realtime: RealtimeClient,
     private val agentNames: AgentNames,

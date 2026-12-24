@@ -29,7 +29,7 @@ data class Starters(val greeting: String?, val items: List<Starter>) {
 
 /** Агент глазами мессенджера: имя и то, что показать над пустым чатом. */
 @SingleIn(AppScope::class)
-class AgentsRepository @Inject constructor(
+@Inject class AgentsRepository(
     private val api: AgentsApi,
     private val names: AgentNames,
 ) {

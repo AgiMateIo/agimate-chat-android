@@ -23,7 +23,7 @@ import ru.agimate.mobile.shared.generated.resources.file_clip_label
 /** Временная Android-реализация [ExternalActions] на `ClipboardManager` и `Intent`. */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class AndroidExternalActions @Inject constructor(
+@Inject class AndroidExternalActions(
     @param:ApplicationContext private val context: Context,
 ) : ExternalActions {
 

@@ -21,7 +21,7 @@ import ru.agimate.mobile.core.platform.SettingsStore
  * Android-код писал их в SharedPreferences, и после обновления отметка должна читаться там же.
  */
 @SingleIn(AppScope::class)
-class OnboardingStore @Inject constructor(
+@Inject class OnboardingStore(
     private val settings: SettingsStore,
 ) {
     private val _seen = MutableStateFlow(settings.getInt(PREFS, KEY, 0) >= VERSION)

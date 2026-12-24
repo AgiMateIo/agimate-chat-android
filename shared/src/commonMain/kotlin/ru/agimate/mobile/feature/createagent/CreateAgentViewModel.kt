@@ -59,7 +59,7 @@ data class CreatedAgent(val agentId: String, val agentName: String)
  */
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
-class CreateAgentViewModel @Inject constructor(
+@Inject class CreateAgentViewModel(
     private val api: AgentsApi,
 ) : ViewModel() {
 

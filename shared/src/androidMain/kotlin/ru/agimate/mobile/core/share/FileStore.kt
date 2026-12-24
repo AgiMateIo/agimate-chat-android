@@ -41,7 +41,7 @@ class AndroidCachedFile(val uri: Uri) : CachedFile
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class AndroidFileStore @Inject constructor(
+@Inject class AndroidFileStore(
     @param:ApplicationContext private val context: Context,
     private val downloader: FileDownloader,
 ) : FileStore {

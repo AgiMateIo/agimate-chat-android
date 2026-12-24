@@ -13,7 +13,7 @@ import ru.agimate.mobile.core.platform.Crypto
  * - challenge — base64url-без-паддинга от SHA-256(ASCII(verifier)), ровно 43 символа;
  * - метод только S256; параметр `code_challenge_method` сервер не читает вовсе.
  */
-class Pkce @Inject constructor(private val crypto: Crypto) {
+@Inject class Pkce(private val crypto: Crypto) {
 
     fun createVerifier(): String = crypto.base64UrlNoPad(crypto.randomBytes(VERIFIER_BYTES))
 

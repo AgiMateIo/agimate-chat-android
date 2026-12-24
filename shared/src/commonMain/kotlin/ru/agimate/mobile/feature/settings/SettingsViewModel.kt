@@ -30,7 +30,7 @@ import ru.agimate.mobile.data.session.SessionManager
  */
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
-class SettingsViewModel @Inject constructor(
+@Inject class SettingsViewModel(
     private val origins: OriginProvider,
     private val sessionManager: SessionManager,
     private val config: AppConfig,

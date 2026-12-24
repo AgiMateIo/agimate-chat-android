@@ -30,7 +30,7 @@ import ru.agimate.mobile.core.ui.locale.AppLanguage
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosLocaleProvider @Inject constructor(
+@Inject class IosLocaleProvider(
     private val settings: SettingsStore,
 ) : LocaleProvider {
 

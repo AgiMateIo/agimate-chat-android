@@ -22,7 +22,7 @@ import ru.agimate.mobile.core.network.RefreshOutcome
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class TokenRefresher @Inject constructor(
+@Inject class TokenRefresher(
     private val store: TokenStore,
     private val api: () -> AuthApi,
     private val clock: Clock = Clock.System,

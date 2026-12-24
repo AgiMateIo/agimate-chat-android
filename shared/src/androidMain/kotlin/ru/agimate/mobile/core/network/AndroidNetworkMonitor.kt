@@ -23,7 +23,7 @@ import ru.agimate.mobile.core.platform.NetworkMonitor
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class AndroidNetworkMonitor @Inject constructor(
+@Inject class AndroidNetworkMonitor(
     @param:ApplicationContext context: Context,
 ) : NetworkMonitor {
     private val _becameAvailable = MutableSharedFlow<Unit>(

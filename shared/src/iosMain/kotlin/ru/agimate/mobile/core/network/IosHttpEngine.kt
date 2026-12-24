@@ -11,6 +11,6 @@ import ru.agimate.mobile.core.platform.HttpEngine
 /** iOS-поставка движка Ktor на `ktor-client-darwin` (`NSURLSession`). */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosHttpEngine @Inject constructor() : HttpEngine {
+@Inject class IosHttpEngine() : HttpEngine {
     override fun create(): HttpClientEngine = Darwin.create {}
 }

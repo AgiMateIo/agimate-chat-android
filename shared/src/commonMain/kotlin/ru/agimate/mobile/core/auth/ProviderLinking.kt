@@ -68,7 +68,7 @@ sealed interface LinkState {
  */
 @OptIn(ExperimentalAtomicApi::class)
 @SingleIn(AppScope::class)
-class ProviderLinking @Inject constructor(
+@Inject class ProviderLinking(
     private val settings: SettingsStore,
     private val repository: AuthRepository,
     private val api: AuthMethodsApi,

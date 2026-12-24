@@ -52,7 +52,7 @@ interface ToolCallViewSource {
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class ToolCallViewLoader @Inject constructor(
+@Inject class ToolCallViewLoader(
     private val views: ViewsRepository,
 ) : ToolCallViewSource {
 

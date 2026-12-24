@@ -22,7 +22,7 @@ data class CentrifugoTokenDto(
 )
 
 @SingleIn(AppScope::class)
-class RealtimeTokenApi @Inject constructor(
+@Inject class RealtimeTokenApi(
     @param:AuthedClient private val client: HttpClient,
 ) {
     /** Токены на личный канал пользователя: `user:{userId}`. Одна подписка на всё приложение. */

@@ -10,7 +10,7 @@ import dev.zacsweers.metro.SingleIn
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopDeviceInfo @Inject constructor() : DeviceInfo {
+@Inject class DesktopDeviceInfo() : DeviceInfo {
     override val name: String
         get() = deviceNameFrom("Desktop", System.getProperty("os.name"))
 }

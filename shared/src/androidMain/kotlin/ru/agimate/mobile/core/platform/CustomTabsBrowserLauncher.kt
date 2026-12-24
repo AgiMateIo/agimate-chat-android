@@ -25,7 +25,7 @@ import ru.agimate.mobile.core.di.ApplicationContext
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class CustomTabsBrowserLauncher @Inject constructor(
+@Inject class CustomTabsBrowserLauncher(
     @param:ApplicationContext private val context: Context,
     private val config: AppConfig,
 ) : BrowserLauncher {

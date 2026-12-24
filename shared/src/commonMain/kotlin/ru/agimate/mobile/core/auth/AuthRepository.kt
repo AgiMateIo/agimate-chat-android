@@ -25,7 +25,7 @@ import ru.agimate.mobile.core.platform.DeviceInfo
  */
 @OptIn(ExperimentalAtomicApi::class)
 @SingleIn(AppScope::class)
-class AuthRepository @Inject constructor(
+@Inject class AuthRepository(
     private val api: AuthApi,
     private val store: TokenStore,
     private val origins: OriginProvider,

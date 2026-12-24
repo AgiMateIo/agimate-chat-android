@@ -37,7 +37,7 @@ import kotlin.time.Clock
  * единственным пользовательским текстом на диске, и лежать открытым ему незачем.
  */
 @SingleIn(AppScope::class)
-class DraftStore @Inject constructor(
+@Inject class DraftStore(
     private val settings: SettingsStore,
     private val cipher: SecretCipher,
     private val uploader: AttachmentUploader,

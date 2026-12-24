@@ -11,6 +11,6 @@ import ru.agimate.mobile.core.platform.HttpEngine
 /** Android-поставка движка Ktor: OkHttp. */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class OkHttpHttpEngine @Inject constructor() : HttpEngine {
+@Inject class OkHttpHttpEngine() : HttpEngine {
     override fun create(): HttpClientEngine = OkHttp.create()
 }

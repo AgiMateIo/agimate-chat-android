@@ -26,7 +26,7 @@ import ru.agimate.mobile.shared.generated.resources.error_file_link_expired
  * нет чужой [Sink] — забота вызывающего.
  */
 @SingleIn(AppScope::class)
-class FileDownloader @Inject constructor(
+@Inject class FileDownloader(
     @param:FileClient private val client: HttpClient,
 ) {
     suspend fun download(url: String, sink: Sink) {

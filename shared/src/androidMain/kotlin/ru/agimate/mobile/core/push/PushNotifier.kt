@@ -42,7 +42,7 @@ object PushExtras {
 /** Уведомление о сообщении агента: канал, показ и адрес, куда ведёт тап. */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class PushNotifier @Inject constructor(
+@Inject class PushNotifier(
     @param:ApplicationContext private val context: Context,
     private val mainActivity: Class<out Activity>,
 ) : NotificationPresenter {

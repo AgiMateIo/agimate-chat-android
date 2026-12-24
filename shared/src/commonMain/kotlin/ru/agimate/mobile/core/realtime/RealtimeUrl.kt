@@ -29,7 +29,7 @@ import ru.agimate.mobile.core.platform.AppConfig
  * релизе origin прибит к `AppConfig.apiOrigin`, на desktop его меняют в настройках.
  */
 @SingleIn(AppScope::class)
-class RealtimeUrl @Inject constructor(
+@Inject class RealtimeUrl(
     private val origins: OriginProvider,
     private val config: AppConfig,
 ) {

@@ -26,7 +26,7 @@ import ru.agimate.mobile.core.realtime.OpenChatTracker
  * друга.
  */
 @SingleIn(AppScope::class)
-class PushSync @Inject constructor(
+@Inject class PushSync(
     private val transport: PushTransport,
     private val notifier: NotificationPresenter,
     private val openChats: OpenChatTracker,

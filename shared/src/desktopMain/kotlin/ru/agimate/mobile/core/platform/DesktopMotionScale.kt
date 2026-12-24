@@ -11,6 +11,6 @@ import dev.zacsweers.metro.SingleIn
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopMotionScale @Inject constructor() : MotionScale {
+@Inject class DesktopMotionScale() : MotionScale {
     override val reducedMotion: Boolean = false
 }

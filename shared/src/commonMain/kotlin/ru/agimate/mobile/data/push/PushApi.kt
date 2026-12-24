@@ -33,7 +33,7 @@ data class PushUnsubscribeRequest(
  * подписку надо регистрировать заново: со старой сессией её уже удалили.
  */
 @SingleIn(AppScope::class)
-class PushApi @Inject constructor(
+@Inject class PushApi(
     @param:AuthedClient private val client: HttpClient,
 ) {
 

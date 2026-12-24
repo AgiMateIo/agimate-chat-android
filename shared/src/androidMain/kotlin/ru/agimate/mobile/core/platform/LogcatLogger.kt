@@ -11,7 +11,7 @@ import dev.zacsweers.metro.SingleIn
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class LogcatLogger @Inject constructor() : Logger {
+@Inject class LogcatLogger() : Logger {
 
     override fun debug(tag: String, message: String) {
         Log.d(tag, message)

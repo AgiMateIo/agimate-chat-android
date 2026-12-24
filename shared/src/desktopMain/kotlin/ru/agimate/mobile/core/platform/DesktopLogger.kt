@@ -10,7 +10,7 @@ import dev.zacsweers.metro.SingleIn
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopLogger @Inject constructor() : Logger {
+@Inject class DesktopLogger() : Logger {
 
     override fun debug(tag: String, message: String) {
         println("D/$tag: $message")

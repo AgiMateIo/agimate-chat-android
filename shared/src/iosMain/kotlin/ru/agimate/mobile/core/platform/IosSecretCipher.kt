@@ -213,7 +213,7 @@ class KeychainIosKeyStore : IosKeyStore {
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosSecretCipher @Inject constructor(
+@Inject class IosSecretCipher(
     private val keyStore: IosKeyStore,
 ) : SecretCipher {
 

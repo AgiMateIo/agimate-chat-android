@@ -23,7 +23,7 @@ import platform.Security.kSecRandomDefault
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosCrypto @Inject constructor() : Crypto {
+@Inject class IosCrypto() : Crypto {
 
     override fun sha256(input: ByteArray): ByteArray = sha256Bytes(input)
 

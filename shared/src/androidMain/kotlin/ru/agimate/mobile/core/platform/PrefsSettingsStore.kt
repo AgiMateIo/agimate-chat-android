@@ -17,7 +17,7 @@ import ru.agimate.mobile.core.di.ApplicationContext
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class PrefsSettingsStore @Inject constructor(
+@Inject class PrefsSettingsStore(
     @param:ApplicationContext private val context: Context,
 ) : SettingsStore {
 

@@ -17,7 +17,7 @@ import ru.agimate.mobile.core.network.pathSegment
  * Эндпойнты вью агента. Слэш на конце есть только у списка — без него сервер отвечает `404`.
  */
 @SingleIn(AppScope::class)
-class ViewsApi @Inject constructor(
+@Inject class ViewsApi(
     @param:AuthedClient private val client: HttpClient,
 ) {
 

@@ -11,7 +11,7 @@ import dev.zacsweers.metro.SingleIn
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosNotificationPresenter @Inject constructor() : NotificationPresenter {
+@Inject class IosNotificationPresenter() : NotificationPresenter {
 
     override suspend fun ensureChannel() = Unit
 

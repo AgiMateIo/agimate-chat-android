@@ -27,7 +27,7 @@ import ru.agimate.mobile.core.platform.SettingsStore
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class KeystoreTokenStore @Inject constructor(
+@Inject class KeystoreTokenStore(
     private val settings: SettingsStore,
     private val cipher: SecretCipher,
     private val origins: OriginProvider,

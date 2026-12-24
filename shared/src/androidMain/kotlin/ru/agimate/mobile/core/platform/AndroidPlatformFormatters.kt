@@ -23,7 +23,7 @@ import kotlin.time.toJavaInstant
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class AndroidPlatformFormatters @Inject constructor(
+@Inject class AndroidPlatformFormatters(
     @param:ApplicationContext private val context: Context,
 ) : PlatformFormatters {
 

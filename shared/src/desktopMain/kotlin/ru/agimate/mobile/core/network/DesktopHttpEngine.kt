@@ -11,6 +11,6 @@ import ru.agimate.mobile.core.platform.HttpEngine
 /** Desktop-поставка движка Ktor: OkHttp, как и на Android. */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopHttpEngine @Inject constructor() : HttpEngine {
+@Inject class DesktopHttpEngine() : HttpEngine {
     override fun create(): HttpClientEngine = OkHttp.create {}
 }

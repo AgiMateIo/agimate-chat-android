@@ -19,7 +19,7 @@ import java.net.URLDecoder
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopBrowserLauncher @Inject constructor(
+@Inject class DesktopBrowserLauncher(
     private val config: AppConfig,
     private val logger: Logger,
 ) : BrowserLauncher {

@@ -36,7 +36,7 @@ import ru.agimate.mobile.core.di.ApplicationScope
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class CentrifugeRealtimeTransportFactory @Inject constructor(
+@Inject class CentrifugeRealtimeTransportFactory(
     @param:ApplicationScope private val scope: CoroutineScope,
 ) : RealtimeTransportFactory {
     override fun create(): RealtimeTransport = CentrifugeRealtimeTransport(scope)

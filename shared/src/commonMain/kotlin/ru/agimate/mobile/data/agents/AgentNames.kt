@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.update
  * перезапуска имя и так приходит с сервера.
  */
 @SingleIn(AppScope::class)
-class AgentNames @Inject constructor() {
+@Inject class AgentNames() {
 
     private val renamed = MutableStateFlow<Map<String, String>>(emptyMap())
 

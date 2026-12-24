@@ -24,7 +24,7 @@ import java.util.Locale
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class AndroidLocaleProvider @Inject constructor(
+@Inject class AndroidLocaleProvider(
     @param:ApplicationContext private val context: Context,
 ) : LocaleProvider {
 

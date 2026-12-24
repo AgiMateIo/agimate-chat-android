@@ -13,7 +13,7 @@ import platform.Foundation.NSLog
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosLogger @Inject constructor() : Logger {
+@Inject class IosLogger() : Logger {
 
     override fun debug(tag: String, message: String) {
         NSLog("%@", "[$tag] $message")

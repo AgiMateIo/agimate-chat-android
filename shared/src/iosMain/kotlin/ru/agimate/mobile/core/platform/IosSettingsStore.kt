@@ -19,7 +19,7 @@ import platform.Foundation.NSUserDefaults
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosSettingsStore @Inject constructor() : SettingsStore {
+@Inject class IosSettingsStore() : SettingsStore {
 
     override fun getString(file: String, key: String): String? =
         defaults(file).stringForKey(key)

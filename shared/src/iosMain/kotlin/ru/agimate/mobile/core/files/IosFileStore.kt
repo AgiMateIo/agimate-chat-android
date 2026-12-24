@@ -159,7 +159,7 @@ class PhotosLibrarySaver : IosPhotoSaver {
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosFileStore @Inject constructor(
+@Inject class IosFileStore(
     private val downloader: FileDownloader,
     private val paths: IosPaths,
     private val photoSaver: IosPhotoSaver,

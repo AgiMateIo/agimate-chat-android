@@ -11,7 +11,7 @@ import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosMotionScale @Inject constructor() : MotionScale {
+@Inject class IosMotionScale() : MotionScale {
     override val reducedMotion: Boolean
         get() = UIAccessibilityIsReduceMotionEnabled()
 }

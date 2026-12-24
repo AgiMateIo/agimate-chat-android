@@ -66,7 +66,7 @@ class DesktopCachedFile(val file: File) : CachedFile
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopFileStore @Inject constructor(
+@Inject class DesktopFileStore(
     private val downloader: FileDownloader,
     private val paths: DesktopPaths,
 ) : FileStore {

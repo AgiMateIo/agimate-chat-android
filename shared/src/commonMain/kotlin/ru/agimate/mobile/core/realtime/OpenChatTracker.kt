@@ -14,7 +14,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  */
 @OptIn(ExperimentalAtomicApi::class)
 @SingleIn(AppScope::class)
-class OpenChatTracker @Inject constructor() {
+@Inject class OpenChatTracker() {
 
     private val current = AtomicReference<String?>(null)
 

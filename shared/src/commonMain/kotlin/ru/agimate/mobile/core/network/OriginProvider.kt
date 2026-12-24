@@ -19,7 +19,7 @@ import ru.agimate.mobile.core.platform.SettingsStore
  * нечего — это лишний повод их потерять.
  */
 @SingleIn(AppScope::class)
-class OriginProvider @Inject constructor(
+@Inject class OriginProvider(
     private val settings: SettingsStore,
     private val config: AppConfig,
 ) {

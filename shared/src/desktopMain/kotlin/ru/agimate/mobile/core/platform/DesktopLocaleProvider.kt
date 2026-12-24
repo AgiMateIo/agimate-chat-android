@@ -22,7 +22,7 @@ import java.util.Locale
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopLocaleProvider @Inject constructor(
+@Inject class DesktopLocaleProvider(
     private val settings: SettingsStore,
 ) : LocaleProvider {
 

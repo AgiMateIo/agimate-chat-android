@@ -50,7 +50,7 @@ sealed interface AppSession {
  * перезапускать приложение, чтобы его увидеть.
  */
 @SingleIn(AppScope::class)
-class SessionManager @Inject constructor(
+@Inject class SessionManager(
     private val tokenStore: TokenStore,
     private val refresher: TokenRefresher,
     private val userApi: UserApi,

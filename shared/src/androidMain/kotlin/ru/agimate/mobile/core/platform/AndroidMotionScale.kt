@@ -14,7 +14,7 @@ import ru.agimate.mobile.core.di.ApplicationContext
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class AndroidMotionScale @Inject constructor(
+@Inject class AndroidMotionScale(
     @param:ApplicationContext private val context: Context,
 ) : MotionScale {
 

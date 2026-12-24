@@ -62,7 +62,7 @@ data class ChangePasswordRequest(
  * перечисления). См. [AuthProvider.code] против [AuthProvider.name].
  */
 @SingleIn(AppScope::class)
-class AuthMethodsApi @Inject constructor(
+@Inject class AuthMethodsApi(
     @param:AuthedClient private val client: HttpClient,
 ) {
 

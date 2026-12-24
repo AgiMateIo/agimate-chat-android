@@ -49,7 +49,7 @@ import ru.agimate.mobile.core.platform.NetworkMonitor
 @OptIn(ExperimentalAtomicApi::class)
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class RealtimeClient @Inject constructor(
+@Inject class RealtimeClient(
     private val tokens: RealtimeTokenApi,
     private val urls: RealtimeUrl,
     private val network: NetworkMonitor,

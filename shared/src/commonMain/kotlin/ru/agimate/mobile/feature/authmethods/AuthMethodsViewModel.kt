@@ -82,7 +82,7 @@ data class AuthMethodsUiState(
  */
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
-class AuthMethodsViewModel @Inject constructor(
+@Inject class AuthMethodsViewModel(
     private val api: AuthMethodsApi,
     private val auth: AuthRepository,
     private val linking: ProviderLinking,

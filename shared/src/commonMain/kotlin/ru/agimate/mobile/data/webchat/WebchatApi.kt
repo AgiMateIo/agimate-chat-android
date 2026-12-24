@@ -41,7 +41,7 @@ import ru.agimate.mobile.core.network.pathSegment
  * [ru.agimate.mobile.data.files.FilesApi]. В сообщение уезжает только идентификатор.
  */
 @SingleIn(AppScope::class)
-class WebchatApi @Inject constructor(
+@Inject class WebchatApi(
     @param:AuthedClient private val client: HttpClient,
 ) {
 

@@ -14,7 +14,7 @@ import ru.agimate.mobile.core.platform.AppConfig
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class SchemeOAuthRedirectConfig @Inject constructor(
+@Inject class SchemeOAuthRedirectConfig(
     private val config: AppConfig,
 ) : OAuthRedirectConfig {
 

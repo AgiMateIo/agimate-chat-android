@@ -20,7 +20,7 @@ import ru.agimate.mobile.core.platform.AppVisibility
  * `boundType`. Поэтому интерфейс привязан явным `@Provides` в `AndroidBindings`.
  */
 @SingleIn(AppScope::class)
-class AndroidAppVisibility @Inject constructor() : Application.ActivityLifecycleCallbacks, AppVisibility {
+@Inject class AndroidAppVisibility() : Application.ActivityLifecycleCallbacks, AppVisibility {
 
     private val started = AtomicInteger(0)
 

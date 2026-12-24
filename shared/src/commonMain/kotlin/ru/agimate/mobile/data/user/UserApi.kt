@@ -15,7 +15,7 @@ import ru.agimate.mobile.core.network.requestApi
 import ru.agimate.mobile.core.network.pathSegment
 
 @SingleIn(AppScope::class)
-class UserApi @Inject constructor(
+@Inject class UserApi(
     @param:AuthedClient private val client: HttpClient,
 ) {
 

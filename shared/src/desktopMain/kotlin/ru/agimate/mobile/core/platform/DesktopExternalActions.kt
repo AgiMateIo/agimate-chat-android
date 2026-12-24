@@ -36,7 +36,7 @@ import java.nio.file.attribute.PosixFilePermission
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopExternalActions @Inject constructor(
+@Inject class DesktopExternalActions(
     private val paths: DesktopPaths,
 ) : ExternalActions {
 

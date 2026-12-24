@@ -15,7 +15,7 @@ import dev.zacsweers.metro.SingleIn
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopAppVisibility @Inject constructor() : AppVisibility {
+@Inject class DesktopAppVisibility() : AppVisibility {
     @Volatile
     override var visible: Boolean = true
 }

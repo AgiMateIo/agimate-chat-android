@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class PushClient @Inject constructor(
+@Inject class PushClient(
     @param:ApplicationContext private val context: Context,
     private val config: AppConfig,
     private val logger: Logger,

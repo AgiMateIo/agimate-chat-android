@@ -23,7 +23,7 @@ import kotlin.time.toJavaInstant
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopPlatformFormatters @Inject constructor() : PlatformFormatters {
+@Inject class DesktopPlatformFormatters() : PlatformFormatters {
 
     /** Локаль читается на каждый вызов: она меняется на ходу вслед за выбором языка. */
     override val localeTag: String

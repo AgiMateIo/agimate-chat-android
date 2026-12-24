@@ -12,7 +12,7 @@ import platform.UIKit.UIDevice
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class IosDeviceInfo @Inject constructor() : DeviceInfo {
+@Inject class IosDeviceInfo() : DeviceInfo {
     override val name: String
         get() {
             val device = UIDevice.currentDevice

@@ -71,7 +71,7 @@ sealed interface FilesScope {
  */
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
-class FilesViewModel @Inject constructor(
+@Inject class FilesViewModel(
     private val repository: FilesRepository,
     private val store: FileStore,
     private val externalActions: ExternalActions,

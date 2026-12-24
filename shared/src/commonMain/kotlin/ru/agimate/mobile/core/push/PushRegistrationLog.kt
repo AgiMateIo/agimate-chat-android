@@ -71,7 +71,7 @@ interface PushRegistrationLog {
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class SettingsPushRegistrationLog @Inject constructor(
+@Inject class SettingsPushRegistrationLog(
     private val settings: SettingsStore,
 ) : PushRegistrationLog {
 

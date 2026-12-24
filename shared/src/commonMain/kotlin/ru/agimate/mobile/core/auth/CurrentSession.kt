@@ -27,7 +27,7 @@ import ru.agimate.mobile.core.di.ApplicationScope
  * и уведомления ему нужны так же.
  */
 @SingleIn(AppScope::class)
-class CurrentSession @Inject constructor(
+@Inject class CurrentSession(
     tokens: TokenStore,
     @param:ApplicationScope scope: CoroutineScope,
 ) {

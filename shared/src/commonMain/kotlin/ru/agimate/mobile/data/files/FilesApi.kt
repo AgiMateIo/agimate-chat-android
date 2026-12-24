@@ -32,7 +32,7 @@ import ru.agimate.mobile.core.network.pathSegment
  * **Слэш в конце пути значим**, как и в вебчате: путь, отдающий список, заканчивается слэшем.
  */
 @SingleIn(AppScope::class)
-class FilesApi @Inject constructor(
+@Inject class FilesApi(
     @param:AuthedClient private val client: HttpClient,
 ) {
 

@@ -12,7 +12,7 @@ import ru.agimate.mobile.core.auth.KeystoreCipher
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class KeystoreSecretCipher @Inject constructor() : SecretCipher {
+@Inject class KeystoreSecretCipher() : SecretCipher {
 
     override fun encrypt(alias: String, plain: String): String = KeystoreCipher(alias).encrypt(plain)
 

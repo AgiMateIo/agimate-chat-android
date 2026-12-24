@@ -11,7 +11,7 @@ import dev.zacsweers.metro.SingleIn
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class AndroidDeviceInfo @Inject constructor() : DeviceInfo {
+@Inject class AndroidDeviceInfo() : DeviceInfo {
     override val name: String
         get() = deviceNameFrom(Build.MANUFACTURER, Build.MODEL)
 }

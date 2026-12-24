@@ -43,7 +43,7 @@ data class StoredFile(
 }
 
 @SingleIn(AppScope::class)
-class FilesRepository @Inject constructor(
+@Inject class FilesRepository(
     private val api: FilesApi,
 ) {
     /** Пустой фильтр не отправляется вовсе: сервер трактует его как отсутствие, но зачем гадать. */
