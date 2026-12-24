@@ -117,6 +117,8 @@ class DesktopCefRuntimeTest {
     fun `our cef arguments never contain forbidden sandbox switches`() {
         assertNull(sandboxArgumentsFailure(DesktopCefRuntime.CEF_ARGS))
         assertTrue(DesktopCefRuntime.CEF_ARGS.isNotEmpty())
+        // Без --no-first-run Chromium 152 на Linux завершается с кодом 28 (EULA refused).
+        assertTrue("--no-first-run" in DesktopCefRuntime.CEF_ARGS)
         assertEquals(
             listOf("--no-sandbox", "--disable-gpu-sandbox", "--single-process"),
             FORBIDDEN_SANDBOX_SWITCHES,

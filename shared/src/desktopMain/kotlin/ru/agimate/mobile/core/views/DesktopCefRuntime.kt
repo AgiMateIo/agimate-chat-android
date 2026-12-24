@@ -382,6 +382,10 @@ class DesktopCefRuntime private constructor(
          * фиксирует инвариант.
          */
         internal val CEF_ARGS: List<String> = listOf(
+            // Chromium 151+ на Linux требует принять EULA при первом запуске в пустом профиле
+            // и без этого завершается с CHROME_RESULT_CODE_EULA_REFUSED (28), поэтому CEF не
+            // инициализируется; --no-first-run отключает first-run поток.
+            "--no-first-run",
             "--disable-background-networking",
             "--disable-component-update",
             "--disable-sync",
