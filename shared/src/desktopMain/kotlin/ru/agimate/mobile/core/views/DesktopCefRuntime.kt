@@ -18,6 +18,7 @@ import me.friwi.jcefmaven.MavenCefAppHandlerAdapter
 import org.cef.CefApp
 import org.cef.CefSettings
 import org.cef.callback.CefSchemeRegistrar
+import ru.agimate.mobile.core.platform.DesktopSystemOpener
 import ru.agimate.mobile.core.platform.Logger
 
 /**
@@ -377,25 +378,45 @@ class DesktopCefRuntime private constructor(
         private const val CLEANUP_THREAD_NAME = "cef-cache-cleanup"
 
         /**
+         * Linux-переключатели Chromium для JCEF OSR.
+         *
+         * AWT/JOGL-канвас на Linux работает через X11/XWayland, поэтому Chromium принудительно
+         * переводится на X11. Аппаратный ANGLE (gl-egl/GLX) на части драйверов роняет GPU или
+         * renderer процесс (`TS_PROCESS_CRASHED`, SIGSEGV 139); `swiftshader-webgl` переводит
+         * композитор в программный режим (SwiftShader только для WebGL), так что вью и
+         * HTML-предпросмотр не зависят от драйвера OpenGL.
+         */
+        internal val LINUX_CEF_ARGS: List<String> = listOf(
+            "--ozone-platform=x11",
+            "--use-gl=angle",
+            "--use-angle=swiftshader-webgl",
+        )
+
+        /**
          * Аргументы JCEF/Chromium. В них нет отключающих renderer sandbox переключателей —
          * это проверяет [sandboxArgumentsFailure] в [buildApp]; тест в `DesktopCefRuntimeTest`
          * фиксирует инвариант.
          */
-        internal val CEF_ARGS: List<String> = listOf(
-            // Chromium 151+ на Linux требует принять EULA при первом запуске в пустом профиле
-            // и без этого завершается с CHROME_RESULT_CODE_EULA_REFUSED (28), поэтому CEF не
-            // инициализируется; --no-first-run отключает first-run поток.
-            "--no-first-run",
-            "--disable-background-networking",
-            "--disable-component-update",
-            "--disable-sync",
-            "--disable-extensions",
-            "--disable-spell-checking",
-            "--disable-pdf-extension",
-            // Автозаполнение форм не общается с сервером Chromium; локальные данные в
-            // неперсистентном контексте всё равно не накапливаются.
-            "--disable-features=AutofillServerCommunication",
-        )
+        internal val CEF_ARGS: List<String> = buildList {
+            addAll(
+                listOf(
+                    // Chromium 151+ на Linux требует принять EULA при первом запуске в пустом
+                    // профиле и без этого завершается с CHROME_RESULT_CODE_EULA_REFUSED (28),
+                    // поэтому CEF не инициализируется; --no-first-run отключает first-run поток.
+                    "--no-first-run",
+                    "--disable-background-networking",
+                    "--disable-component-update",
+                    "--disable-sync",
+                    "--disable-extensions",
+                    "--disable-spell-checking",
+                    "--disable-pdf-extension",
+                    // Автозаполнение форм не общается с сервером Chromium; локальные данные в
+                    // неперсистентном контексте всё равно не накапливаются.
+                    "--disable-features=AutofillServerCommunication",
+                ),
+            )
+            if (DesktopSystemOpener.isLinuxOs()) addAll(LINUX_CEF_ARGS)
+        }
     }
 }
 
