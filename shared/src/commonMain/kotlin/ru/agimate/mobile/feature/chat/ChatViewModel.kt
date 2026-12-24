@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.files.FileStore
+import ru.agimate.mobile.core.files.HtmlPreviewState
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.toApiException
 import ru.agimate.mobile.core.platform.ExternalActions
@@ -90,6 +91,8 @@ data class ChatUiState(
     val sendError: UiText? = null,
     /** Что сейчас происходит с файлом или буфером обмена. */
     val fileNotice: FileNotice? = null,
+    /** Открытый HTML-предпросмотр вложения; `null` — оверлей закрыт. */
+    val htmlPreview: HtmlPreviewState? = null,
     val realtime: RealtimeStatus = RealtimeStatus.Idle,
     /** Приветствие и подсказки агента; `null` — не пришли или агенту не положены. */
     val starters: Starters? = null,
@@ -316,6 +319,11 @@ class ChatViewModel(
         observeInlineViews()
         viewModelScope.launch {
             fileActions.noticeState.collect { notice -> _state.update { it.copy(fileNotice = notice) } }
+        }
+        viewModelScope.launch {
+            fileActions.htmlPreviewState.collect { preview ->
+                _state.update { it.copy(htmlPreview = preview) }
+            }
         }
         resolveEntry()
         routeAgentId?.let(::learnAgent)
@@ -1291,6 +1299,12 @@ class ChatViewModel(
     fun copyMessage(message: ChatMessage) = fileActions.copyMessage(message)
 
     fun openAttachment(attachment: Attachment) = fileActions.openAttachment(attachment)
+
+    fun openHtmlAttachment(attachment: Attachment) = fileActions.openHtmlAttachment(attachment)
+
+    fun retryHtmlPreview() = fileActions.retryHtmlPreview()
+
+    fun closeHtmlPreview() = fileActions.closeHtmlPreview()
 
     fun shareAttachment(attachment: Attachment) = fileActions.shareAttachment(attachment)
 

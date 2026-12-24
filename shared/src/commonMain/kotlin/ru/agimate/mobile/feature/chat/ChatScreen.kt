@@ -48,12 +48,14 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
+import ru.agimate.mobile.core.platform.LocalExternalActions
 import ru.agimate.mobile.core.platform.LocalPlatformCapabilities
 import ru.agimate.mobile.core.ui.AgiBackHandler
 import ru.agimate.mobile.core.ui.rememberViewLinkOpener
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.realtime.RealtimeStatus
 import ru.agimate.mobile.core.ui.components.ErrorState
+import ru.agimate.mobile.core.ui.components.HtmlPreviewOverlay
 import ru.agimate.mobile.core.ui.components.ImageViewer
 import ru.agimate.mobile.core.ui.components.RenameDialog
 import ru.agimate.mobile.core.ui.components.ViewerImage
@@ -171,6 +173,10 @@ fun ChatScreen(
     onCloseSession: () -> Unit,
     /** Вложения этой переписки — посмотреть. Прикладывать оттуда нечего: смотрят и убирают. */
     onOpenFiles: () -> Unit,
+    /** Закрыть HTML-предпросмотр вложения. */
+    onCloseHtmlPreview: () -> Unit,
+    /** Повторить загрузку HTML-предпросмотра после ошибки. */
+    onRetryHtmlPreview: () -> Unit,
     /** Страницы, которые отдают подключения агента, — отдельным экраном. */
     onOpenViews: (String) -> Unit,
     /** Свои файлы — выбрать вложение. Тот же экран, но без фильтра и с прикреплением по тапу. */
@@ -199,6 +205,8 @@ fun ChatScreen(
     val colors = AgiTheme.colors
     val listState = rememberLazyListState()
     val capabilities = LocalPlatformCapabilities.current
+    val externalActions = LocalExternalActions.current
+    val htmlPreview = state.htmlPreview
     // Счётчик открытых меню экрана: пока они открыты, инлайн-канвасы CEF скрываются, иначе
     // heavyweight-поверхность нарисуется поверх меню (Compose Desktop рисует попапы на том же
     // полотне) и перехватит клики. Внешнее скрытие (HTML-предпросмотр) сохраняется.
@@ -336,9 +344,10 @@ fun ChatScreen(
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     AgiBackHandler(enabled = drawerOpen || state.sending) { if (drawerOpen) drawerOpen = false }
 
-    // Любой внутриоконный Compose-оверлей поверх чата: ящик, просмотрщик, диалог и меню.
+    // Любой внутриоконный Compose-оверлей поверх чата: ящик, просмотрщик, диалог, меню и
+    // HTML-предпросмотр. Пока он открыт, инлайн-канвасы CEF под ним скрываются.
     val overlayActive = drawerOpen || viewer != null || state.renaming != null ||
-        overlayTracker.anyOpen
+        htmlPreview != null || overlayTracker.anyOpen
     val visibleCards = fullyVisibleCardKeys
 
     CompositionLocalProvider(LocalViewSurfaceOverlayTracker provides overlayTracker) {
@@ -627,6 +636,18 @@ fun ChatScreen(
                     onClose = { viewer = null },
                     // Полоска чата осталась под слоем просмотрщика: свой ответ ему нужен свой.
                     status = state.fileNotice?.text?.resolve(),
+                )
+            }
+
+            // HTML-предпросмотр — последний слой поверх чата; лента остаётся смонтированной под
+            // ним, а в широкой раскладке оверлей живёт в области переписки и не закрывает контакты.
+            htmlPreview?.let { preview ->
+                HtmlPreviewOverlay(
+                    state = preview,
+                    onBack = onCloseHtmlPreview,
+                    onRetry = onRetryHtmlPreview,
+                    onOpenInBrowser = externalActions::openHtmlInBrowser,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.files.FileStore
+import ru.agimate.mobile.core.files.HtmlPreviewState
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.toApiException
@@ -49,8 +50,15 @@ class ChatFileActionsController(
     private val _notice = MutableStateFlow<FileNotice?>(null)
     val noticeState: StateFlow<FileNotice?> = _notice.asStateFlow()
 
+    private val _htmlPreview = MutableStateFlow<HtmlPreviewState?>(null)
+    val htmlPreviewState: StateFlow<HtmlPreviewState?> = _htmlPreview.asStateFlow()
+
     /** Дело с файлом — одно за раз; строка о нём — тоже одна. */
     private var fileJob: Job? = null
+
+    /** Вложение, открытое в HTML-предпросмотре, и номер его загрузки против опоздавших ответов. */
+    private var htmlTarget: Attachment? = null
+    private var htmlGeneration = 0
 
     /** Вложения (id и версия), за свежей подписью которых уже ходили ради картинки. */
     private val refreshedImages = mutableSetOf<String>()
@@ -78,6 +86,56 @@ class ChatFileActionsController(
     fun shareAttachment(attachment: Attachment) = withFile(attachment, Res.string.file_preparing) { file ->
         externalActions.shareFile(files.cache(file), file.mime)
         null
+    }
+
+    /**
+     * Открыть HTML-вложение предпросмотром, а не чужим приложением.
+     *
+     * Скачивание и повтор на протухшую подпись те же, что у [openAttachment], но результат ложится
+     * в [htmlPreviewState]: системный браузер получает HTML только явным действием из оверлея.
+     * Ошибка показывается в самом предпросмотре, а не общей строкой уведомления.
+     */
+    fun openHtmlAttachment(attachment: Attachment) {
+        if (attachment.fileId == null) {
+            // Своё сообщение, пока сервер не подтвердил отправку: файла на той стороне ещё нет.
+            notice(uiText(Res.string.file_not_uploaded_yet), failed = true)
+            return
+        }
+        if (fileJob?.isActive == true) return
+        clearNotice()
+        htmlTarget = attachment
+        val generation = ++htmlGeneration
+        val name = attachment.name.orEmpty()
+        _htmlPreview.value = HtmlPreviewState.Loading(name)
+        fileJob = scope.launch {
+            try {
+                withFreshLink(attachment) { file ->
+                    val cached = files.cache(file)
+                    if (generation == htmlGeneration) {
+                        _htmlPreview.value = HtmlPreviewState.Ready(name, cached, attachment.mime)
+                    }
+                    null
+                }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                if (generation == htmlGeneration) {
+                    _htmlPreview.value = HtmlPreviewState.Failed(name, e.toApiException().text)
+                }
+            }
+        }
+    }
+
+    fun retryHtmlPreview() {
+        val target = htmlTarget ?: return
+        openHtmlAttachment(target)
+    }
+
+    fun closeHtmlPreview() {
+        // Отмена и смена поколения: ответ, пришедший после закрытия, не должен воскресить оверлей.
+        fileJob?.cancel()
+        htmlGeneration++
+        htmlTarget = null
+        _htmlPreview.value = null
     }
 
     fun saveAttachment(attachment: Attachment) = withFile(attachment, Res.string.file_saving) { file ->
@@ -158,6 +216,14 @@ class ChatFileActionsController(
         )
         // Вложение запоминает новый адрес: следующему действию ходить за ним второй раз незачем.
         onUrlPatched(fileId, attachment.version, fresh)
+        // Повтор предпросмотра после свежей подписи должен идти по уже обновлённому адресу.
+        htmlTarget = htmlTarget?.let { target ->
+            if (target.fileId == fileId && target.version == attachment.version) {
+                target.copy(url = fresh)
+            } else {
+                target
+            }
+        }
         return block(attachment.remote(origins.fileUrl(fresh)))
     }
 

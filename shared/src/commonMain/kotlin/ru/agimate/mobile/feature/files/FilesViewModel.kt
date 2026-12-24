@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import ru.agimate.mobile.shared.generated.resources.*
 import ru.agimate.mobile.core.files.FileStore
+import ru.agimate.mobile.core.files.HtmlPreviewState
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.OriginProvider
 import ru.agimate.mobile.core.network.toApiException
@@ -39,6 +40,8 @@ data class FilesUiState(
     val notice: FileNotice? = null,
     /** Список ограничен одной перепиской: пустой экран тогда объясняется иначе. */
     val sessionScoped: Boolean = false,
+    /** Открытый HTML-предпросмотр; `null` — оверлей закрыт. */
+    val htmlPreview: HtmlPreviewState? = null,
 )
 
 /**
@@ -83,6 +86,10 @@ class FilesViewModel @Inject constructor(
     private var moreJob: Job? = null
     private var fileJob: Job? = null
     private var noticeJob: Job? = null
+
+    /** Файл, открытый в HTML-предпросмотре, и номер его загрузки против опоздавших ответов. */
+    private var htmlTarget: StoredFile? = null
+    private var htmlGeneration = 0
 
     private var scope: FilesScope? = null
 
@@ -176,6 +183,57 @@ class FilesViewModel @Inject constructor(
     fun open(file: StoredFile) = withFile(file, Res.string.file_opening) { remote ->
         externalActions.openFile(store.cache(remote), remote.mime)
         null
+    }
+
+    /**
+     * Открыть HTML-файл предпросмотром, а не чужим приложением.
+     *
+     * Скачивание и повтор на протухшую подпись те же, что у [open], но результат ложится в
+     * [FilesUiState.htmlPreview]: системный браузер получает HTML только явным действием из
+     * шапки оверлея. Ошибка объясняется в самом предпросмотре, а не общей строкой уведомления.
+     */
+    fun openHtml(file: StoredFile) {
+        if (fileJob?.isActive == true) return
+        clearNotice()
+        htmlTarget = file
+        val generation = ++htmlGeneration
+        val name = file.name.orEmpty()
+        _state.update { it.copy(htmlPreview = HtmlPreviewState.Loading(name)) }
+        fileJob = viewModelScope.launch {
+            try {
+                withFreshLink(file) { remote ->
+                    val cached = store.cache(remote)
+                    if (generation == htmlGeneration) {
+                        _state.update {
+                            it.copy(htmlPreview = HtmlPreviewState.Ready(name, cached, file.mime))
+                        }
+                    }
+                    null
+                }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                if (generation == htmlGeneration) {
+                    _state.update {
+                        it.copy(
+                            htmlPreview = HtmlPreviewState.Failed(name, e.toApiException().text)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun retryHtmlPreview() {
+        val target = htmlTarget ?: return
+        openHtml(target)
+    }
+
+    fun closeHtmlPreview() {
+        // Отмена и смена поколения: ответ, пришедший после закрытия, не должен воскресить оверлей.
+        fileJob?.cancel()
+        htmlGeneration++
+        htmlTarget = null
+        _state.update { it.copy(htmlPreview = null) }
     }
 
     fun share(file: StoredFile) = withFile(file, Res.string.file_preparing) { remote ->
@@ -288,6 +346,8 @@ class FilesViewModel @Inject constructor(
         repository.freshUrl(file.id, sessionId(), file.name)
 
     private fun patchUrl(fileId: String, url: String) {
+        // Повтор предпросмотра после свежей подписи должен идти по уже обновлённому адресу.
+        htmlTarget = htmlTarget?.let { if (it.id == fileId) it.copy(url = url) else it }
         _state.update { state ->
             state.copy(
                 files = state.files.map { if (it.id == fileId) it.copy(url = url) else it }

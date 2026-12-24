@@ -8,6 +8,8 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.ResizeMode
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.RemeasureToBounds
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -34,14 +36,17 @@ import androidx.savedstate.read
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
+import ru.agimate.mobile.core.files.isHtmlFile
 import ru.agimate.mobile.core.platform.LocalAppConfig
 import ru.agimate.mobile.core.platform.LocalBrowserLauncher
 import ru.agimate.mobile.core.platform.LocalExternalActions
+import ru.agimate.mobile.core.platform.LocalPlatformCapabilities
 import ru.agimate.mobile.core.platform.PlatformCapabilities
 import ru.agimate.mobile.core.platform.rememberFilePicker
 import ru.agimate.mobile.core.platform.rememberPhotoPicker
 import ru.agimate.mobile.core.platform.rememberSaveGate
 import ru.agimate.mobile.core.ui.AgiBackHandler
+import ru.agimate.mobile.core.ui.components.HtmlPreviewOverlay
 import ru.agimate.mobile.core.ui.locale.LocalAppLocale
 import ru.agimate.mobile.core.ui.theme.AgiTheme
 import ru.agimate.mobile.core.views.LocalViewSurfaceHidden
@@ -144,11 +149,19 @@ internal fun NavGraphBuilder.productDestinations(
 
         // До Android 10 сохранение требует разрешения, и спросить его может только экран.
         val save = rememberSaveGate(onDenied = viewModel::onSaveDenied)
-        val actions = remember(viewModel, save) {
+        val actions = remember(viewModel, save, capabilities) {
             MessageActions(
                 onCopy = viewModel::copyMessage,
                 onShare = viewModel::shareMessage,
-                onOpenFile = viewModel::openAttachment,
+                onOpenFile = { attachment ->
+                    if (capabilities.htmlPreview &&
+                        isHtmlFile(attachment.name, attachment.mime)
+                    ) {
+                        viewModel.openHtmlAttachment(attachment)
+                    } else {
+                        viewModel.openAttachment(attachment)
+                    }
+                },
                 onSaveFile = { attachment -> save { viewModel.saveAttachment(attachment) } },
                 onShareFile = viewModel::shareAttachment,
                 onImageFailed = viewModel::onImageFailed,
@@ -284,6 +297,8 @@ internal fun NavGraphBuilder.productDestinations(
                 onOpenFiles = {
                     if (state.activeSessionId != null) files = FilesMode.Browse
                 },
+                onCloseHtmlPreview = viewModel::closeHtmlPreview,
+                onRetryHtmlPreview = viewModel::retryHtmlPreview,
                 onOpenViews = { id ->
                     if (capabilities.agentViews) {
                         navController.navigate(Routes.agentViews(id, state.agentName))
@@ -434,30 +449,53 @@ private fun Files(
 ) {
     val viewModel: FilesViewModel = metroViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val capabilities = LocalPlatformCapabilities.current
+    val externalActions = LocalExternalActions.current
 
     LaunchedEffect(viewModel, scope) { viewModel.scope(scope) }
 
     val save = rememberSaveGate(onDenied = viewModel::onSaveDenied)
-    val actions = remember(viewModel, save) {
+    val actions = remember(viewModel, save, capabilities) {
         FileActions(
-            onOpen = viewModel::open,
+            onOpen = { file ->
+                if (capabilities.htmlPreview && isHtmlFile(file.name, file.mime)) {
+                    viewModel.openHtml(file)
+                } else {
+                    viewModel.open(file)
+                }
+            },
             onSave = { file -> save { viewModel.save(file) } },
             onShare = viewModel::share,
             onDelete = viewModel::delete,
         )
     }
 
-    FilesScreen(
-        state = state,
-        fileUrl = viewModel::fileUrl,
-        onBack = onBack,
-        onQueryChange = viewModel::onQueryChange,
-        onLoadMore = viewModel::loadMore,
-        onRetry = viewModel::load,
-        actions = actions,
-        onImageFailed = viewModel::onImageFailed,
-        onPick = onPick,
-    )
+    // HTML-предпросмотр — слой поверх списка: сам список остаётся смонтированным вместе с
+    // прокруткой и поиском, а закрытие возвращает его без перезагрузки.
+    Box(modifier = Modifier.fillMaxSize()) {
+        FilesScreen(
+            state = state,
+            fileUrl = viewModel::fileUrl,
+            onBack = onBack,
+            onQueryChange = viewModel::onQueryChange,
+            onLoadMore = viewModel::loadMore,
+            onRetry = viewModel::load,
+            actions = actions,
+            onImageFailed = viewModel::onImageFailed,
+            onPick = onPick,
+        )
+
+        val preview = state.htmlPreview
+        if (preview != null) {
+            HtmlPreviewOverlay(
+                state = preview,
+                onBack = viewModel::closeHtmlPreview,
+                onRetry = viewModel::retryHtmlPreview,
+                onOpenInBrowser = externalActions::openHtmlInBrowser,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
 }
 
 /** Зачем открыт список файлов: приложить к сообщению или просто посмотреть. */

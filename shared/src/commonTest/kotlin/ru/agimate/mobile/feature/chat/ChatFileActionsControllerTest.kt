@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import ru.agimate.mobile.core.files.HtmlPreviewState
 import ru.agimate.mobile.core.network.ApiException
 import ru.agimate.mobile.core.network.MockHandler
 import ru.agimate.mobile.core.network.OriginProvider
@@ -179,6 +180,161 @@ class ChatFileActionsControllerTest {
         advanceUntilIdle()
 
         assertEquals(1, externalActions.openedFiles.size)
+    }
+
+    @Test
+    fun `html attachment opens in preview instead of external actions`() = runTest {
+        fileStore.onCache = { FakeCachedFile("cached:${it.url}") }
+        val controller = controller(this)
+        val html = attachment.copy(name = "report.html", mime = "text/html")
+
+        controller.openHtmlAttachment(html)
+        advanceUntilIdle()
+
+        assertEquals(
+            HtmlPreviewState.Ready(
+                "report.html",
+                FakeCachedFile("cached:${origins.fileUrl("/files/f")}"),
+                "text/html",
+            ),
+            controller.htmlPreviewState.value,
+        )
+        assertEquals(emptyList(), externalActions.openedFiles)
+        controller.closeHtmlPreview()
+        assertNull(controller.htmlPreviewState.value)
+    }
+
+    @Test
+    fun `html preview failure is shown in preview state and retry succeeds`() = runTest {
+        var attempts = 0
+        fileStore.onCache = {
+            if (attempts++ == 0) throw ApiException.NotFound(uiText("gone"))
+            FakeCachedFile("cached:${it.url}")
+        }
+        val controller = controller(this)
+        controller.openHtmlAttachment(attachment.copy(name = "report.html", mime = "text/html"))
+        advanceUntilIdle()
+
+        assertEquals(
+            HtmlPreviewState.Failed("report.html", uiText("gone")),
+            controller.htmlPreviewState.value,
+        )
+        // Ошибка загрузки живёт в оверлее; общая строка уведомлений о ней молчит.
+        assertNull(controller.noticeState.value)
+
+        controller.retryHtmlPreview()
+        advanceUntilIdle()
+
+        assertNotNull(controller.htmlPreviewState.value as? HtmlPreviewState.Ready)
+        assertEquals(emptyList(), externalActions.openedFiles)
+    }
+
+    @Test
+    fun `html preview retry after fresh link uses the patched url`() = runTest {
+        var phase = 0
+        fileStore.onCache = { remote ->
+            when {
+                phase == 0 && remote.url == origins.fileUrl("/files/f") -> {
+                    phase = 1
+                    throw ApiException.Forbidden(uiText("forbidden"))
+                }
+                phase == 1 -> {
+                    phase = 2
+                    throw ApiException.NotFound(uiText("gone"))
+                }
+                remote.url == origins.fileUrl("/fresh") -> FakeCachedFile("cached:${remote.url}")
+                else -> throw AssertionError("stale url: ${remote.url}")
+            }
+        }
+        val patched = mutableListOf<Triple<String, Int, String>>()
+        val controller = controller(this, onUrlPatched = { id, version, url ->
+            patched += Triple(id, version, url)
+        })
+
+        controller.openHtmlAttachment(attachment.copy(name = "report.html", mime = "text/html"))
+        advanceUntilIdle()
+
+        assertEquals(
+            HtmlPreviewState.Failed("report.html", uiText("gone")),
+            controller.htmlPreviewState.value,
+        )
+        assertEquals(listOf(Triple("f-1", 2, "/fresh")), patched)
+        assertEquals(1, requests().size)
+
+        controller.retryHtmlPreview()
+        advanceUntilIdle()
+
+        assertEquals(
+            HtmlPreviewState.Ready(
+                "report.html",
+                FakeCachedFile("cached:${origins.fileUrl("/fresh")}"),
+                "text/html",
+            ),
+            controller.htmlPreviewState.value,
+        )
+        // Повтор не ходил в историю за подписью второй раз: адрес уже обновлён.
+        assertEquals(1, requests().size)
+    }
+
+    @Test
+    fun `html attachment without fileId reports not uploaded and leaves preview closed`() = runTest {
+        val controller = controller(this)
+        val html = attachment.copy(fileId = null, name = "report.html", mime = "text/html")
+
+        controller.openHtmlAttachment(html)
+
+        assertEquals(
+            FileNotice(uiText(Res.string.file_not_uploaded_yet), failed = true),
+            controller.noticeState.value,
+        )
+        assertNull(controller.htmlPreviewState.value)
+        assertEquals(emptyList(), fileStore.cached)
+    }
+
+    @Test
+    fun `closing html preview cancels late download and does not resurrect it`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        fileStore.onCache = {
+            gate.await()
+            FakeCachedFile(it.id)
+        }
+        val controller = controller(this)
+        val html = attachment.copy(name = "report.html", mime = "text/html")
+
+        controller.openHtmlAttachment(html)
+        runCurrent()
+        assertEquals(HtmlPreviewState.Loading("report.html"), controller.htmlPreviewState.value)
+
+        controller.closeHtmlPreview()
+        assertNull(controller.htmlPreviewState.value)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(controller.htmlPreviewState.value)
+        assertEquals(emptyList(), externalActions.openedFiles)
+    }
+
+    @Test
+    fun `second html preview tap during download is ignored`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        fileStore.onCache = {
+            gate.await()
+            FakeCachedFile(it.id)
+        }
+        val controller = controller(this)
+        val html = attachment.copy(name = "report.html", mime = "text/html")
+
+        controller.openHtmlAttachment(html)
+        controller.openHtmlAttachment(html)
+        runCurrent()
+        assertEquals(1, fileStore.cached.size)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNotNull(controller.htmlPreviewState.value as? HtmlPreviewState.Ready)
+        assertEquals(emptyList(), externalActions.openedFiles)
     }
 
     @Test
