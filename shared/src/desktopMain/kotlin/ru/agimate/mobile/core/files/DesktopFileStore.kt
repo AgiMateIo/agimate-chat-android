@@ -78,7 +78,7 @@ class DesktopFileStore @Inject constructor(
     private val expectedOwner: UserPrincipal? by lazy { DesktopFileSecurity.homeOwner() }
 
     override suspend fun cache(file: RemoteFile): CachedFile = withContext(Dispatchers.IO) {
-        val name = diskName(file)
+        val name = diskName(file, normalizeHtmlExtension = true)
         storageGuard(Res.string.error_storage_unavailable) {
             DesktopFileSecurity.ensurePrivateDir(paths.cacheDir, expectedOwner)
         }
@@ -243,11 +243,29 @@ class DesktopFileStore @Inject constructor(
             .firstOrNull { it.startsWith("v=") }
             ?.removePrefix("v=")
 
-    private suspend fun diskName(file: RemoteFile): String = diskFileName(
-        name = file.name,
-        extension = extensionOf(file.mime),
-        fallback = getString(Res.string.file_default_name),
-    )
+    /**
+     * HTML-MIME в кэше обязан получить HTML-расширение: распознаём HTML по MIME, а ответчик
+     * предпросмотра и guard «Открыть в браузере» смотрят на расширение. Имя из сервера может
+     * быть без расширения или с чужим (`index.php`), поэтому заменяем его на `.html`/`.xhtml`.
+     */
+    private suspend fun diskName(file: RemoteFile, normalizeHtmlExtension: Boolean = false): String {
+        val htmlExtension = if (normalizeHtmlExtension) htmlExtensionOf(file.mime) else null
+        val name = diskFileName(
+            name = file.name,
+            extension = htmlExtension ?: extensionOf(file.mime),
+            fallback = getString(Res.string.file_default_name),
+        )
+        if (htmlExtension == null) return name
+        val stem = name.substringBeforeLast('.', name)
+        return "$stem.$htmlExtension"
+    }
+
+    private fun htmlExtensionOf(mime: String?): String? =
+        when (mime?.substringBefore(';')?.trim()?.lowercase()) {
+            "text/html" -> "html"
+            "application/xhtml+xml" -> "xhtml"
+            else -> null
+        }
 
     private fun extensionOf(mime: String?): String? = when (mime?.substringBefore(';')?.trim()?.lowercase()) {
         "image/jpeg", "image/jpg" -> "jpg"

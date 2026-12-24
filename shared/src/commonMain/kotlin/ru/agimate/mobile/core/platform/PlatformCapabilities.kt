@@ -62,7 +62,7 @@ data class PlatformCapabilities(
          * (iframe/CSP/мост/сеть/разрешения), наши `CEF_ARGS` запрещённых флагов не содержат; риск
          * принят решением 2026-12-24 ради включения вью, исправление обязательно в будущем — см.
          * `docs/roadmap.md` (варианты патча/замены JCEF и чек-лист приёмки). При изменении модели
-         * угроз флаги `agentViews`/`inlineViews` нужно снова выключить до исправления.
+         * угроз флаги `agentViews`/`inlineViews`/`htmlPreview` нужно снова выключить до исправления.
          *
          * `browserAuth = true`: провайдерский вход открывает системный браузер, а возврат приходит
          * на временный loopback-listener `127.0.0.1` (бэкенду нужен путь в
@@ -70,14 +70,15 @@ data class PlatformCapabilities(
          *
          * `twoPane = true` включает двухпанельную раскладку на широком окне.
          *
-         * `htmlPreview = false`: HTML-предпросмотр на CEF включается отдельным шагом вместе с
-         * подключением desktop-хоста предпросмотра.
+         * `htmlPreview = true`: HTML-файл из кэша показывается в CEF-песочнице предпросмотра
+         * (`agimateview://preview/document.html`, без обёртки и моста) и наследует тот же принятый
+         * риск неактивного renderer sandbox ОС, что и вью.
          */
         val Desktop = PlatformCapabilities(
             push = false,
             agentViews = true,
             inlineViews = true,
-            htmlPreview = false,
+            htmlPreview = true,
             photoCapture = false,
             filePicker = true,
             shareSheet = false,

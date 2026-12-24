@@ -15,6 +15,9 @@ import ru.agimate.mobile.core.network.mockClient
 import ru.agimate.mobile.core.platform.DesktopPaths
 import ru.agimate.mobile.core.share.RemoteFile
 import ru.agimate.mobile.core.share.SavedTo
+import ru.agimate.mobile.core.views.DesktopDocument
+import ru.agimate.mobile.core.views.DesktopHtmlPreviewAddress
+import ru.agimate.mobile.core.views.DesktopHtmlPreviewResponder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -280,6 +283,77 @@ class DesktopFileStoreTest {
         } finally {
             temp.toFile().deleteRecursively()
         }
+    }
+
+    @Test
+    fun `html mime caches with the matching html extension`() = withStore { store, _, _ ->
+        val namedCases = listOf(
+            RemoteFile(
+                id = "bare",
+                url = "https://files.example/bare",
+                name = "report",
+                mime = "text/html; charset=utf-8",
+            ) to "report.html",
+            RemoteFile(
+                id = "php",
+                url = "https://files.example/php",
+                name = "index.php",
+                mime = "text/html",
+            ) to "index.html",
+            RemoteFile(
+                id = "dotted",
+                url = "https://files.example/dotted",
+                name = "report.v2.html",
+                mime = "text/html",
+            ) to "report.v2.html",
+            RemoteFile(
+                id = "xhtml",
+                url = "https://files.example/xhtml",
+                name = "index.php",
+                mime = "application/xhtml+xml",
+            ) to "index.xhtml",
+            RemoteFile(
+                id = "xhtml-bare",
+                url = "https://files.example/xhtml-bare",
+                name = "report",
+                mime = "application/xhtml+xml",
+            ) to "report.xhtml",
+        )
+        namedCases.forEach { (remote, expected) ->
+            val cached = store.cache(remote) as DesktopCachedFile
+            assertEquals(expected, cached.file.name, remote.id.orEmpty())
+        }
+
+        // Имя без расширения (и null): запасное имя из ресурсов тоже получает .html.
+        val nameless = store.cache(
+            RemoteFile(
+                id = "nameless",
+                url = "https://files.example/nameless",
+                name = null,
+                mime = "text/html",
+            ),
+        ) as DesktopCachedFile
+        assertTrue(nameless.file.name.endsWith(".html"), nameless.file.name)
+        assertTrue(nameless.file.name.substringBeforeLast('.').isNotBlank(), nameless.file.name)
+    }
+
+    @Test
+    fun `html mime cached without html name is served by the preview responder`() = withStore { store, _, _ ->
+        val cached = store.cache(
+            RemoteFile(
+                id = "php",
+                url = "https://files.example/php",
+                name = "index.php",
+                mime = "text/html",
+            ),
+        ) as DesktopCachedFile
+        val responder = DesktopHtmlPreviewResponder(file = { cached.file })
+
+        val served = responder.respond(DesktopHtmlPreviewAddress.URL, "GET")
+
+        assertIs<DesktopDocument.FileBytes>(served)
+        assertEquals(cached.file, served.file)
+        assertEquals("text/html", served.contentType)
     }
 
     @Test
