@@ -40,16 +40,18 @@ The CI job for iOS builds and tests on `macos-latest`; see `.github/workflows/ci
 The Compose UI, view models and navigation live in `shared/src/commonMain/kotlin` and build for
 Android, desktop and iOS from the same code. `desktopApp` is a thin JVM entry point that opens a
 window with `:shared`. The desktop implementations in `shared/src/desktopMain/kotlin` are
-permanent: the app supports password sign-in and provider sign-in, chat, files, the system file
-picker, realtime over Centrifuge, and settings (theme and language, including back to the system
-language, and the server address). Agent views (the views space, full-screen views and inline
-views in chat) are implemented and verified by targeted probes over the production components
+permanent: the app supports password sign-in and provider sign-in, chat, files, in-app HTML
+preview, the system file picker, realtime over Centrifuge, and settings (theme and language,
+including back to the system language, and the server address). Agent views (the views space,
+full-screen views and inline views in chat) are implemented and verified by targeted probes over
+the production components
 (not a full real-chat/navigation UI pass) on Chromium Embedded Framework (CEF 152 /
 Chromium 152) shipped inside the app — there is no engine download at start-up, and CEF
-initializes lazily on the first view — and are **enabled** on desktop
-(`PlatformCapabilities.Desktop.agentViews = true`, `inlineViews = true`). Views use the same
-application-level sandbox contract as on Android and iOS: one-shot document delivery over the
-`agimateview` scheme, CSP in the response header, `iframe sandbox="allow-scripts"`, a bridge
+initializes lazily on the first view or HTML preview — and are **enabled** on desktop
+(`PlatformCapabilities.Desktop.agentViews = true`, `inlineViews = true`, `htmlPreview = true`).
+Views use the same application-level sandbox contract as on Android and iOS: one-shot document
+delivery over the `agimateview` scheme, CSP in the response header,
+`iframe sandbox="allow-scripts"`, a bridge
 accepted only from the wrapper's main frame with its per-instance token, a separate non-persistent
 request context, no URL-based network beyond the page's allow-list (fetch/XHR/WebSocket/images and
 other subresources are restricted by CSP and CEF interception; **WebRTC** STUN/TURN/ICE and data
@@ -70,10 +72,11 @@ while a view was open showed every CEF helper process — renderer, GPU and util
 `CefSettings` has no field to override it. The helper apps in the shipped CEF bundle are signed by
 jcefbuild with the hardened runtime (`flags=0x10000(runtime)`, TeamIdentifier `LJMR2TQRB5`) and
 its entitlements, but helper signing does not re-enable the Chromium sandbox; AgiMate itself is
-unsigned, not notarized and not App-Sandboxed. Untrusted views therefore execute in an
-unsandboxed renderer process with the app user's privileges; the application-level sandbox above
-still applies. The risk was accepted on 2026-12-24 to enable the views, requires a future fix
-(patched/replacement JCEF), and is tracked with alternative paths and an acceptance checklist in
+unsigned, not notarized and not App-Sandboxed. Untrusted views and HTML previews therefore
+execute in an unsandboxed renderer process with the app user's privileges; the application-level
+sandbox above still applies. The risk was accepted on 2026-12-24 to enable the views and HTML
+preview, requires a future fix (patched/replacement JCEF), and is tracked with alternative paths
+and an acceptance checklist in
 `docs/roadmap.md`; no `--no-sandbox` was added by this project and no runtime workaround is used.
 On Linux x64 and Windows x64 the renderer-sandbox check is still unverified (see below).
 
@@ -105,6 +108,32 @@ interop layer (the incoming chat is the destination and loads normally). The occ
 a harness over production components, not a full real-chat/navigation UI pass. The occlusion
 guards are implemented, tested and live-verified on macOS. Live macOS results and the remaining
 Linux/Windows renderer-sandbox acceptance checks are recorded in `docs/kmp-architecture.md`.
+
+HTML files opened from Files or from a chat attachment are previewed inside the app on desktop
+(on Android and iOS the system opens them): the cached file is shown full-screen over the screen
+it was opened from (in the wide two-pane layout the contacts column stays visible) in the same
+CEF sandbox as views. The preview serves one one-shot document,
+`agimateview://preview/document.html`, with no wrapper, no bridge and no injected scripts, strict
+`ViewCsp.policy(null)` CSP, navigation and
+`file://` denied, no network for URL requests (the WebRTC and DNS prefetch residual channels
+above apply here too), and dialogs, popups, downloads, file pickers and permissions denied;
+scripts inside the file itself run. Only the single cached file is served: relative local
+resources next to the file are not loaded. In chat an open preview counts as an overlay for
+`LocalViewSurfaceHidden`, so inline views underneath are hidden; Files has no inline views. The
+preview inherits the same accepted risk of the inactive OS renderer sandbox (`docs/roadmap.md`)
+and does not change it. "Open in browser" in the preview header is an explicit action only: it
+opens the cached file in the system browser after the fail-closed `DesktopExternalActions` guard
+(regular non-symlink file without an execute bit, canonical path inside the app cache,
+`.html`/`.htm`/`.xhtml`); active content is never sent to the browser automatically, and relative
+local resources do not resolve there either. Preview was verified live on macOS arm64 on the
+packaged JDK 25 app (chat attachment and Files, inline script, Open in browser, back, clean quit),
+and with a temporary security probe over production components (blocked network, navigation,
+`file://`, dialogs, popups, downloads and file picker; details in `docs/kmp-architecture.md`). For
+live preview checks use the packaged app built with JDK 25 (or a JDK 25 runtime): `:desktopApp:run`
+on the Android Studio JBR crashes in JOGL/AppKit (`OSXUtil_DestroyNSWindow0`) when a CEF view or
+preview opens — a
+known run/JBR issue, not reproduced on the packaged app. **Windows x64 and Linux x64 HTML preview
+is NOT VERIFIED** and remains an acceptance blocker, like views.
 
 Desktop data lives in the OS locations: on macOS `~/Library/Application Support/AgiMate`,
 `~/Library/Caches/AgiMate` and `~/Downloads/AgiMate`; on Linux `$XDG_DATA_HOME/agimate` (or

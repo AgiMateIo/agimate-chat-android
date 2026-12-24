@@ -4,9 +4,10 @@
 приняты сейчас, но должны быть закрыты отдельными задачами. Запись здесь — не разрешение
 забыть о проблеме, а контракт: что именно не сделано, почему и как это исправлять.
 
-## Desktop CEF renderer sandbox — известный риск (принят 2026-12-24)
+## Desktop CEF renderer sandbox (вью и HTML-предпросмотр) — известный риск (принят 2026-12-24)
 
-**Что сейчас.** Desktop-вью работают на встроенном CEF через `me.friwi:jcefmaven:152.0.6`
+**Что сейчас.** Desktop-вью и HTML-предпросмотр работают на встроенном CEF через
+`me.friwi:jcefmaven:152.0.6`
 (JCEF `jcef-17e805a+cef-152.0.6+g708dc14+chromium-152.0.7977.83`). Renderer sandbox ОС
 **не активен**: все helper-процессы — renderer (`--type=renderer`), GPU и utility — запускаются
 с `--no-sandbox`. Причина upstream: `Context::Initialize` в `native/context.cpp` JCEF 152 после
@@ -17,12 +18,14 @@
 `--single-process` и проверяются fail-closed (`sandboxArgumentsFailure`), но это лишь запрет
 добавлять обходные флаги, а не включение песочницы.
 
-**Что работает.** Прикладная песочница вью и HTML-предпросмотра — как на Android/iOS:
+**Что работает.** Прикладная песочница вью — как на Android/iOS:
 `iframe sandbox="allow-scripts"` для MCP-вью, CSP только заголовком ответа `ViewPolicy`,
 одноразовая выдача документов `agimateview` через `ViewHostDocumentResponder`, мост только из
-главного фрейма обёртки с одноразовым токеном (`parseViewBridgeEnvelope`), отдельный
-неперсистентный `CefRequestContext` на браузер (кэш процесса во временном каталоге чистится в
-`shutdown()`), перехват навигации/сети по allow-list (`ViewNavigationRule`,
+главного фрейма обёртки с одноразовым токеном (`parseViewBridgeEnvelope`). HTML-предпросмотр
+(только desktop) — тот же `DesktopSandboxBrowser`, CSP `ViewCsp.policy(null)`, одноразовая
+выдача через `DesktopHtmlPreviewResponder`, без обёртки, iframe и моста. У обеих поверхностей:
+отдельный неперсистентный `CefRequestContext` на браузер (кэш процесса во временном каталоге
+чистится в `shutdown()`), перехват навигации/сети по allow-list (`ViewNavigationRule`,
 `decideViewResourceRequest`, редиректы и подресурсы), запрет JS-диалогов, popup'ов, скачиваний,
 файлового пикера, контекстного меню, внешних протоколов и BLOCK-настройки разрешений
 (камера, микрофон, геолокация, уведомления, буфер). Осознанный риск — **отсутствие OS-sandbox
@@ -33,12 +36,13 @@
 runtime (`flags=0x10000(runtime)`, `TeamIdentifier=LJMR2TQRB5`), но это не включает Chromium
 sandbox.
 
-**Решение 2026-12-24.** Риск принят временно, desktop-вью включены
-(`PlatformCapabilities.Desktop.agentViews = true`, `inlineViews = true`), чтобы не блокировать
-функциональность; исправление renderer sandbox — обязательный пункт дорожной карты до того,
-как недоверенный HTML станет доверенной границей безопасности продукта. При изменении модели
-угроз (например, если вью начнут показывать данные, недопустимые без OS-изоляции) правильное
-поведение — снова выключить `agentViews`/`inlineViews` (как в коммите `1dff611`) до исправления.
+**Решение 2026-12-24.** Риск принят временно, desktop-вью и HTML-предпросмотр включены
+(`PlatformCapabilities.Desktop.agentViews = true`, `inlineViews = true`, `htmlPreview = true`),
+чтобы не блокировать функциональность; исправление renderer sandbox — обязательный пункт
+дорожной карты до того, как недоверенный HTML станет доверенной границей безопасности продукта.
+При изменении модели угроз (например, если вью или предпросмотр начнут показывать данные,
+недопустимые без OS-изоляции) правильное поведение — снова выключить
+`agentViews`/`inlineViews`/`htmlPreview` (как в коммите `1dff611`) до исправления.
 
 ### Почему однострочного патча `no_sandbox` недостаточно
 
@@ -80,7 +84,7 @@ Seatbelt становился активен, `data:`-ресурсы, `CefMessag
   точечная правка.
 - **(e) Выключить вью флагами.** Если модель доверия изменится и показ недоверенного HTML без
   OS-песочницы станет неприемлем, вернуть `PlatformCapabilities.Desktop.agentViews = false`,
-  `inlineViews = false` (и не включать HTML-предпросмотр этапа 2) до готовности (a)/(b). Это
+  `inlineViews = false`, `htmlPreview = false` до готовности (a)/(b). Это
   страховка, а не исправление.
 
 ### Чек-лист приёмки исправления
@@ -89,7 +93,8 @@ Seatbelt становился активен, `data:`-ресурсы, `CefMessag
   `--disable-gpu-sandbox`, `--single-process`; renderer запущен с `--seatbelt-client` (sandbox
   активен); проверка через `sandbox_check`/зонд, что renderer не читает `$HOME` и временные
   файлы пользователя (кроме собственного каталога процесса); `agimateview://` (обёртка +
-  страница), `CefMessageRouter`, OSR-рендер, ввод и запреты (сеть/диалоги/разрешения) работают;
+  страница вью и документ HTML-предпросмотра), `CefMessageRouter`, OSR-рендер, ввод и запреты
+  (сеть/диалоги/разрешения) работают;
   в логах CEF нет sandbox-ошибок; подпись/нотаризация приложения и entitlements хелперов —
   отдельный релизный пункт.
 - **Linux:** процесс запущен не от root; renderer в песочнице (Seccomp 2/userns/AppArmor:
@@ -104,20 +109,23 @@ Seatbelt становился активен, `data:`-ресурсы, `CefMessag
   `--no-sandbox`/`--disable-gpu-sandbox`, в restricted token/job; проверить командные строки
   renderer/GPU и отсутствие sandbox-ошибок в логах; MSI-упаковка и работа без сети/WebView2.
 
-## Сеть вью: WebRTC и DNS prefetch вне CSP/allow-list (остаточный риск)
+## Сеть вью и HTML-предпросмотра: WebRTC и DNS prefetch вне CSP/allow-list (остаточный риск)
 
 **Что сейчас.** Прикладная песочница ограничивает URL-запросы страницы (`fetch`, XHR,
 WebSocket, изображения и прочие подресурсы) политикой CSP `ViewPolicy` и перехватом
-`decideViewResourceRequest`/`CefRequestHandler` (на iOS — CSP, на Android — WebView-адаптер).
+`decideViewResourceRequest`/`CefRequestHandler` (на iOS — CSP, на Android — WebView-адаптер;
+HTML-предпросмотр на desktop использует тот же `DesktopSandboxBrowser` и строгий
+`ViewCsp.policy(null)`).
 Но это **не** полный запрет сети: в Chromium `connect-src` не ограничивает `RTCPeerConnection`,
 а STUN/TURN-трафик WebRTC не приходит в `getResourceRequestHandler`; DNS-prefetch и
 предразрешение имён тоже могут резолвить произвольные хосты мимо allow-list. BLOCK-настройки
 разрешений закрывают только камеру, микрофон, геолокацию, уведомления и буфер. То есть
-недоверенная страница вью всё ещё может устанавливать WebRTC-соединения (в том числе через
-STUN/TURN) и провоцировать DNS-запросы. Это свойство не появилось вместе с desktop: на Android
-и iOS ограничение устроено так же, поэтому риск общий для всех трёх платформ, а не регрессия
-desktop-ветки. Формулировки в README/`docs/kmp-architecture.md` уточнены: «нет URL-сети сверх
-allow-list», а не «нет сети вообще».
+недоверенная страница вью или HTML-предпросмотра всё ещё может устанавливать WebRTC-соединения
+(в том числе через STUN/TURN) и провоцировать DNS-запросы. Для вью это свойство не появилось
+вместе с desktop: на Android и iOS ограничение устроено так же, поэтому риск общий для всех трёх
+платформ, а не регрессия desktop-ветки; HTML-предпросмотр есть только на desktop и наследует тот
+же остаточный канал. Формулировки в README/`docs/kmp-architecture.md` уточнены: «нет URL-сети
+сверх allow-list», а не «нет сети вообще».
 
 **Как закрывать (идеи, требуют живой проверки на macOS/Windows/Linux).** Проверить и, если
 работает, добавить в `DesktopCefRuntime.CEF_ARGS` (после проверки на всех трёх ОС, не вслепую):
@@ -128,7 +136,7 @@ allow-list», а не «нет сети вообще».
 доступа страницы через отдельный сетевой стек/`CefRequestContext` с блокировкой не только URL.
 Для Android/iOS — аналогичная проверка WebView/WKWebView-флагов (или явное принятие риска в
 модели угроз). До закрытия при усилении модели угроз действует страховка из раздела про
-renderer sandbox: выключить `agentViews`/`inlineViews`.
+renderer sandbox: выключить `agentViews`/`inlineViews`/`htmlPreview`.
 
 ## Сборка CEF-бандла и `$TMPDIR` — блокеры приёмки Windows/Linux
 
@@ -151,4 +159,8 @@ renderer sandbox: выключить `agentViews`/`inlineViews`.
   Windows — пути с пробелами/кириллицей в `%TEMP%`.
 
 Это блокеры приёмки Windows/Linux, а не macOS; на macOS упаковка и запуск проверены (см.
-README и `docs/kmp-architecture.md`).
+README и `docs/kmp-architecture.md`). Живая проверка HTML-предпросмотра на Windows x64 и Linux
+x64 тоже **не выполнена** и остаётся блокером приёмки (как и вью): открыть HTML из «Файлов» и
+вложения чата, проверить отрисовку и inline-скрипт, блокировку сети/`file://`/диалогов/popup'ов/
+скачиваний/файлового пикера, «Открыть в браузере», возврат и очистку кэша; на macOS arm64 это
+проверено на упакованном приложении (см. `docs/kmp-architecture.md`).

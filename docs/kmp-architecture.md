@@ -89,24 +89,29 @@ DTO и оркестрацию из `data` (перенос `PushSubscriptions` в
 
 `PlatformCapabilities` (`core/platform/PlatformCapabilities.kt`) — часть `PlatformDeps`. Код
 проверяет объявленную возможность, а не ОС: в экранах нет `isDesktop`/`isAndroid`/`isIOS`. Android
-объявляет все возможности включёнными (кроме `blurEffects` ниже Android 12 — там размытие
-заменяется более широким пятном, — и `twoPane = false`: две колонки на широком окне есть только
-на desktop). Desktop объявляет:
-`agentViews = true`, `inlineViews = true`, `push = false`, `photoCapture = false`,
+объявляет все возможности включёнными (кроме `htmlPreview = false` — HTML-файл там открывает
+система, — `blurEffects` ниже Android 12: там размытие заменяется более широким пятном, — и
+`twoPane = false`: две колонки на широком окне есть только на desktop). Desktop объявляет:
+`agentViews = true`, `inlineViews = true`, `htmlPreview = true`, `push = false`,
+`photoCapture = false`,
 `filePicker = true`, `shareSheet = false`, `appLink = false`, `clipboard = true`,
 `browserAuth = true`, `blurEffects = true`, `twoPane = true`. Поэтому на desktop доступны
 вью-пространство (пункт меню, маршруты и экраны вью), full-screen вью и inline-карточки в чате
 (движок CEF внутри приложения — см. «Desktop» ниже; реализация и проверки — на временном probe
-поверх production-компонентов, не в полном UI-потоке чата/навигации). Renderer sandbox ОС при
+поверх production-компонентов, не в полном UI-потоке чата/навигации), а также HTML-предпросмотр
+в той же песочнице (`htmlPreview = true`; живьём проверен на macOS arm64 в упакованном
+приложении). Renderer sandbox ОС при
 этом **не активен** — принятый риск, см. «Renderer sandbox — инвариант и принятый риск» и
 `docs/roadmap.md`. На desktop скрыты также разрешения/настройки пушей и съёмка камерой;
 share-sheet заменяется копией в буфер; вход и
 привязка через провайдера доступны — браузер открывается системный (`Desktop.browse`), а возврат
 идёт на loopback `127.0.0.1` (подробнее ниже). iOS объявляет:
-`push = false`, `agentViews = true`, `inlineViews = true`, `photoCapture = true`,
+`push = false`, `agentViews = true`, `inlineViews = true`, `htmlPreview = false`,
+`photoCapture = true`,
 `filePicker = true`, `shareSheet = true`, `clipboard = true`, `browserAuth = true`,
-`appLink = false`, `blurEffects = true`, `twoPane = false`. Поэтому на iOS скрыты только пуши и
-universal links (v1 без APNs, `appLink = false`); вью, камера (на устройстве; в симуляторе picker
+`appLink = false`, `blurEffects = true`, `twoPane = false`. Поэтому на iOS скрыты пуши,
+universal links и встроенный HTML-предпросмотр (v1 без APNs, `appLink = false`; HTML-файл
+открывает система); вью, камера (на устройстве; в симуляторе picker
 возвращает `null`),
 файлы и share-sheet доступны. Флаг `twoPane` включает двухпанельную раскладку на широком окне;
 раскладку выбирает `MainGraph` через `isTwoPaneLayout()` (`core/ui/WindowSize.kt`), который
@@ -116,7 +121,8 @@ universal links (v1 без APNs, `appLink = false`); вью, камера (на 
 ### `expect/actual` — только для `@Composable`-возможностей
 
 Список закрытый: `LocalAppLocale` (`core/ui/locale/AppLanguage.kt`), `PlatformViewHost` и
-`rememberPlatformViewAvailable` (`core/views/PlatformViewHost.kt`), `rememberFilePicker`,
+`rememberPlatformViewAvailable` (`core/views/PlatformViewHost.kt`), `PlatformHtmlPreview`
+(`core/views/PlatformHtmlPreview.kt`), `rememberFilePicker`,
 `rememberPhotoPicker`, `rememberNotificationPermission`, `rememberSaveGate`
 (`core/platform/PlatformPickers.kt`). Каждый `actual` лежит в файле
 `*.android.kt`/`*.desktop.kt`/`*.ios.kt` в том же пакете в
@@ -203,9 +209,9 @@ universal links (v1 без APNs, `appLink = false`); вью, камера (на 
   через `kotlin.srcDir` к `androidMain` и `desktopMain`: Kotlin не поддерживает общий source set
   JVM+Android, поэтому каталог компилируется дважды. На Android и desktop это один и тот же
   транспорт.
-- **Вью (CEF).** Флаги `agentViews`/`inlineViews` на desktop включены решением 2026-12-24;
-  renderer sandbox ОС не активен — принятый риск и обязательный пункт `docs/roadmap.md`
-  (HTML-предпросмотр этапа 2 пойдёт на том же движке и под тем же риском).
+- **Вью (CEF).** Флаги `agentViews`/`inlineViews`/`htmlPreview` на desktop включены решением
+  2026-12-24; renderer sandbox ОС не активен — принятый риск и обязательный пункт
+  `docs/roadmap.md` (HTML-предпросмотр идёт на том же движке и под тем же риском).
   `PlatformViewHost.desktop.kt` — `actual` с `rememberPlatformViewAvailable() = true`:
   шаблон `host.html` читается общим `loadViewHostTemplate()`, движок берётся из
   `LocalDesktopCefRuntime`, сеанс создаётся в `LaunchedEffect` и освобождается в
@@ -218,8 +224,9 @@ universal links (v1 без APNs, `appLink = false`); вью, камера (на 
   в `onAfterCreated` до первой загрузки, неперсистентный `root_cache_path` во временном каталоге
   процесса с очисткой при `shutdown()`, OSR через JOGL `GLCanvas` в `SwingPanel`. Поверх него
   работают тонкие сеансы: `DesktopViewSession` (обёртка, `iframe sandbox="allow-scripts"`, мост
-  `CefMessageRouter` с `__agimateHostPost`/`__agimateHostReceive`, `ViewHostSession`) и будущий
-  сеанс HTML-предпросмотра (этап 2). `DesktopCefSurface` монтирует GLCanvas только после
+  `CefMessageRouter` с `__agimateHostPost`/`__agimateHostReceive`, `ViewHostSession`) и
+  HTML-предпросмотр — `PlatformHtmlPreview.desktop.kt` + `DesktopHtmlPreviewResponder` (см. ниже).
+  `DesktopCefSurface` монтирует GLCanvas только после
   `onAfterCreated` (`ready`), иначе первый `paint` до завершения создания в JCEF 152 запускает
   второй нативный браузер. Interop-компонент лежит выше Compose-полотна и фактически не
   обрезается предками: Compose 1.13 вычисляет `clipBounds` по ближайшим обрезающим предкам
@@ -232,8 +239,9 @@ universal links (v1 без APNs, `appLink = false`); вью, камера (на 
   инлайн-вью, когда карточка не целиком во вьюпорте (`isItemFullyVisible` по
   `LazyListLayoutInfo` с учётом `contentPadding` и служебной строки «печатает…») или открыт
   внутриоконный оверлей — ящик, просмотрщик, диалог переименования и любое меню
-  (`ViewSurfaceOverlayTracker`/`TrackViewSurfaceOverlay`); HTML-предпросмотр (этап 2) использует
-  тот же `LocalViewSurfaceHidden`. Скрытие сжимает живой вьюпорт страницы до 0×0 (reflow —
+  (`ViewSurfaceOverlayTracker`/`TrackViewSurfaceOverlay`); открытый в чате HTML-предпросмотр
+  тоже входит в `overlayActive` и скрывает инлайн-канвасы под собой. Скрытие сжимает живой
+  вьюпорт страницы до 0×0 (reflow —
   осознанная цена механизма), поэтому `size-changed` во время скрытия отбрасываются в
   desktop-хосте (`PlatformViewHost.desktop` не форвардит `onResize`, пока
   `LocalViewSurfaceHidden == true`), а сырая запрошенная высота в `InlineViewCard` сохраняется
@@ -279,6 +287,37 @@ universal links (v1 без APNs, `appLink = false`); вью, камера (на 
   нарушении `app()` возвращает ошибку, не поднимая движок; обходного `--no-sandbox` нет ни на
   одной платформе. Публичный API `DesktopCefRuntime` не содержит типов JCEF; `:desktopApp` знает
   только `create`/`shutdown` и `LocalDesktopCefRuntime`.
+- **HTML-предпросмотр.** `htmlPreview = true` только на desktop (`PlatformCapabilities.Desktop`);
+  на Android и iOS `false` — там HTML-файл по-прежнему открывает система. Точка входа —
+  `expect fun PlatformHtmlPreview(file, background, modifier, onFailed)` в
+  `core/views/PlatformHtmlPreview.kt`; desktop-`actual` (`PlatformHtmlPreview.desktop.kt`) берёт
+  `LocalDesktopCefRuntime`, создаёт `DesktopSandboxBrowser` с `scheme = ViewHostAddress.SCHEME`,
+  `host = "preview"`, `policy = ViewCsp.policy(null)` и
+  `navigation = ViewNavigationRule(ownHost = "preview", allowExternalLinks = false)`, стартует
+  `agimateview://preview/document.html` и рисует его через `DesktopCefSurface`. Обёртки,
+  `CefMessageRouter`, моста, внедрённых скриптов и `LocalViewSurfaceHidden` в хосте нет: это один
+  документ — сам файл пользователя. При отсутствии движка, ошибке инициализации/создания
+  браузера или падении renderer'а ровно один раз вызывается `onFailed` (не из композиции; из
+  потока CEF — на UI-поток); пока браузера нет, рисуется фон темы. Одноразовую выдачу держит
+  `DesktopHtmlPreviewResponder`: только `GET` на точный `agimateview://preview/document.html`,
+  файл проверяется fail-closed (обычный, не симлинк, `.html`/`.htm`/`.xhtml`); отсутствующий
+  или неподходящий файл выдачу не расходует; `release()` обнуляет источник и закрывает выдачу
+  навсегда. `Content-Type` — `application/xhtml+xml` для `.xhtml`, иначе `text/html`, без
+  charset (кодировку определяет сам документ), CSP — строгий `ViewCsp.policy(null).header`.
+  Сеть для URL-запросов, навигация, `file://`, диалоги, popup'ы, скачивания, файловый пикер и
+  разрешения отключены тем же `DesktopSandboxBrowser`; инлайн-скрипты и стили самого файла
+  работают. Относительные локальные ресурсы рядом с файлом не подгружаются: в кэше только сам
+  файл. «Открыть в браузере» — явная кнопка `HtmlPreviewOverlay`:
+  `ExternalActions.openHtmlInBrowser` по умолчанию `false` (Android/iOS не трогаются),
+  `DesktopExternalActions` переопределяет и перед
+  `Desktop.browse` проверяет fail-closed, что файл — обычный не-симлинк без execute-бита с
+  расширением `.html`/`.htm`/`.xhtml`, канонический путь внутри `DesktopPaths.cacheDir` без
+  симлинков в предках. Загрузка в кэш с повтором на протухшую подпись и состояние
+  (`HtmlPreviewState`) остаются в существующих `FilesViewModel`/`ChatFileActionsController`;
+  общие `isHtmlFile` и `HtmlPreviewOverlay` живут в `commonMain`. HTML-MIME без HTML-расширения в
+  имени (`text/html` у `index.php` или файла без имени) desktop кэширует как `.html` (`.xhtml`
+  для `application/xhtml+xml`), чтобы ответчик и guard «Открыть в браузере» проверяли тот же тип;
+  неподходящий файл на входе хоста сразу даёт `onFailed` с повтором, а не пустой `403`.
 - **Осознанные заглушки.** `DesktopPushTransport` и `DesktopNotificationPresenter` — пушей на
   desktop нет (`push = false`), пуши на desktop вне объёма. Это отсутствие функции, скрытое
   флагом `PlatformCapabilities`, а не «пока не готово».
@@ -506,6 +545,33 @@ Compose-probe на базе production `PlatformViewHost`/`DesktopCefSurface`/`I
 вьюпорта в этой волне **не выполнен** — экран был заблокирован (`CGSSessionScreenIsLocked=Yes`),
 AWT/CEF-probe не дошёл до композиции; probe-код и процессы удалены, оставшаяся проверка —
 живой GUI-прогон карточки выше вьюпорта/с баннером/resize на разблокированном экране.
+
+**HTML-предпросмотр (macOS arm64, 2026-12-24).** На упакованном приложении, собранном JDK 25
+(`createDistributable`, production-конфиг, реальные данные) проверено: вложение
+`елочный-шар.html` в чате открывается оверлеем с шапкой («назад», имя файла, «Открыть в
+браузере») и отрисованной страницей, inline-скрипт выполняется (снежинки видны); «назад»
+возвращает в чат. Из «Файлов» тот же файл открывается предпросмотром, «назад» возвращает список
+с сохранённым состоянием. В широкой двухпанельной раскладке (окно 1100×760) левая колонка
+контактов видна и не перекрывается оверлеем. «Открыть в браузере» открывает Vivaldi на
+`file:///Users/eugene/Library/Caches/AgiMate/…/елочный-шар.html`. После закрытия предпросмотра в
+`$TMPDIR/agimate-cef-*` нет строк `елочный`, `agimateview` или `document.html`; после закрытия
+окна временный кэш удалён, helper-процессов нет, выход с кодом 0. Временный probe (удалён до
+коммита) поверх production `HtmlPreviewOverlay`/`PlatformHtmlPreview` на вредоносной странице
+подтвердил: inline-скрипт выполняется (`href=agimateview://preview/document.html`);
+fetch/XHR/WebSocket/`<img>` на локальный HTTP/HTTPS-сервер отклонены; `sendBeacon` вернул
+`true`, но соединения не было; сервер принял 0 соединений; `fetch('file:///etc/passwd')`,
+клики по `file://` и внешним ссылкам и
+`location.href` на `https://example.com` не меняют URL — навигация отменена; `alert`
+возвращает управление, `window.open` возвращает `null`; `<a download>` файла не создаёт;
+`<input type="file">` + реальный клик не открывают диалог. Ошибка CEF/`onFailed` живьём не
+воспроизводилась (путь проверен код-ревью и логикой оверлея/хоста; Compose UI-тестов на
+`HtmlPreviewOverlay` и `PlatformHtmlPreview.desktop` нет). **Отдельно:** `./gradlew :desktopApp:run`
+на JBR Android Studio падает при открытии предпросмотра в JOGL/AppKit (`OSXUtil_DestroyNSWindow0`,
+`Must only be used from the main thread`) — та же известная особенность `run`/JBR из Task 9, не
+дефект продукта; на упакованном приложении с JDK 25 краша нет. **Windows x64 и Linux x64
+HTML-предпросмотр — NOT VERIFIED (блокеры приёмки):** открыть HTML из «Файлов» и вложения чата,
+проверить отрисовку и inline-скрипт, блокировку сети/`file://`/диалогов/popup'ов/скачиваний/
+файлового пикера, «Открыть в браузере», возврат и очистку кэша.
 
 Версия одна на Android, desktop и iOS — `agimateVersion` в `gradle.properties` (semver `M.m.p`);
 `settings.gradle.kts` проверяет её до настройки проектов (major/minor ≤ 255 — предел Windows MSI в
@@ -898,10 +964,15 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
   `DesktopSecretCipher`, `DesktopPicker`, `DesktopNetworkMonitor`, `DesktopBrowserLauncher`,
   `LoopbackOAuthRedirectConfig`, `CentrifugeRealtimeTransport`, `DesktopUploadSource`,
   `DesktopCefRuntimeTest`, `DesktopSandboxBrowserTest`, `DesktopViewBridgeTest`,
-  `DesktopViewSchemeHandlerTest`) и `ComposeResourcesSmokeTest`: Compose-ресурсы читаются на
-  desktop-JVM и не читаются в Android-хост-тесте. Общая логика вью (`ViewHostSession`,
-  `ViewHostDocumentResponder`, `ViewCsp`, `ViewSandboxPolicy`, `ViewBridgeCodec`, `ViewProtocol`)
-  проверяется в `commonTest`, то есть в том числе в `desktopTest`.
+  `DesktopViewSchemeHandlerTest`, `DesktopQueryDispatcherTest`, `DesktopHtmlPreviewResponderTest`,
+  `DesktopExternalActionsTest`) и `ComposeResourcesSmokeTest`: Compose-ресурсы читаются на
+  desktop-JVM и не читаются в Android-хост-тесте. Общая логика вью и HTML-предпросмотра
+  (`ViewHostSession`, `ViewHostDocumentResponder`, `ViewCsp`, `ViewSandboxPolicy`,
+  `ViewBridgeCodec`, `ViewProtocol`, `isHtmlFile`/`HtmlPreviewState`, флаги возможностей)
+  проверяется в `commonTest`
+  (`ViewHostDocumentResponderTest`, `ViewHostSessionTest`, `ViewSandboxPolicyTest`,
+  `ViewBridgeCodecTest`, `ViewCspTest`, `ViewSurfaceVisibilityTest`, `InlineViewsTest`,
+  `HtmlPreviewTest`, `PlatformCapabilitiesTest`), то есть в том числе в `desktopTest`.
 - **`shared/src/iosTest/kotlin`** — тесты iOS-цели: `IosTargetTest`, `IosGraphTest`, `IosConfigTest`,
   `IosSettingsStoreTest`, `IosCryptoTest`, `IosSecretCipherTest`, `IosTokenStoreTest`,
   `IosLocaleProviderTest`, `IosPlatformFormattersTest`, `IosNetworkTransitionTest`,
@@ -951,19 +1022,22 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
 
 ## Недоверенный HTML: одна песочница на все поверхности
 
-Модель одна для всех поверхностей с недоверенным HTML (вью MCP — сейчас, HTML-предпросмотр —
-этап 2, план `desktop-html-preview`) и для всех платформ; новый экран или движок не заводит
-своих правил безопасности.
+Модель одна для всех поверхностей с недоверенным HTML (вью MCP и HTML-предпросмотр из «Файлов»
+и вложений чата, планы `desktop-cef-views` и `desktop-html-preview`) и для всех платформ; новый
+экран или движок не заводит своих правил безопасности.
 
 - **Две поверхности — один слой песочницы.** Вью MCP — доверенная обёртка `host.html` +
-  `iframe sandbox="allow-scripts"` + мост `ViewBridgeCodec`. HTML-предпросмотр (этап 2) — один
+  `iframe sandbox="allow-scripts"` + мост `ViewBridgeCodec`. HTML-предпросмотр — один
   документ на `agimateview://preview/document.html`, без обёртки и без моста: нативный канал в
   документ не внедряется. Обе поверхности работают поверх одного нижнего слоя песочницы
   (`DesktopSandboxBrowser` на desktop), а не настраивают браузер сами.
 - **Только общие компоненты.** Адреса и origin — `ViewHostAddress`; одноразовая выдача
-  документов с отказом на повтор — `ViewHostDocumentResponder` (`ViewHostDocumentResponse`);
-  протокол, инлайн-вызовы и порядок ответов — `ViewHostSession`; CSP — `ViewPolicy`/`ViewCsp`;
-  сеть и навигация — `decideViewResourceRequest` и `ViewNavigationRule` (точный origin,
+  документов вью с отказом на повтор — `ViewHostDocumentResponder` (`ViewHostDocumentResponse`);
+  HTML-предпросмотр отдаёт сырой файл через свой маленький `DesktopHtmlPreviewResponder`
+  (`DesktopDocument.FileBytes`, `ViewCsp.policy(null)`, `ViewNavigationRule` с точным хостом
+  `preview`), а не через `ViewHostDocumentResponder`: у него нет обёртки и моста, только байты
+  файла. Протокол, инлайн-вызовы и порядок ответов — `ViewHostSession`; CSP —
+  `ViewPolicy`/`ViewCsp`; сеть и навигация — `decideViewResourceRequest` и `ViewNavigationRule` (точный origin,
   подресурсы, редиректы, главный фрейм и подфрейм); разбор моста —
   `parseViewBridgeEnvelope`/`ViewBridgeCodec`. Платформенные адаптеры
   (`DesktopViewSchemeHandler`, `IosViewSchemeHandler`) только переводят эти ответы в API
@@ -975,10 +1049,11 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
   до разбора типа сообщения. Страница в `iframe` без `allow-same-origin` не достаёт токен
   обёртки и не зовёт нативный мост напрямую.
 - **CSP — только заголовком.** Политика приходит в `Content-Security-Policy` ответа
-  `ViewHostDocumentResponse.Html`; в HTML не встраивается `<meta>`-CSP. Документ вью получает
-  свой заголовок из `ViewPolicy` (наследования от обёртки нет, у обёртки — `viewWrapperCsp`).
-  Заголовок и перехват сети собираются из одного `ViewPolicy`, чтобы разрешённое CSP и
-  разрешённое перехватчиком не разошлись.
+  `ViewHostDocumentResponse.Html` (у HTML-предпросмотра — в `DesktopDocument.FileBytes`); в HTML
+  не встраивается `<meta>`-CSP. Документ вью получает свой заголовок из `ViewPolicy` (наследования
+  от обёртки нет, у обёртки — `viewWrapperCsp`), документ предпросмотра — строгий
+  `ViewCsp.policy(null)`. Заголовок и перехват сети собираются из одного `ViewPolicy`, чтобы
+  разрешённое CSP и разрешённое перехватчиком не разошлись.
 - **Покрытие сети — только URL-запросы.** CSP и `decideViewResourceRequest` ограничивают
   fetch/XHR/WebSocket/подресурсы, но не `RTCPeerConnection` (STUN/TURN/ICE, data channels) и не
   DNS-prefetch: эти каналы остаются вне allow-list на всех платформах (включая Android/iOS) и
@@ -1009,8 +1084,10 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
   `onAfterCreated` + первого показа (`notifySurfaceShown`), так что скрытие до `ready` не
   загружает документ в 0×0; Android/iOS `LocalViewSurfaceHidden` не читают. Скрытие сжимает живой
   вьюпорт CEF до 0×0 (reflow страницы — осознанная цена механизма; альтернатива — рендер OSR в
-  Compose-битмап — отдельный редизайн). HTML-предпросмотр
-  (этап 2) использует тот же сигнал. Чистый предикат, переход и счётчик закрыты
+  Compose-битмап — отдельный редизайн). Открытый в чате HTML-предпросмотр тоже входит в
+  `overlayActive` и тем же сигналом скрывает инлайн-канвасы под собой; сам оверлей предпросмотра
+  рисует `DesktopCefSurface` поверх Compose и в широкой раскладке не перекрывает контакты.
+  Чистый предикат, переход и счётчик закрыты
   `ViewSurfaceVisibilityTest`; resize-гейт desktop-хоста и отложенная загрузка проверены живым
   probe и сохраняют поведение Android/iOS без изменений. Механизм опирается на внутреннее
   поведение Compose 1.13
@@ -1025,24 +1102,30 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
   `--no-sandbox`, потому что upstream JCEF 152 в `Context::Initialize` (`native/context.cpp`)
   жёстко ставит `settings.no_sandbox = true` после чтения Java `CefSettings`, а в Java-API поля
   для переопределения нет (custom-scheme механизм JCEF рассчитан на работу без песочницы).
-  Прикладная песочница вью при этом работает (iframe/CSP/мост/сеть/разрешения). Хелперы в
+  Прикладная песочница вью и HTML-предпросмотра при этом работает (iframe/CSP/мост/сеть/разрешения,
+  для предпросмотра — CSP/сеть/разрешения без обёртки и моста). Хелперы в
   бандле подписаны jcefbuild с hardened runtime и entitlements (`flags=0x10000(runtime)`,
   `TeamIdentifier=LJMR2TQRB5`), но подпись хелперов не включает Chromium-песочницу; сам AgiMate
   не подписан/не нотаризован и не App-Sandboxed, поэтому показатели приложения работают с
-  правами пользователя. Решением 2026-12-24 риск **принят** ради включения вью
-  (`agentViews = true`, `inlineViews = true`); исправление обязательно в будущем и отслеживается
+  правами пользователя. Решением 2026-12-24 риск **принят** ради включения вью и
+  HTML-предпросмотра (`agentViews = true`, `inlineViews = true`, `htmlPreview = true`);
+  исправление обязательно в будущем и отслеживается
   в `docs/roadmap.md` (два патча JCEF: `no_sandbox` и транспорт custom schemes; альтернативы —
   форк/другой движок/системные WebView; чек-лист приёмки macOS/Linux/Windows). При изменении
-  модели угроз флаги нужно снова выключить до исправления. Windows x64 и Linux x64 — тоже
+  модели угроз флаги `agentViews`/`inlineViews`/`htmlPreview` нужно снова выключить до исправления.
+  Windows x64 и Linux x64 — тоже
   **NOT VERIFIED** (ожидается та же проблема JCEF): обязательные проверки (отсутствие
   запрещённых аргументов у хелперов, отсутствие sandbox-ошибок, на Linux root-owned setuid
   `chrome-sandbox` 4755 или user namespaces, `+x`, DEB `Depends`; при невозможности гарантировать
   песочницу — не отключать её) в разделе «Упаковка» README; до проверки на этих ОС включение вью
-  там не считать принятым.
+  и HTML-предпросмотра там не считать принятым.
 - **Явное «Открыть в браузере».** Активное содержимое не уходит в системный браузер само:
-  только явное действие пользователя после fail-closed проверки (файл в кэше, не симлинк,
-  допустимое расширение). Многофайловые локальные HTML-ресурсы не поддерживаются — в кэше
-  только сам файл.
+  только явное действие пользователя после fail-closed проверки
+  `DesktopExternalActions.openHtmlInBrowser` (обычный не-симлинк файл без execute-бита,
+  канонический путь внутри кэша приложения без
+  симлинков в предках, расширение `.html`/`.htm`/`.xhtml`; тест `DesktopExternalActionsTest`).
+  Многофайловые локальные HTML-ресурсы не поддерживаются — в кэше только сам файл; ни
+  предпросмотр, ни браузер не подгружают относительные ресурсы рядом с ним.
 - **Android — осознанное исключение.** Android сохраняет собственный WebView-адаптер с
   фиксированным origin `https://appassets.androidplatform.net`: собственные одноразовая выдача
   и перехват `shouldInterceptRequest`, привязанные к WebView, вместо
@@ -1055,8 +1138,9 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
 Новая поверхность с недоверенным HTML или новая платформа обновляет закрытый список
 `expect/actual` (см. «`expect/actual` — только для `@Composable`-возможностей»), получает тесты
 общей логики в `commonTest` (рядом с `ViewSandboxPolicyTest`, `ViewHostDocumentResponderTest`,
-`ViewHostSessionTest`, `ViewBridgeCodecTest`, `ViewCspTest`) и живую проверку по чек-листу на
-macOS, Windows и Linux. Импорт `org.cef.*` в `commonMain` запрещён `verifyCommonPurity`: движок
+`ViewHostSessionTest`, `ViewBridgeCodecTest`, `ViewCspTest`, `HtmlPreviewTest`,
+`PlatformCapabilitiesTest`) и живую проверку по чек-листу на macOS, Windows и Linux. Импорт
+`org.cef.*` в `commonMain` запрещён `verifyCommonPurity`: движок
 CEF живёт только в `desktopMain`.
 
 ## Чек-лист ревью
