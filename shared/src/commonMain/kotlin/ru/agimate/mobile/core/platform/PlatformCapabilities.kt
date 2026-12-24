@@ -14,6 +14,9 @@ package ru.agimate.mobile.core.platform
  * [twoPane] — платформа показывает на широком окне две колонки: список агентов слева и
  * диалог/экраны справа.
  *
+ * [htmlPreview] — платформа сама показывает HTML-файл из кэша в песочнице приложения; на
+ * Android и iOS файл открывает система.
+ *
  * На iOS провайдерский вход открывается через `ASWebAuthenticationSession`, возврат приходит по
  * схеме `agimate://auth`.
  */
@@ -21,6 +24,7 @@ data class PlatformCapabilities(
     val push: Boolean,
     val agentViews: Boolean,
     val inlineViews: Boolean,
+    val htmlPreview: Boolean,
     val photoCapture: Boolean,
     val filePicker: Boolean,
     val shareSheet: Boolean,
@@ -35,6 +39,7 @@ data class PlatformCapabilities(
             push = true,
             agentViews = true,
             inlineViews = true,
+            htmlPreview = false,
             photoCapture = true,
             filePicker = true,
             shareSheet = true,
@@ -64,11 +69,15 @@ data class PlatformCapabilities(
          * `app.oauth.loopback-redirect-paths` — см. `docs/kmp-architecture.md`).
          *
          * `twoPane = true` включает двухпанельную раскладку на широком окне.
+         *
+         * `htmlPreview = false`: HTML-предпросмотр на CEF включается отдельным шагом вместе с
+         * подключением desktop-хоста предпросмотра.
          */
         val Desktop = PlatformCapabilities(
             push = false,
             agentViews = true,
             inlineViews = true,
+            htmlPreview = false,
             photoCapture = false,
             filePicker = true,
             shareSheet = false,
@@ -84,6 +93,7 @@ data class PlatformCapabilities(
             push = false,
             agentViews = true,
             inlineViews = true,
+            htmlPreview = false,
             photoCapture = true,
             filePicker = true,
             shareSheet = true,

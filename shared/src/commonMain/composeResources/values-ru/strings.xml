@@ -341,6 +341,11 @@
     <string name="chat_view_waiting">Ждём результат…</string>
     <string name="chat_view_unavailable">Вью больше недоступна</string>
 
+    <!-- HTML-предпросмотр -->
+    <string name="html_preview_open_browser">Открыть в браузере</string>
+    <string name="html_preview_render_error">Не удалось показать файл</string>
+    <string name="html_preview_browser_failed">Не удалось открыть файл в браузере</string>
+
     <plurals name="chat_more_starters">
         <item quantity="one">Ещё %1$d подсказка</item>
         <item quantity="few">Ещё %1$d подсказки</item>

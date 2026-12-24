@@ -354,6 +354,11 @@
     <string name="chat_view_waiting">Waiting for the result…</string>
     <string name="chat_view_unavailable">This view is no longer available</string>
 
+    <!-- HTML-предпросмотр -->
+    <string name="html_preview_open_browser">Open in browser</string>
+    <string name="html_preview_render_error">Could not display the file</string>
+    <string name="html_preview_browser_failed">Could not open the file in the browser</string>
+
     <plurals name="chat_more_starters">
         <item quantity="one">%1$d more suggestion</item>
         <item quantity="other">%1$d more suggestions</item>

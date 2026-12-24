@@ -40,6 +40,7 @@ class IosConfigTest {
                 push = false,
                 agentViews = true,
                 inlineViews = true,
+                htmlPreview = false,
                 photoCapture = true,
                 filePicker = true,
                 shareSheet = true,
