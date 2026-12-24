@@ -207,6 +207,11 @@ On Linux, JDK 25 `jpackage` derives the DEB `Depends` from the bundled ELF files
 loads dynamically can be added with `-PagimateDebExtraDepends="pkg1,pkg2"` (comma-separated;
 passed to `jpackage --linux-package-deps pkg1,pkg2`). This is unverified on Linux here.
 
+On Linux, sign-in and external links open through `xdg-open`, then `gio open`, with
+`java.awt.Desktop` as the fallback (`DesktopSystemOpener`), because `Desktop.browse` fails on
+some desktop environments; file open/share and "Open in browser" use the same opener. The
+`xdg-utils` (or `libglib2.0-bin` for `gio`) package should be installed on the target machine.
+
 **Renderer sandbox acceptance on Linux and Windows** is still **NOT VERIFIED** and remains an
 acceptance blocker — the flags are enabled in code, but views on those targets are not accepted
 until these checks run; see also `docs/roadmap.md`:

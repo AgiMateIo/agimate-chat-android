@@ -5,7 +5,6 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import ru.agimate.mobile.core.files.DesktopCachedFile
-import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
@@ -17,7 +16,8 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission
 
 /**
- * Постоянная desktop-реализация [ExternalActions] на AWT `Desktop` и системном буфере обмена.
+ * Постоянная desktop-реализация [ExternalActions] на [DesktopSystemOpener] и системном буфере
+ * обмена AWT.
  *
  * `copyText` и `shareText` работают с системным буфером: отдельного share-листа на desktop нет
  * (`PlatformCapabilities.Desktop.shareSheet = false`), поэтому «поделиться» текстом — это копия.
@@ -55,15 +55,13 @@ class DesktopExternalActions @Inject constructor(
 
     override suspend fun openUrl(url: String): Boolean {
         if (!isSafeHttpsUrl(url)) return false
-        return runCatching {
-            Desktop.getDesktop().browse(URI(url))
-        }.isSuccess
+        return DesktopSystemOpener.browse(URI(url))
     }
 
     override suspend fun openFile(file: CachedFile, mime: String?) {
         val cached = file as? DesktopCachedFile ?: return
         if (!isSafeToOpen(cached.file, mime)) return
-        runCatching { Desktop.getDesktop().open(cached.file) }
+        DesktopSystemOpener.open(cached.file)
     }
 
     override suspend fun shareFile(file: CachedFile, mime: String?) {
@@ -71,13 +69,13 @@ class DesktopExternalActions @Inject constructor(
         val path = cached.file.toPath()
         if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return
         val parent = cached.file.parentFile ?: return
-        runCatching { Desktop.getDesktop().open(parent) }
+        DesktopSystemOpener.open(parent)
     }
 
     override suspend fun openHtmlInBrowser(file: CachedFile, mime: String?): Boolean {
         val cached = file as? DesktopCachedFile ?: return false
         if (!isHtmlFileAllowedToOpen(cached.file)) return false
-        return runCatching { Desktop.getDesktop().browse(cached.file.toURI()) }.isSuccess
+        return DesktopSystemOpener.browse(cached.file.toURI())
     }
 
     // ---------------------------------------------------------------- проверка файла

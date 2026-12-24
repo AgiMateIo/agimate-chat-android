@@ -4,12 +4,12 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.awt.Desktop
 import java.net.URI
 import java.net.URLDecoder
 
 /**
- * Desktop-реализация [BrowserLauncher] через `java.awt.Desktop`.
+ * Desktop-реализация [BrowserLauncher] через [DesktopSystemOpener] (на Linux — `xdg-open`/`gio open`
+ * с запасным `java.awt.Desktop`, на macOS и Windows — `java.awt.Desktop`).
  *
  * Адрес проверяется [isSafeWebUrl]: `http` разрешает только dev-конфиг с `allowOriginOverride`,
  * остальные пропускают лишь `https`. Дополнительно отклоняются адреса, у которых в query есть
@@ -25,9 +25,7 @@ class DesktopBrowserLauncher @Inject constructor(
     override suspend fun open(url: String, toolbarColor: Int, darkToolbarColor: Int): Boolean {
         if (!isSafeWebUrl(url, allowInsecure = config.allowOriginOverride)) return false
         if (hasCustomSchemeRedirect(url)) return false
-        return runCatching {
-            Desktop.getDesktop().browse(URI(url))
-        }.isSuccess
+        return DesktopSystemOpener.browse(URI(url))
     }
 }
 
