@@ -155,8 +155,10 @@ renderer sandbox: выключить `agentViews`/`inlineViews`/`htmlPreview`.
   неверный бандл не прошёл проверку.
 - **`$TMPDIR` и временные файлы JCEF на Linux/Windows**: обход склейки разделителя в
   `util_posix.cpp` JCEF 152 (потеря custom scheme при `TMPDIR` без завершающего `/`) уже
-  встроен: `prepareJcefTempDirForLinux` до инициализации CEF выставляет `TMPDIR` со слешем
-  через `setenv`; остаётся проверить на Linux пути с пробелами/не-ASCII, права на
+  встроен: `prepareJcefTempDirForLinux` до инициализации CEF выставляет `TMPDIR` на приватный
+  `0700`-каталог процесса (`agimate-cef-*`) со слешем через `setenv`, который же служит
+  `root_cache_path` и удаляется при остановке; общий `/tmp` не используется (CWE-377).
+  Остаётся проверить на Linux пути с пробелами/не-ASCII, права на
   `$TMPDIR/jcef-p<pid>_scheme.tmp` и временный `agimate-cef-*`, а для Windows — пути с
   пробелами/кириллицей в `%TEMP%`.
 

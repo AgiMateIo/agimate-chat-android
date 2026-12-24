@@ -187,6 +187,11 @@ class DesktopCefRuntime private constructor(
         val schemeRegistered = AtomicBoolean(false)
         var builtApp: CefApp? = null
         val result = try {
+            // На Linux до инициализации CEF: JCEF 152 теряет custom scheme, если TMPDIR без слеша;
+            // используются приватные 0700-каталог и кэш процесса, а не общий /tmp.
+            check(prepareJcefTempDirForLinux(dir.absolutePath)) {
+                "Не удалось выставить TMPDIR для CEF на Linux"
+            }
             val cefApp = buildApp(dir, schemeRegistered)
             builtApp = cefApp
             // build() только создаёт CefApp в состоянии NEW; N_Initialize запускается первым
@@ -368,13 +373,7 @@ class DesktopCefRuntime private constructor(
         fun create(
             logger: Logger,
             onBeforeTerminate: () -> Boolean = { false },
-        ): DesktopCefRuntime {
-            // На Linux до инициализации CEF: JCEF 152 теряет custom scheme, если TMPDIR без слеша.
-            if (!prepareJcefTempDirForLinux()) {
-                logger.warn(TAG, "Не удалось выставить TMPDIR со слешем для JCEF")
-            }
-            return DesktopCefRuntime(logger, onBeforeTerminate)
-        }
+        ): DesktopCefRuntime = DesktopCefRuntime(logger, onBeforeTerminate)
 
         private const val TAG = "DesktopCef"
         private const val CACHE_DIR_PREFIX = "agimate-cef-"

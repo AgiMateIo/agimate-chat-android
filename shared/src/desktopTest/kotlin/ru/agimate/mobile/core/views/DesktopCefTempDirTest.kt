@@ -8,22 +8,18 @@ import kotlin.test.assertTrue
 class DesktopCefTempDirTest {
 
     @Test
-    fun `normalized temp dir always ends with slash`() {
-        assertEquals("/tmp/", normalizedJcefTempDir(null))
-        assertEquals("/tmp/", normalizedJcefTempDir(""))
-        assertEquals("/tmp/", normalizedJcefTempDir("   "))
-        assertEquals("/tmp/", normalizedJcefTempDir("/tmp"))
-        assertEquals("/tmp/", normalizedJcefTempDir("/tmp/"))
-        assertEquals("/var/tmp/", normalizedJcefTempDir("/var/tmp"))
-        assertEquals("/home/user/My Temp/", normalizedJcefTempDir("/home/user/My Temp"))
+    fun `temp dir always ends with slash`() {
+        assertEquals("/tmp/agimate-cef-1/", withTrailingSlash("/tmp/agimate-cef-1"))
+        assertEquals("/tmp/agimate-cef-1/", withTrailingSlash("/tmp/agimate-cef-1/"))
+        assertEquals("/home/user/My Temp/", withTrailingSlash("/home/user/My Temp"))
     }
 
     @Test
     fun `non linux leaves environment untouched`() {
         val calls = mutableListOf<Pair<String, String>>()
         val result = prepareJcefTempDirForLinux(
+            tempDir = "/tmp/agimate-cef-1",
             osName = "Mac OS X",
-            current = "/tmp",
             setEnv = { name, value -> calls += name to value; true },
         )
         assertTrue(result)
@@ -31,46 +27,34 @@ class DesktopCefTempDirTest {
     }
 
     @Test
-    fun `linux appends slash through setenv when missing`() {
+    fun `linux sets TMPDIR to private process dir with trailing slash`() {
         val calls = mutableListOf<Pair<String, String>>()
         val result = prepareJcefTempDirForLinux(
+            tempDir = "/tmp/agimate-cef-1",
             osName = "Linux",
-            current = "/tmp",
             setEnv = { name, value -> calls += name to value; true },
         )
         assertTrue(result)
-        assertEquals(listOf("TMPDIR" to "/tmp/"), calls)
+        assertEquals(listOf("TMPDIR" to "/tmp/agimate-cef-1/"), calls)
     }
 
     @Test
-    fun `linux defaults to tmp with slash when TMPDIR is unset`() {
+    fun `linux keeps existing trailing slash`() {
         val calls = mutableListOf<Pair<String, String>>()
         val result = prepareJcefTempDirForLinux(
+            tempDir = "/tmp/agimate-cef-1/",
             osName = "Linux",
-            current = null,
             setEnv = { name, value -> calls += name to value; true },
         )
         assertTrue(result)
-        assertEquals(listOf("TMPDIR" to "/tmp/"), calls)
-    }
-
-    @Test
-    fun `linux keeps already normalized TMPDIR without calling setenv`() {
-        val calls = mutableListOf<Pair<String, String>>()
-        val result = prepareJcefTempDirForLinux(
-            osName = "Linux",
-            current = "/tmp/",
-            setEnv = { name, value -> calls += name to value; true },
-        )
-        assertTrue(result)
-        assertTrue(calls.isEmpty())
+        assertEquals(listOf("TMPDIR" to "/tmp/agimate-cef-1/"), calls)
     }
 
     @Test
     fun `linux reports setenv failure`() {
         val result = prepareJcefTempDirForLinux(
+            tempDir = "/tmp/agimate-cef-1",
             osName = "Linux",
-            current = "/tmp",
             setEnv = { _, _ -> false },
         )
         assertFalse(result)
