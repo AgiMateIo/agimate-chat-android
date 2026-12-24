@@ -545,7 +545,7 @@ tasks.matching { it.name.startsWith("compileKotlinIos") }.configureEach {
 }
 
 /**
- * Запрещает платформенные импорты и скрытые JVM/Android-вызовы в commonMain.
+ * Запрещает платформенные импорты и скрытые JVM/Android/CEF-вызовы в commonMain.
  *
  * `coil3.*` разрешён: Coil 3 — мультиплатформенная библиотека (`coil-compose`,
  * `coil-network-ktor3`). `synchronized(lock)` не запрещается строкой: в commonMain это
@@ -557,7 +557,7 @@ val verifyCommonPurity by tasks.registering {
     val commonDir = layout.projectDirectory.dir("src/commonMain/kotlin").asFile
     doLast {
         val forbiddenImports = Regex(
-            """^import\s+(android\.|androidx\.activity\.|androidx\.browser\.|androidx\.webkit\.|androidx\.compose\.material\.icons\.|java\.|javax\.|okhttp3\.|retrofit2\.|io\.github\.centrifugal\.|ru\.rustore\.|com\.google\.|org\.json\.|ru\.agimate\.mobile(\.shared)?\.(R|BuildConfig))""",
+            """^import\s+(android\.|androidx\.activity\.|androidx\.browser\.|androidx\.webkit\.|androidx\.compose\.material\.icons\.|java\.|javax\.|okhttp3\.|retrofit2\.|io\.github\.centrifugal\.|ru\.rustore\.|com\.google\.|org\.json\.|org\.cef\.|ru\.agimate\.mobile(\.shared)?\.(R|BuildConfig))""",
             RegexOption.MULTILINE,
         )
         val forbiddenCalls = listOf(
@@ -568,11 +568,13 @@ val verifyCommonPurity by tasks.registering {
             "String.format(",
         )
         // Регулярки ловят вызовы без импорта: полностью квалифицированные `android.*`, `java.*`,
-        // `javax.*` (но не `androidx.*`: после `android` обязан идти точка) и любые пробелы перед
-        // скобкой у `System.currentTimeMillis`.
+        // `javax.*` (но не `androidx.*`: после `android` обязан идти точка), `org.cef.*` (включая
+        // классы в корне пакета вроде `org.cef.CefApp`) и любые пробелы перед скобкой у
+        // `System.currentTimeMillis`.
         val forbiddenCallPatterns = listOf(
             Regex("""System\.currentTimeMillis\s*\("""),
             Regex("""\b(?:android|java|javax)\.[a-z]"""),
+            Regex("""\borg\.cef\.[A-Za-z]"""),
         )
         val violations = commonDir.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }

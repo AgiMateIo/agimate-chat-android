@@ -526,8 +526,9 @@ dev-конфигу); `NSAllowsArbitraryLoads` не включается; пуш�
 
 В `commonMain` запрещены импорты `android.*`, `androidx.activity.*`, `androidx.browser.*`,
 `androidx.webkit.*`, `androidx.compose.material.icons.*`, `java.*`, `javax.*`, `okhttp3.*`,
-`retrofit2.*`, `io.github.centrifugal.*`, `ru.rustore.*`, `com.google.*`, `org.json.*`, а также
-`R` и `BuildConfig`. `coil3.*` разрешён: Coil 3 — мультиплатформенная библиотека. Вместо JVM-API —
+`retrofit2.*`, `io.github.centrifugal.*`, `ru.rustore.*`, `com.google.*`, `org.json.*`,
+`org.cef.*`, а также `R` и `BuildConfig`. `coil3.*` разрешён: Coil 3 — мультиплатформенная
+библиотека. Вместо JVM-API —
 общие: `kotlin.time.Instant` (не `java.time.Instant`), `kotlin.uuid.Uuid` (не `java.util.UUID`),
 `okio` для потоков и байтов, `kotlinx.datetime` для дат, `kotlinx.atomicfu` для синхронных
 блокировок. Всё iOS-специфичное (`platform.*`, `Foundation`, `UIKit`, `Security`, `WebKit`,
@@ -536,7 +537,8 @@ dev-конфигу); `NSAllowsArbitraryLoads` не включается; пуш�
 
 Тот же шаг ловит скрытые платформенные вызовы, которых не видно по импортам: запрещены
 `System.currentTimeMillis()`, `LocalContext`, `LocalConfiguration`, `LocalActivity`,
-`androidx.activity.compose.BackHandler` и `String.format(`. Скан идёт по представлению
+`androidx.activity.compose.BackHandler`, `String.format(` и полностью квалифицированные
+`org.cef.*` (как и `android.*`/`java.*`/`javax.*`). Скан идёт по представлению
 исходника, где комментарии (включая вложенные блочные `/* /* */ */`) и содержимое обычных, raw-
 и символьных литералов заменены пробелами с сохранением переводов строк: упоминание в KDoc или
 `val msg = "LocalContext"` не срабатывает, а `Local/*x*/Context` не склеивается в запрещённый
@@ -829,12 +831,71 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
 реализуйте его на всех платформах; если функции на платформе нет — спрячьте её флагом
 `PlatformCapabilities`, а не проверкой ОС.
 
+## Недоверенный HTML: одна песочница на все поверхности
+
+Модель одна для всех поверхностей с недоверенным HTML (вью MCP — сейчас, HTML-предпросмотр —
+этап 2, план `desktop-html-preview`) и для всех платформ; новый экран или движок не заводит
+своих правил безопасности.
+
+- **Две поверхности — один слой песочницы.** Вью MCP — доверенная обёртка `host.html` +
+  `iframe sandbox="allow-scripts"` + мост `ViewBridgeCodec`. HTML-предпросмотр (этап 2) — один
+  документ на `agimateview://preview/document.html`, без обёртки и без моста: нативный канал в
+  документ не внедряется. Обе поверхности работают поверх одного нижнего слоя песочницы
+  (`DesktopSandboxBrowser` на desktop), а не настраивают браузер сами.
+- **Только общие компоненты.** Адреса и origin — `ViewHostAddress`; одноразовая выдача
+  документов с отказом на повтор — `ViewHostDocumentResponder` (`ViewHostDocumentResponse`);
+  протокол, инлайн-вызовы и порядок ответов — `ViewHostSession`; CSP — `ViewPolicy`/`ViewCsp`;
+  сеть и навигация — `decideViewResourceRequest` и `ViewNavigationRule` (точный origin,
+  подресурсы, редиректы, главный фрейм и подфрейм); разбор моста —
+  `parseViewBridgeEnvelope`/`ViewBridgeCodec`. Платформенные адаптеры
+  (`DesktopViewSchemeHandler`, `IosViewSchemeHandler`) только переводят эти ответы в API
+  движка. Никаких самостоятельных `startsWith` и раздельных allow-list: новый мост, схема или
+  домен добавляется только в эти общие компоненты в `commonMain`.
+- **Доверие только обёртке и точному origin.** Мост принимает сообщения только из главного
+  фрейма обёртки на точном origin: iOS и desktop проверяют главный фрейм и origin
+  (`allowedIosViewMessage`, `allowedDesktopViewMessage`), а токен — `parseViewBridgeEnvelope`
+  до разбора типа сообщения. Страница в `iframe` без `allow-same-origin` не достаёт токен
+  обёртки и не зовёт нативный мост напрямую.
+- **CSP — только заголовком.** Политика приходит в `Content-Security-Policy` ответа
+  `ViewHostDocumentResponse.Html`; в HTML не встраивается `<meta>`-CSP. Документ вью получает
+  свой заголовок из `ViewPolicy` (наследования от обёртки нет, у обёртки — `viewWrapperCsp`).
+  Заголовок и перехват сети собираются из одного `ViewPolicy`, чтобы разрешённое CSP и
+  разрешённое перехватчиком не разошлись.
+- **Недоверенный HTML не сохраняет состояние.** Движок работает с неперсистентным
+  `root_cache_path` во временном каталоге процесса (чистится в `shutdown()`), а каждый браузер
+  создаётся в изолированном `CefRequestContext.createContext(handler)`; в `onAfterCreated` до
+  первой загрузки выставляются `BLOCK`-настройки разрешений. JS-диалоги, popup'ы, скачивания,
+  файловый диалог, контекстное меню и внешние протоколы отклоняются. Профиль и кэш экземпляра
+  не переживают его закрытие и не переносятся на другой экземпляр.
+- **Поверх Compose.** Heavyweight-канвас CEF рисуется поверх Compose, поэтому под
+  Compose-оверлеем (HTML-предпросмотр) инлайн-вью скрываются общим сигналом
+  `LocalViewSurfaceHidden`, а не остаются под ним.
+- **Явное «Открыть в браузере».** Активное содержимое не уходит в системный браузер само:
+  только явное действие пользователя после fail-closed проверки (файл в кэше, не симлинк,
+  допустимое расширение). Многофайловые локальные HTML-ресурсы не поддерживаются — в кэше
+  только сам файл.
+- **Android — осознанное исключение.** Android сохраняет собственный WebView-адаптер с
+  фиксированным origin `https://appassets.androidplatform.net`: собственные одноразовая выдача
+  и перехват `shouldInterceptRequest`, привязанные к WebView, вместо
+  `ViewHostDocumentResponder`/`ViewNavigationRule`/`decideViewResourceRequest`; сеть
+  ограничивает CSP из общего `ViewPolicy` (подробнее — в разделе «Desktop»). Общие
+  `ViewHostSession` и `viewWrapperCsp` он использует, поведение закрыто `ViewWrapperTest` и
+  общими тестами песочницы. Исключение зафиксировано здесь; новые платформы и desktop обязаны
+  использовать общие политики, а не заводить вторую копию.
+
+Новая поверхность с недоверенным HTML или новая платформа обновляет закрытый список
+`expect/actual` (см. «`expect/actual` — только для `@Composable`-возможностей»), получает тесты
+общей логики в `commonTest` (рядом с `ViewSandboxPolicyTest`, `ViewHostDocumentResponderTest`,
+`ViewHostSessionTest`, `ViewBridgeCodecTest`, `ViewCspTest`) и живую проверку по чек-листу на
+macOS, Windows и Linux. Импорт `org.cef.*` в `commonMain` запрещён `verifyCommonPurity`: движок
+CEF живёт только в `desktopMain`.
+
 ## Чек-лист ревью
 
 - [ ] `./gradlew :shared:verifyCommonPurity` зелёный: в `commonMain` нет `android.*`,
       `androidx.activity.*`, `androidx.browser.*`, `androidx.webkit.*`,
       `androidx.compose.material.icons.*`, `java.*`, `javax.*`, `okhttp3.*`, `retrofit2.*`,
-      `centrifugal`, `rustore`, `org.json`, `R`, `BuildConfig`, `LocalContext`,
+      `centrifugal`, `rustore`, `org.json`, `org.cef.*`, `R`, `BuildConfig`, `LocalContext`,
       `LocalConfiguration`, `LocalActivity`, `System.currentTimeMillis()`, `String.format(`.
 - [ ] `./gradlew :shared:verifyLayering` зелёный: импорты не нарушают таблицу направлений
       (см. «Границы пакетов и verifyLayering»), мёртвых записей в `layeringAllowlist` нет; новая
@@ -858,6 +919,9 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
 - [ ] Тест лежит в правильном наборе: `commonTest` — общая логика, `androidHostTest` — только
       Android-хост, `desktopTest` — только desktop, `iosTest` — только iOS, `androidTest` — живое
       устройство.
+- [ ] Новая поверхность с недоверенным HTML или новая платформа не обходит общие компоненты
+      песочницы (см. «Недоверенный HTML: одна песочница на все поверхности»); тесты общей
+      логики в `commonTest`, живая проверка на macOS/Windows/Linux.
 - [ ] Проверки проходят: `:shared:verifyCommonPurity`, `:shared:verifyLayering`,
       `:shared:compileKotlinDesktop`,
       `:shared:desktopTest`, `:shared:testAndroidHostTest`, `:desktopApp:compileKotlin`,
