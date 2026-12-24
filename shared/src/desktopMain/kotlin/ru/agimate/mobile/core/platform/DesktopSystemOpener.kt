@@ -49,7 +49,8 @@ internal object DesktopSystemOpener {
         desktop()
         true
     } catch (throwable: Throwable) {
-        logger.warn(TAG, "java.awt.Desktop не смог открыть объект", throwable)
+        // Исключение Desktop может содержать URI/путь в сообщении, поэтому печатаем только класс.
+        logger.warn(TAG, "java.awt.Desktop не смог открыть объект: ${throwable::class.simpleName}")
         false
     }
 
@@ -77,7 +78,9 @@ internal object DesktopSystemOpener {
             exit == 0
         }
     } catch (throwable: Throwable) {
-        logger.warn(TAG, "Не удалось запустить ${command.first()}", throwable)
+        // Исключение ProcessBuilder содержит аргументы команды (URL/путь), поэтому логируем
+        // только имя исполняемого файла и класс ошибки.
+        logger.warn(TAG, "Не удалось запустить ${command.first()}: ${throwable::class.simpleName}")
         false
     }
 }
