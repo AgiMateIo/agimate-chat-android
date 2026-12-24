@@ -119,10 +119,7 @@ class DesktopCefRuntimeTest {
         assertTrue(DesktopCefRuntime.CEF_ARGS.isNotEmpty())
         // Без --no-first-run Chromium 152 на Linux завершается с кодом 28 (EULA refused).
         assertTrue("--no-first-run" in DesktopCefRuntime.CEF_ARGS)
-        assertEquals(
-            listOf("--ozone-platform=x11", "--use-gl=angle", "--use-angle=swiftshader-webgl"),
-            DesktopCefRuntime.LINUX_CEF_ARGS,
-        )
+        assertEquals(listOf("--ozone-platform=x11"), DesktopCefRuntime.LINUX_CEF_ARGS)
         assertNull(sandboxArgumentsFailure(DesktopCefRuntime.CEF_ARGS + DesktopCefRuntime.LINUX_CEF_ARGS))
         assertEquals(
             listOf("--no-sandbox", "--disable-gpu-sandbox", "--single-process"),

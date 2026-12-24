@@ -387,15 +387,13 @@ class DesktopCefRuntime private constructor(
          * Linux-переключатели Chromium для JCEF OSR.
          *
          * AWT/JOGL-канвас на Linux работает через X11/XWayland, поэтому Chromium принудительно
-         * переводится на X11. Аппаратный ANGLE (gl-egl/GLX) на части драйверов роняет GPU или
-         * renderer процесс (`TS_PROCESS_CRASHED`, SIGSEGV 139); `swiftshader-webgl` переводит
-         * композитор в программный режим (SwiftShader только для WebGL), так что вью и
-         * HTML-предпросмотр не зависят от драйвера OpenGL.
+         * переводится на X11. Программный композитинг (`--use-gl=angle --use-angle=swiftshader-webgl`)
+         * сюда не входит: краш renderer-процесса (`TS_PROCESS_CRASHED`) был следствием потери
+         * custom scheme из-за `TMPDIR` без слеша, а не драйвера OpenGL; с этими флагами
+         * текст во вью не рисуется.
          */
         internal val LINUX_CEF_ARGS: List<String> = listOf(
             "--ozone-platform=x11",
-            "--use-gl=angle",
-            "--use-angle=swiftshader-webgl",
         )
 
         /**
