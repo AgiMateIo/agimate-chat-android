@@ -115,7 +115,7 @@ internal class IosViewHostController(
         scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]),
     )
 
-    private val schemeResponder = IosViewSchemeResponder(
+    private val schemeResponder = ViewHostDocumentResponder(
         wrapper = { wrapperHtml },
         view = { viewHtml },
         policy = { policy },

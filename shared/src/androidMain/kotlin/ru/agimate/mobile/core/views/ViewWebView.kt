@@ -29,11 +29,10 @@ private val LOCAL_SCHEMES = setOf("data", "blob", "about")
 
 /**
  * Политика обёртки. Наследования из неё в вью нет: документ по `src` — отдельный origin, и
- * `Content-Security-Policy` вью приходит своим заголовком.
+ * `Content-Security-Policy` вью приходит своим заголовком. Строка общая с iOS и desktop, а
+ * origin вью на Android свой — `appassets.androidplatform.net`.
  */
-internal const val WRAPPER_CSP =
-    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
-        "frame-src https://appassets.androidplatform.net"
+internal val WRAPPER_CSP = viewWrapperCsp(ViewWrapper.ORIGIN)
 
 /**
  * Единственная точка настройки WebView, который показывает вью.
