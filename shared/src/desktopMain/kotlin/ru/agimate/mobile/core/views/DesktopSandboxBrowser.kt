@@ -11,6 +11,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.cef.CefApp
 import org.cef.CefClient
@@ -127,6 +130,20 @@ internal class DesktopSandboxBrowser(
 
     /** Цвет фона поверхности до первого кадра страницы. */
     val background: Color get() = config.background
+
+    /**
+     * Браузер создан (`onAfterCreated`) и настройки песочницы применены.
+     *
+     * [component] нельзя монтировать в UI раньше этого сигнала: в JCEF 152 `createImmediately()`
+     * на macOS ставит создание браузера задачей CEF UI-потока, а первый же `paint` GLCanvas видит
+     * `isPending_ == false` и запускает второе создание — рождаются два нативных браузера, один из
+     * которых не закрывается и не даёт CEF корректно завершиться. Поэтому поверхность ждёт
+     * [ready], а не показывает компонент сразу.
+     */
+    private val readyState = MutableStateFlow(false)
+
+    /** Только для чтения: меняется движком при `onAfterCreated`, читается Compose-поверхностью. */
+    val ready: StateFlow<Boolean> = readyState.asStateFlow()
 
     /** OSR-браузер JCEF (`CefBrowserOsr`), созданный в конструкторе. */
     val browser: CefBrowser
@@ -256,6 +273,7 @@ internal class DesktopSandboxBrowser(
             created = true
             pendingUrl.also { pendingUrl = null }
         }
+        readyState.value = true
         if (url != null) load(url)
     }
 

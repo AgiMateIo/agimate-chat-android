@@ -26,8 +26,9 @@ iosApp                оболочка iOS: Xcode-проект, SwiftUI-шелл
     │                 rememberFilePicker/PhotoPicker/NotificationPermission/SaveGate
 :shared desktopMain   постоянные реализации: каталоги и безопасность файлов, настройки, шифр на
     │                 файле ключа, файловый кэш и загрузки, браузер, внешние действия, опрос сети,
-    │                 HTTP-движок, loopback OAuth, пикеры; заглушки push/вью; actual тех же
-    │                 UI-возможностей
+    │                 HTTP-движок, loopback OAuth, пикеры; CEF-хост вью (DesktopCefRuntime,
+    │                 DesktopSandboxBrowser, DesktopViewSession, DesktopViewSchemeHandler);
+    │                 заглушки push; actual тех же UI-возможностей
 :shared iosMain       постоянные реализации: NSUserDefaults-suite, Keychain и CommonCrypto, файлы в
     │                 кэше/Documents/Photos, пикеры, внешние действия, Darwin HTTP, ASWebAuthenticationSession
     │                 OAuth, WKWebView-хост вью, NWPathMonitor, форматтеры/локаль; заглушки push;
@@ -91,11 +92,11 @@ DTO и оркестрацию из `data` (перенос `PushSubscriptions` в
 объявляет все возможности включёнными (кроме `blurEffects` ниже Android 12 — там размытие
 заменяется более широким пятном, — и `twoPane = false`: две колонки на широком окне есть только
 на desktop). Desktop объявляет:
-`agentViews = false`, `inlineViews = false`, `push = false`, `photoCapture = false`,
+`agentViews = true`, `inlineViews = true`, `push = false`, `photoCapture = false`,
 `filePicker = true`, `shareSheet = false`, `appLink = false`, `clipboard = true`,
-`browserAuth = true`, `blurEffects = true`, `twoPane = true`. Поэтому на desktop скрыты
-вью-пространство (пункт меню, маршруты и экраны вью, inline-карточки — от сводки вызова
-инструмента остаётся только она),
+`browserAuth = true`, `blurEffects = true`, `twoPane = true`. Поэтому на desktop доступны
+вью-пространство (пункт меню, маршруты и экраны вью), full-screen вью и inline-карточки в чате
+(движок CEF поставляется внутри приложения — см. «Desktop» ниже), но скрыты
 разрешения/настройки пушей и съёмка камерой; share-sheet заменяется копией в буфер; вход и
 привязка через провайдера доступны — браузер открывается системный (`Desktop.browse`), а возврат
 идёт на loopback `127.0.0.1` (подробнее ниже). iOS объявляет:
@@ -199,11 +200,42 @@ universal links (v1 без APNs, `appLink = false`); вью, камера (на 
   через `kotlin.srcDir` к `androidMain` и `desktopMain`: Kotlin не поддерживает общий source set
   JVM+Android, поэтому каталог компилируется дважды. На Android и desktop это один и тот же
   транспорт.
+- **Вью (CEF).** `PlatformViewHost.desktop.kt` — `actual` с `rememberPlatformViewAvailable() = true`:
+  шаблон `host.html` читается общим `loadViewHostTemplate()`, движок берётся из
+  `LocalDesktopCefRuntime`, сеанс создаётся в `LaunchedEffect` и освобождается в
+  `DisposableEffect`; отсутствие движка, ошибка его инициализации или создания сеанса и падение
+  renderer'а ровно один раз сообщаются в `onRendererGone`, экран показывает ошибку/повтор. Нижний
+  слой песочницы — `DesktopSandboxBrowser`: изолированный `CefRequestContext` на браузер,
+  per-browser `CefRequestHandler.getResourceRequestHandler(...).getResourceHandler(...)` для схемы
+  `agimateview`, перехват навигации/сети по общим правилам, запрет JS-диалогов, popup'ов,
+  скачиваний, файлового пикера, контекстного меню, внешних протоколов и BLOCK-настройки разрешений
+  в `onAfterCreated` до первой загрузки, неперсистентный `root_cache_path` во временном каталоге
+  процесса с очисткой при `shutdown()`, OSR через JOGL `GLCanvas` в `SwingPanel`. Поверх него
+  работают тонкие сеансы: `DesktopViewSession` (обёртка, `iframe sandbox="allow-scripts"`, мост
+  `CefMessageRouter` с `__agimateHostPost`/`__agimateHostReceive`, `ViewHostSession`) и будущий
+  сеанс HTML-предпросмотра (этап 2); `DesktopCefSurface` монтирует GLCanvas только после
+  `onAfterCreated` (`ready`), иначе первый `paint` до завершения создания в JCEF 152 запускает
+  второй нативный браузер. `DesktopViewSchemeHandler` — адаптер общего
+  `ViewHostDocumentResponder`; `DesktopViewBridge`/`allowedDesktopViewMessage` проверяют главный
+  фрейм, точный origin `agimateview://views` и токен до `parseViewBridgeEnvelope`. Общие части в
+  `commonMain`: `ViewHostAddress`/`viewWrapperCsp`, `ViewHostDocumentResponder`, `ViewHostSession`
+  (протокол, вызовы, доставка данных инлайн-вызова и порядок ответов на ссылки),
+  `ViewSandboxPolicy` (`ViewNavigationRule` используют iOS и desktop, `decideViewResourceRequest` —
+  перехват подресурсов desktop; iOS ограничивает сеть CSP), `ViewBridgeCodec`; их
+  используют iOS и desktop, а Android делит `ViewHostSession` и `viewWrapperCsp`. **Исключение
+  Android:** он оставляет собственный WebView-адаптер с фиксированным origin
+  `https://appassets.androidplatform.net` и перехватом, жёстко привязанным к WebView, и не
+  делегирует навигацию/сетевую политику общим `ViewNavigationRule`/`decideViewResourceRequest`
+  (отличие зафиксировано здесь; новые платформы обязаны использовать общие политики, а не заводить
+  третью копию). `DesktopCefRuntime` владеет единственным `CefApp`: инициализация ленивая (первый
+  `app()`), с `setSkipInstallation(true)` на распакованном бандле, отключёнными background
+  networking/spellcheck/autofill/component updates/DevTools и регистрацией схемы в
+  `onRegisterCustomSchemes`; `shutdown()` идемпотентен и чистит временный кэш. Публичный API
+  `DesktopCefRuntime` не содержит типов JCEF; `:desktopApp` знает только `create`/`shutdown` и
+  `LocalDesktopCefRuntime`.
 - **Осознанные заглушки.** `DesktopPushTransport` и `DesktopNotificationPresenter` — пушей на
-  desktop нет (`push = false`), пуши на desktop вне объёма. `PlatformViewHost.desktop.kt` — пустой
-  `Box` и `rememberPlatformViewAvailable() = false`: движка вью на desktop нет (`agentViews = false`,
-  `inlineViews = false`), выбор движка (CEF и т.п.) — отдельный дизайн. Это отсутствие функции,
-  скрытое флагом `PlatformCapabilities`, а не «пока не готово».
+  desktop нет (`push = false`), пуши на desktop вне объёма. Это отсутствие функции, скрытое
+  флагом `PlatformCapabilities`, а не «пока не готово».
 
 #### Вход через провайдера на desktop: loopback
 
@@ -274,6 +306,88 @@ loopback-путь настраивается отдельным свойство
 своей ОС: `./gradlew :desktopApp:packageDmg` (macOS), `:desktopApp:packageMsi` (Windows),
 `:desktopApp:packageDeb` (Linux); быстрый образ без пакета — `./gradlew :desktopApp:createDistributable`.
 Пакеты неподписанные и без нотаризации — подпись и нотаризация отдельная задача.
+
+**Бандл CEF в установщике.** Задача `:desktopApp:extractCefBundle` (`CefBundleExtractor`)
+распаковывает `.tar.gz` из нативного артефакта `me.friwi:jcef-natives-<платформа>` выбранного по
+ОС/архитектуре сборки (macOS arm64/x64, Windows x64, Linux x64; других нет — ошибка конфигурации)
+в `build/cefAppResources/common/cef`, проверяет `build_meta.json` на совпадение `release_tag` с
+`jcefNativesTag` и `platform`, создаёт `install.lock` и сохраняет биты исполнения. Compose кладёт
+`common/*` в ресурсы приложения; в `.app` это единый `installDir`
+`AgiMate.app/Contents/app/resources/cef` (framework, helper'ы `jcef Helper*.app`, `libjcef.dylib`,
+`build_meta.json`, `install.lock`). `CefInitializer` строит от этого каталога
+`--framework-dir-path`/`--browser-subprocess-path`, поэтому бандл остаётся единым каталогом; для
+будущей подписи macOS `Contents/Frameworks` — отдельное решение (собственная инициализация
+`CefApp` с явными путями), а не перенос файлов вслепую. Компиляция jpackage-копии ресурсов теряет
+`+x` у helper'ов (Chromium падает с launch failed), поэтому хук `restoreExecutableBits` после
+`createDistributableImpl`/`createReleaseDistributableImpl` зеркалирует права из распакованного
+бандла в app image. Нативный jar исключён из `runtimeClasspath` `:desktopApp` — иначе ~140 МБ
+tar.gz дублируются рядом с распакованным бандлом; `DesktopCefRuntime` вызывает
+`CefAppBuilder.setSkipInstallation(true)`, работает с read-only ресурсами и ничего не скачивает в
+сеть. `jvmArgs` дополнены платформенными `--add-opens`/`--add-exports` для JCEF/JOGL
+(`sun.lwawt*` на macOS, `sun.awt.windows` на Windows, `sun.awt.X11` на Linux, плюс `java.desktop`
+/`java.base` для OSR); модули runtime-образа проверяются на упакованном приложении. Временный
+`root_cache_path` Chromium живёт в отдельном каталоге процесса и удаляется в
+`DesktopCefRuntime.shutdown()`; `Cmd+Q`/AppleScript `quit` на macOS перехватываются в штатный
+`exitApplication` (см. ниже), поэтому очистка выполняется и при этих способах выхода.
+
+**Лицензии в поставке.** `desktopApp/licenses/CEF-LICENSE.txt` (BSD-тексты CEF/JCEF и Chromium) и
+`desktopApp/licenses/THIRD-PARTY-NOTICES.txt` (Apache-2.0 `jcefmaven`, уведомления JOGL/GlueGen из
+бандла) задача `syncAppLicenses` кладёт в ресурсы приложения `resources/licenses`; «О программе» в
+приложении пока нет, поэтому источник правды — эти файлы (на macOS
+`AgiMate.app/Contents/app/resources/licenses`). Бандл также сохраняет свои `LICENSE.txt`,
+`jogl.LICENSE.txt`, `gluegen.LICENSE.txt` в `resources/cef/`.
+
+**Платформы и системные зависимости.** macOS: DMG неподписанный, локальный запуск на машине сборки
+обязателен; замер на macOS arm64 (1.1.4) — DMG 244,6 МБ (+156 МБ к базовым 77 МБ), app image
+476 MiB (+330 МБ к базовым 146 МБ). Холодный старт до окна без открытия вью: 2,5 с онлайн и
+0,97 с повторный; на
+read-only DMG офлайн — 4,4 с первый запуск и 0,9 с повторный (для сравнения спайк базовой сборки
+1,94 с); CEF инициализируется только при первом открытии вью (до этого нет ни helper-процессов,
+ни временного `agimate-cef-*`). Read-only DMG офлайн, ленивая инициализация, реальный список вью и
+открытие вью `ui://time/settings` из упакованного приложения проверены на macOS arm64. **Windows
+x64** (MSI с DLL/helper'ами из бандла, запуск без сети и WebView2, `sun.awt.windows`, GUI-чек-лист)
+и **Linux x64** (DEB, бит исполнения helper'ов, `sun.awt.X11`, софтверный GL/JOGL, GUI-чек-лист) в
+этой среде **NOT VERIFIED — блокеры приёмки**, а не «пройдено». JDK 25 `jpackage` для DEB сам
+вычисляет `Depends` через `ldd` + `dpkg -S` по всем ELF образа приложения, включая `libcef.so` и
+helper'ы; пакеты для библиотек, которые Chromium загружает через `dlopen`, можно добавить свойством
+`-PagimateDebExtraDepends="pkg1,pkg2"` (comma-separated; передаётся в `jpackage` двумя
+аргументами `--linux-package-deps pkg1,pkg2`). На
+Linux это не проверялось; сборке DEB нужны `dpkg`, `dpkg-deb`, `fakeroot` и `ldd` на машине сборки.
+
+**Живая проверка macOS и известные ограничения.** На macOS arm64 (1.1.4) на упакованном
+приложении (production `MainKt`) проверены: запуск с read-only DMG офлайн, ленивая инициализация
+CEF (до открытия вью нет helper-процессов и временного `agimate-cef-*`), реальный список вью и
+открытие вью «Время» (`ui://time/settings`) с полной отрисовкой, а также закрытие окна, `Cmd+Q`
+и AppleScript `quit` — exit 0 за ~0,4–1,0 с с удалением кэша и без helper-процессов. Остальной
+чек-лист проверялся временными probe'ами (в коммит не входят, `mainClass` временно подменялся,
+файлы и скрипты удалены): Compose-probe поверх production `PlatformViewHost`/
+`DesktopViewSession`/`host.html` с тестовой страницей проверил инлайн-вью в `LazyColumn` и
+полноэкранную вью (переход закрывает старый сеанс и создаёт новый), тул `tools/call`,
+`ui/initialize`/`ping`/`ui/open-link`, `tool-input`/`tool-result`, resize (ширина канваса
+872→752, страница получает `resize`), скролл `LazyColumn` и колесо над вью, HiDPI
+(`devicePixelRatio=2`, CSS px = AWT point), фокус, латинский ввод, Backspace и стрелки,
+CSP-запрет сети и разрешённый `https`-origin, alert/confirm/prompt, popup, download, файловый
+пикер, недоступность токена обёртки из iframe и отказ прямого вызова моста, `onRendererGone`
+ровно один раз при отсутствии/ошибке движка и при убитом renderer'е; отдельный внутренний probe
+поверх production `DesktopSandboxBrowser`/`ViewHostDocumentResponder`/`CefMessageRouter` проверил
+`403` после release и одноразовую выдачу, `onQuery` на AppKit Thread с `isMain`/url и доставкой
+onSuccess/onFailure, BLOCK-разрешения камеры/микрофона/геолокации/уведомлений/буфера, отсутствие
+данных вью в кэше Chromium и изоляцию контекстов. Полный чек-лист через штатный UI-поток
+(инлайн-карточка и тулы из реальной переписки) не прогонялся. **Не пройдено на macOS:** ввод
+не-ASCII символов (кириллицы) в поле вью не доходит до страницы — JCEF 17e805a в
+`CefBrowser_N.cpp` на macOS маппит `keyChar` через `GetMacKeyCodeFromChar` и отбрасывает `-1`
+для не-ASCII; латиница/Backspace/стрелки работают. Это ограничение закреплённой сборки JCEF,
+исправление — обновление JCEF отдельным релизным шагом (см. результат спайка). Синтетический
+`Cmd+A` в probe не сработал как выделение (реальные шорткаты не проверены). Выход на macOS
+исправлен в Task 7: `DesktopCefRuntime` получает `onBeforeTerminate`, который для `Cmd+Q`
+(JCEF-перехват в обход AWT) возвращает `true` и направляет выход в Compose `exitApplication`, а
+`Desktop QuitHandler` делает то же для AppleScript `quit` с `cancelQuit()` (AppleScript получает
+`-128 User canceled`, потому что системный quit отменяется до штатного выхода). Причина прежнего
+зависания `Cmd+Q` была двойной: JCEF звал `onBeforeTerminate` и без перехвата гасил CEF на EDT, а
+первый `paint` GLCanvas до `onAfterCreated` в закреплённом JCEF 152 иногда создавал второй
+нативный браузер, который не закрывался и мешал `CefApp.dispose()` завершиться;
+`DesktopCefSurface` теперь монтирует канвас только после `ready` (`onAfterCreated`), и
+стресс-прогон `Cmd+Q` с открытой вью проходит без дублей и хвостов.
 
 Версия одна на Android, desktop и iOS — `agimateVersion` в `gradle.properties` (semver `M.m.p`);
 `settings.gradle.kts` проверяет её до настройки проектов (major/minor ≤ 255 — предел Windows MSI в
@@ -346,18 +460,20 @@ share-sheet, `QLPreviewController` для открытия файла, `UIApplic
 **Вью.** `PlatformViewHost.ios.kt` строит `IosViewHostController` поверх `WKWebView` (в
 `UIKitView`, `key(controller)`), шаблон `host.html` читается асинхронно из общего ресурса
 `composeResources/files/views/host.html` (`loadViewHostTemplate`), а не из строки в платформе.
-Собственная схема `agimateview://views` (`host.html` и `page.html`, origin сверяется равенством,
-без поддоменов) обслуживается `WKURLSchemeHandler`: `IosViewSchemeHandler` отдаёт
-`NSHTTPURLResponse` с заголовком `Content-Security-Policy` (`WRAPPER_CSP` для обёртки,
-`ViewCsp.policy`/`ViewPolicy` для страницы) и `Cache-Control: no-store`, обёртку и страницу — по
-одному разу на экземпляр, остальное — `403`; отсутствующий документ одноразовую выдачу не сжигает.
-`WKWebsiteDataStore.nonPersistentDataStore()` не персистит данные сайта. Мост — общий
-`ViewBridgeCodec` (`parseViewBridgeEnvelope`/`encodeViewBridgeRpc`, экранирование JS-литерала):
-только `hello`/`rpc` с верным токеном экземпляра из main-frame и точного origin; навигация наружу
-только `https` через `onOpenLink`, окна/алерты/файловые пикеры JS подавлены (`WKUIDelegate`);
-`rememberPlatformViewAvailable() = true`. `IosViewSchemeResponder`, `IosViewBridge` и
-`decideIosNavigation` покрыты `iosTest`; enforcement CSP и inline-скриптов на кастомной схеме
-проверен живьём в симуляторе (strict 0/0, разрешённые origin 4/4, чужие 0/0).
+Адреса и политика обёртки — общие `ViewHostAddress`/`viewWrapperCsp`, сборка — общий
+`buildViewWrapper`. Собственная схема `agimateview://views` (`host.html` и `page.html`, origin
+сверяется равенством, без поддоменов) обслуживается `WKURLSchemeHandler`: `IosViewSchemeHandler`
+— тонкий адаптер общего `ViewHostDocumentResponder` (одноразовая выдача, `403` после повтора и
+после release, `Content-Type`, `Content-Security-Policy` и `Cache-Control: no-store` заголовками).
+`WKWebsiteDataStore.nonPersistentDataStore()` не персистит данные сайта. Навигация идёт через
+общий `ViewNavigationRule` (свои документы разрешены, внешний `https` главного фрейма уходит в
+`onOpenLink`, остальное отменяется); мост — `IosViewBridge` поверх общего `parseViewBridgeEnvelope`
+и `encodeViewBridgeRpc`: только `hello`/`rpc` с верным токеном экземпляра из main-frame и точного
+origin, окна/алерты/файловые пикеры JS подавлены (`WKUIDelegate`), протокол, вызовы и доставка
+данных инлайн-вызова — общий `ViewHostSession`; `rememberPlatformViewAvailable() = true`.
+`IosViewBridgeTest` и `IosViewHostControllerReleaseTest` покрывают адаптер в `iosTest`, общая
+логика responder/сессии/политики — в `commonTest`; enforcement CSP и inline-скриптов на
+кастомной схеме проверен живьём в симуляторе (strict 0/0, разрешённые origin 4/4, чужие 0/0).
 
 **Вход через провайдера.** `IosSchemeOAuthRedirectConfig` делегирует `IosOAuthCoordinator`:
 `openRound()` возвращает `AuthConfig.schemeRedirect` (`agimate://auth`), `callbacks` — поток URL из
@@ -660,17 +776,19 @@ Darwin, `ktor-client-darwin`), в тестах — `MockEngine` (`mockClient` в
 - **`shared/src/desktopTest/kotlin`** — тесты только desktop-цели, включая desktop-реализации
   (`DesktopPaths`, `DesktopFileSecurity`, `DesktopFileStore`, `DesktopSettingsStore`,
   `DesktopSecretCipher`, `DesktopPicker`, `DesktopNetworkMonitor`, `DesktopBrowserLauncher`,
-  `LoopbackOAuthRedirectConfig`, `CentrifugeRealtimeTransport`, `DesktopUploadSource`) и
-  `ComposeResourcesSmokeTest`: Compose-ресурсы читаются на desktop-JVM и не читаются в
-  Android-хост-тесте.
+  `LoopbackOAuthRedirectConfig`, `CentrifugeRealtimeTransport`, `DesktopUploadSource`,
+  `DesktopCefRuntimeTest`, `DesktopSandboxBrowserTest`, `DesktopViewBridgeTest`,
+  `DesktopViewSchemeHandlerTest`) и `ComposeResourcesSmokeTest`: Compose-ресурсы читаются на
+  desktop-JVM и не читаются в Android-хост-тесте. Общая логика вью (`ViewHostSession`,
+  `ViewHostDocumentResponder`, `ViewCsp`, `ViewSandboxPolicy`, `ViewBridgeCodec`, `ViewProtocol`)
+  проверяется в `commonTest`, то есть в том числе в `desktopTest`.
 - **`shared/src/iosTest/kotlin`** — тесты iOS-цели: `IosTargetTest`, `IosGraphTest`, `IosConfigTest`,
   `IosSettingsStoreTest`, `IosCryptoTest`, `IosSecretCipherTest`, `IosTokenStoreTest`,
   `IosLocaleProviderTest`, `IosPlatformFormattersTest`, `IosNetworkTransitionTest`,
   `IosPickerSourcesTest`, `IosFileStoreTest`, `IosUploadSourceTest`,
   `IosBrowserLauncherTest`, `IosOAuthCoordinatorTest`, `IosViewBridgeTest`,
-  `IosViewSchemeResponderTest`, `IosViewHostControllerReleaseTest`, `IosViewNavigatorTest`,
-  `IosRealtimeTransportTest`. `commonTest` там тоже исполняется; в `iosTest` один `@Ignore`
-  (реальный Keychain требует app-bundle с подписью).
+  `IosViewHostControllerReleaseTest`, `IosRealtimeTransportTest`. `commonTest` там тоже исполняется;
+  в `iosTest` один `@Ignore` (реальный Keychain требует app-bundle с подписью).
 - **`androidApp/src/androidTest/java`** — инструментальные тесты на устройстве/эмуляторе (живой
   WebView); компилируются задачей `:androidApp:compileDevDebugAndroidTestKotlin`.
 

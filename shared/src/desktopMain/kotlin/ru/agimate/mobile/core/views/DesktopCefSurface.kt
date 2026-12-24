@@ -1,7 +1,10 @@
 package ru.agimate.mobile.core.views
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
 import java.awt.event.MouseAdapter
@@ -19,19 +22,24 @@ import java.awt.event.MouseEvent
  * поверх него нельзя полагаться на clip/оверлей Compose, а `compose.interop.blending` с JOGL даёт
  * чёрные артефакты (см. результаты спайка). Раскладку задаёт экран, а на время Compose-оверлея
  * канвас скрывается через [LocalViewSurfaceHidden].
+ *
+ * До [DesktopSandboxBrowser.ready] канвас не монтируется: первый `paint` до завершения
+ * `onAfterCreated` в JCEF 152 запускает второе создание нативного браузера (см. KDoc `ready`).
+ * Видимость выставляется до добавления канваса в иерархию (`factory`) и при обновлениях
+ * (`update`), поэтому при уже открытом оверлее [LocalViewSurfaceHidden] канвас не мигнёт.
  */
 @Composable
 internal fun DesktopCefSurface(
     browser: DesktopSandboxBrowser,
     modifier: Modifier = Modifier,
 ) {
-    val component = browser.component
-    val hidden = LocalViewSurfaceHidden.current
-    DisposableEffect(component, hidden) {
-        val wasVisible = component.isVisible
-        component.isVisible = !hidden
-        onDispose { component.isVisible = wasVisible }
+    val ready by browser.ready.collectAsState()
+    if (!ready) {
+        Box(modifier)
+        return
     }
+    val component = browser.component
+    val visible = !LocalViewSurfaceHidden.current
     DisposableEffect(component) {
         val focusOnClick = object : MouseAdapter() {
             override fun mousePressed(e: MouseEvent) {
@@ -43,6 +51,9 @@ internal fun DesktopCefSurface(
     }
     SwingPanel(
         modifier = modifier,
-        factory = { component },
+        factory = {
+            component.also { it.isVisible = visible }
+        },
+        update = { it.isVisible = visible },
     )
 }

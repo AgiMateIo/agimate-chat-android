@@ -1,8 +1,8 @@
 package ru.agimate.mobile.core.platform
 
 /**
- * Что умеет платформа. Код проверяет объявленную возможность, а не платформу:
- * desktop скроет вью-пространство и пуши флагами, а не проверкой ОС.
+ * Что умеет платформа. Код проверяет объявленную возможность, а не платформу: например,
+ * desktop скрывает пуши и съёмку камерой флагами, а не проверкой ОС.
  *
  * `browserAuth` — провайдерский вход открывает системный браузер, а возврат идёт через
  * платформенный redirect URI. На Android это App Link/схема, на desktop — loopback `127.0.0.1`
@@ -46,8 +46,9 @@ data class PlatformCapabilities(
         )
 
         /**
-         * Возможности desktop: файлы выбираются системным `JFileChooser`; камера, share-sheet,
-         * вью и пуши отсутствуют.
+         * Возможности desktop: файлы выбираются системным `JFileChooser`, пространство вью и
+         * инлайн-вью показываются встроенным CEF/Chromium с тем же контрактом песочницы, что на
+         * Android и iOS; камера, share-sheet и пуши отсутствуют.
          *
          * `browserAuth = true`: провайдерский вход открывает системный браузер, а возврат приходит
          * на временный loopback-listener `127.0.0.1` (бэкенду нужен путь в
@@ -57,8 +58,8 @@ data class PlatformCapabilities(
          */
         val Desktop = PlatformCapabilities(
             push = false,
-            agentViews = false,
-            inlineViews = false,
+            agentViews = true,
+            inlineViews = true,
             photoCapture = false,
             filePicker = true,
             shareSheet = false,

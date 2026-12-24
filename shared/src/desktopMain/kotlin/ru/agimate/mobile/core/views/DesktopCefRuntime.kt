@@ -40,8 +40,16 @@ val LocalDesktopCefRuntime = staticCompositionLocalOf<DesktopCefRuntime?> { null
  * `INITIALIZED` или не зарегистрировал свою схему; успех и ошибка кэшируются, чтобы повторный
  * показ вью не зацикливал инициализацию. [shutdown] освобождает [CefApp] ровно один раз и удаляет
  * временный `root_cache_path` процесса.
+ *
+ * [onBeforeTerminate] — системное завершение приложения (на macOS `Cmd+Q`): JCEF зовёт его на EDT
+ * до собственной остановки. `true` означает «приложение само завершит процесс штатным
+ * [shutdown]» и отменяет стандартный `dispose()` JCEF; `false` оставляет стандартное поведение.
+ * Так `Cmd+Q` проходит тот же путь очистки, что и закрытие окна.
  */
-class DesktopCefRuntime private constructor(internal val logger: Logger) {
+class DesktopCefRuntime private constructor(
+    internal val logger: Logger,
+    private val onBeforeTerminate: () -> Boolean = { false },
+) {
 
     /** Одиночный запуск инициализации: параллельные запросы ждут один результат. */
     private val mutex = Mutex()
@@ -167,6 +175,8 @@ class DesktopCefRuntime private constructor(internal val logger: Logger) {
                 override fun onRegisterCustomSchemes(registrar: CefSchemeRegistrar) {
                     registerViewScheme(registrar, schemeRegistered)
                 }
+
+                override fun onBeforeTerminate(): Boolean = this@DesktopCefRuntime.onBeforeTerminate()
             })
         }
         return builder.build()
@@ -215,8 +225,9 @@ class DesktopCefRuntime private constructor(internal val logger: Logger) {
      * Гасит [CefApp] и ждёт фактической остановки CEF перед удалением каталога кэша.
      *
      * `CefApp.dispose()` сам асинхронный: окончательный `N_Shutdown` выполняется позже (на EDT и
-     * на главном потоке macOS), поэтому перед удалением ждём состояния `TERMINATED` с пределом —
-     * на Windows Chromium ещё держит файлы кэша, а удалять каталог из-под него нельзя. На EDT
+     * на главном потоке macOS), поэтому перед удалением ждём состояния `TERMINATED` с пределом 5 с —
+     * на Windows Chromium ещё держит файлы кэша, а удалять каталог из-под него нельзя; при активной
+     * вью остановка нагруженных helper-процессов иногда занимает больше 2 с. На EDT
      * ждать нельзя (остановка CEF на части ОС сама идёт через EDT), поэтому там уборка уходит в
      * отдельный фоновый поток.
      */
@@ -263,11 +274,14 @@ class DesktopCefRuntime private constructor(internal val logger: Logger) {
 
     companion object {
         /** Фабрика без CEF-типов в сигнатуре: `:desktopApp` создаёт runtime не зная о JCEF. */
-        fun create(logger: Logger): DesktopCefRuntime = DesktopCefRuntime(logger)
+        fun create(
+            logger: Logger,
+            onBeforeTerminate: () -> Boolean = { false },
+        ): DesktopCefRuntime = DesktopCefRuntime(logger, onBeforeTerminate)
 
         private const val TAG = "DesktopCef"
         private const val CACHE_DIR_PREFIX = "agimate-cef-"
-        private const val SHUTDOWN_WAIT_SECONDS = 2L
+        private const val SHUTDOWN_WAIT_SECONDS = 5L
         private const val SHUTDOWN_POLL_MILLIS = 10L
         private const val CLEANUP_THREAD_NAME = "cef-cache-cleanup"
 

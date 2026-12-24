@@ -3,6 +3,7 @@ import java.io.InputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipFile
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJvmToolOperationTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 /**
@@ -308,8 +309,41 @@ val extractCefBundle by tasks.registering {
     }
 }
 
+// Лицензии CEF/Chromium/JOGL/GlueGen и jcefmaven лежат в поставке рядом с бандлом
+// (`$APPDIR/resources/licenses`); «О программе» в приложении нет, поэтому файлы доступны
+// напрямую в ресурсах установленного приложения.
+val syncAppLicenses by tasks.registering(Sync::class) {
+    group = "build"
+    description = "Кладёт тексты лицензий сторонних компонентов в ресурсы desktop-приложения"
+    from(layout.projectDirectory.dir("licenses")) {
+        include("*.txt")
+    }
+    into(cefAppResourcesDir.map { it.dir("common/licenses") })
+}
+
 tasks.matching { it.name == "prepareAppResources" || it.name == "prepareReleaseAppResources" }.configureEach {
-    dependsOn(extractCefBundle)
+    dependsOn(extractCefBundle, syncAppLicenses)
+}
+
+// JDK 25 jpackage для DEB сам вычисляет Depends из ELF-зависимостей образа приложения
+// (ldd + dpkg -S), включая libcef.so и helper'ы из resources/cef. Chromium часть библиотек
+// (NSS, GBM, звук, шрифты) загружает через dlopen, и они могут не попасть в DT_NEEDED;
+// дополнительные пакеты можно дописать свойством `-PagimateDebExtraDepends="pkg1, pkg2"` —
+// jpackage JDK 25 принимает их через `--linux-package-deps <pkg1,pkg2>`: опция и значение идут
+// двумя аргументами, а значение без пробелов (`Arguments.toCLIOption` не разбирает `=`, а
+// `CommandLine.Tokenizer` режет неэкранированные пробелы).
+val extraDebDepends = (providers.gradleProperty("agimateDebExtraDepends").orNull ?: "")
+    .split(',')
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }
+if (extraDebDepends.isNotEmpty()) {
+    val deps = extraDebDepends.joinToString(",")
+    tasks.matching { it.name == "packageDeb" }.configureEach {
+        (this as AbstractJvmToolOperationTask).freeArgs.apply {
+            add("--linux-package-deps")
+            add(deps)
+        }
+    }
 }
 
 // jpackage-копия app image теряет биты исполнения helper'ов CEF (см. restoreExecutableBits).
@@ -325,6 +359,10 @@ tasks.matching { it.name == "createDistributableImpl" || it.name == "createRelea
 compose.desktop {
     application {
         mainClass = "ru.agimate.mobile.desktop.MainKt"
+        // jpackage есть только у полного JDK 25. Если Gradle-демон запущен на образе без него
+        // (например, JBR Android Studio), путь к JDK 25 передаётся свойством
+        // `-PagimateJdkHome=/path/to/jdk-25`; по умолчанию используется java.home демона.
+        providers.gradleProperty("agimateJdkHome").orNull?.let { javaHome = it }
         // JDK 25 предупреждает о restricted/terminally deprecated методах:
         // Skiko грузит нативную библиотеку через System.load, а protobuf-javalite из
         // centrifuge-java зовёт sun.misc.Unsafe::arrayBaseOffset. Флаги глушат шум;

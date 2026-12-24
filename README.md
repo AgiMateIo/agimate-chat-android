@@ -41,11 +41,18 @@ The Compose UI, view models and navigation live in `shared/src/commonMain/kotlin
 Android, desktop and iOS from the same code. `desktopApp` is a thin JVM entry point that opens a
 window with `:shared`. The desktop implementations in `shared/src/desktopMain/kotlin` are
 permanent: the app supports password sign-in and provider sign-in, chat, files, the system file
-picker, realtime over Centrifuge and settings (theme and language, including back to the system
-language, and the server address). Push
-notifications, the views space, inline views and camera capture are not available; they are hidden
-through `PlatformCapabilities.Desktop` flags (`push = false`, `agentViews = false`,
-`inlineViews = false`, `photoCapture = false`, `shareSheet = false`).
+picker, realtime over Centrifuge, agent views (the views space, full-screen views and inline
+views in chat) and settings (theme and language, including back to the system language, and the
+server address). Views are rendered by Chromium Embedded Framework (CEF 152 / Chromium 152)
+shipped inside the app — there is no engine download at start-up, and CEF initializes lazily on
+the first view. The sandbox contract is the same as on Android and iOS: one-shot document
+delivery over the `agimateview` scheme, CSP in the response header, `iframe sandbox="allow-scripts"`,
+a bridge accepted only from the wrapper's main frame with its per-instance token, a separate
+non-persistent request context, no network beyond the page's allow-list, and no dialogs, popups,
+downloads, file pickers or device permissions. Push notifications, camera capture and the share
+sheet are not available; they are hidden through `PlatformCapabilities.Desktop` flags
+(`push = false`, `agentViews = true`, `inlineViews = true`, `photoCapture = false`,
+`shareSheet = false`).
 
 Desktop data lives in the OS locations: on macOS `~/Library/Application Support/AgiMate`,
 `~/Library/Caches/AgiMate` and `~/Downloads/AgiMate`; on Linux `$XDG_DATA_HOME/agimate` (or
@@ -79,7 +86,8 @@ but the field is highlighted and the warning under it says traffic is unencrypte
 #### Packaging
 
 Packages are built on their own OS only and are unsigned: signing and notarization are a separate
-task.
+task (Gatekeeper on another Mac is not part of this release, though the package launches on the
+build machine).
 
 ```
 ./gradlew :desktopApp:createDistributable  # runnable app image, no installer
@@ -87,6 +95,42 @@ task.
 ./gradlew :desktopApp:packageMsi           # Windows
 ./gradlew :desktopApp:packageDeb           # Linux
 ```
+
+`jpackage` is part of a full JDK 25. If the Gradle daemon runs on a JDK image without it (for example
+the JBR bundled with Android Studio), point the build at a JDK 25 with
+`-PagimateJdkHome=/path/to/jdk-25`.
+
+The native CEF bundle for the build OS/architecture is unpacked at build time into
+`build/cefAppResources/common/cef` (validating `build_meta.json` against the pinned JCEF tag and
+platform and creating `install.lock`) and shipped in the app resources at `resources/cef`. The
+native JCEF jar is excluded from the package so the 140 MB tar.gz is not duplicated. The runtime
+calls `setSkipInstallation(true)` and works from read-only resources, so the packaged app starts
+offline without unpacking or downloading CEF. On macOS the bundle is at
+`AgiMate.app/Contents/app/resources/cef`; the layout stays a single `installDir` (signing the
+nested helpers in place or moving them to `Contents/Frameworks` is a separate release decision,
+see `docs/kmp-architecture.md`).
+
+Acceptance targets are macOS arm64, Windows x64 and Linux x64 (Windows ARM64 and Linux ARM are
+not built; macOS x64 has a build path but is not an acceptance target). JCEF OSR renders through
+JOGL/OpenGL, so an OpenGL-capable system is required; software GL on Linux is not yet verified.
+On macOS arm64 (1.1.4) the DMG is 244.6 MB (233 MiB) and the app image 476 MiB — about 156 MB
+more for the DMG and 330 MB more for the app image than the build without CEF (77 MB DMG,
+146 MB app). Cold start to the window without opening
+a view took 2.5 s online and 0.97 s warm (4.4 s first / 0.9 s second from a read-only DMG offline);
+CEF initializes only when a view opens. **Windows x64 and Linux x64 packages have not yet been
+built and run in this environment and remain acceptance blockers**; on macOS, typing Cyrillic
+inside a view is not delivered by the pinned JCEF build — see `docs/kmp-architecture.md`.
+
+On Linux, JDK 25 `jpackage` derives the DEB `Depends` from the bundled ELF files
+(`ldd` + `dpkg -S`), including `libcef.so` and its helper processes; libraries that Chromium
+loads dynamically can be added with `-PagimateDebExtraDepends="pkg1,pkg2"` (comma-separated;
+passed to `jpackage --linux-package-deps pkg1,pkg2`). This is unverified on Linux here.
+
+License texts for the view engine ship in the app resources under `resources/licenses`:
+`CEF-LICENSE.txt` (CEF, JCEF and Chromium BSD texts) and `THIRD-PARTY-NOTICES.txt` (jcefmaven
+Apache 2.0, JOGL and GlueGen notices). On macOS they are at
+`AgiMate.app/Contents/app/resources/licenses`. There is no About screen yet, so those files are
+the license source of truth.
 
 macOS `jpackage` rejects an app version whose first number is 0, so earlier `0.x` releases built the
 DMG and its `CFBundle` version as `1.0.0` while the app, Android and `BuildInfo` version stayed
