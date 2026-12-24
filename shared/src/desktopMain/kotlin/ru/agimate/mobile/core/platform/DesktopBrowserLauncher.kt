@@ -21,11 +21,22 @@ import java.net.URLDecoder
 @ContributesBinding(AppScope::class)
 class DesktopBrowserLauncher @Inject constructor(
     private val config: AppConfig,
+    private val logger: Logger,
 ) : BrowserLauncher {
     override suspend fun open(url: String, toolbarColor: Int, darkToolbarColor: Int): Boolean {
-        if (!isSafeWebUrl(url, allowInsecure = config.allowOriginOverride)) return false
-        if (hasCustomSchemeRedirect(url)) return false
+        if (!isSafeWebUrl(url, allowInsecure = config.allowOriginOverride)) {
+            logger.warn(TAG, "Адрес входа отклонён проверкой схемы")
+            return false
+        }
+        if (hasCustomSchemeRedirect(url)) {
+            logger.warn(TAG, "Адрес входа отклонён: redirect на agimate://")
+            return false
+        }
         return DesktopSystemOpener.browse(URI(url))
+    }
+
+    private companion object {
+        const val TAG = "DesktopBrowser"
     }
 }
 

@@ -18,7 +18,9 @@ import kotlinx.coroutines.withContext
  * остаётся запасным путём; на macOS и Windows используется только `Desktop`.
  */
 internal object DesktopSystemOpener {
+    private const val TAG = "DesktopOpen"
     private const val COMMAND_TIMEOUT_SECONDS = 3L
+    private val logger = DesktopLogger()
 
     suspend fun browse(uri: URI): Boolean = open(
         desktop = { Desktop.getDesktop().browse(uri) },
@@ -38,9 +40,17 @@ internal object DesktopSystemOpener {
     ): Boolean = withContext(Dispatchers.IO) {
         if (isLinux) {
             if (linuxCommands.any(runCommand)) return@withContext true
-            return@withContext runCatching(desktop).isSuccess
+            return@withContext runDesktop(desktop)
         }
-        runCatching(desktop).isSuccess
+        runDesktop(desktop)
+    }
+
+    private fun runDesktop(desktop: () -> Unit): Boolean = try {
+        desktop()
+        true
+    } catch (throwable: Throwable) {
+        logger.warn(TAG, "java.awt.Desktop не смог открыть объект", throwable)
+        false
     }
 
     private fun linuxOpenCommands(target: String): List<List<String>> = listOf(
@@ -51,7 +61,7 @@ internal object DesktopSystemOpener {
     internal fun isLinuxOs(): Boolean =
         System.getProperty("os.name").lowercase().contains("linux")
 
-    internal fun runCommand(command: List<String>): Boolean = runCatching {
+    internal fun runCommand(command: List<String>): Boolean = try {
         val process = ProcessBuilder(command)
             .redirectInput(ProcessBuilder.Redirect.DISCARD)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
@@ -62,7 +72,12 @@ internal object DesktopSystemOpener {
         if (!process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
             true
         } else {
-            process.exitValue() == 0
+            val exit = process.exitValue()
+            if (exit != 0) logger.warn(TAG, "${command.first()} завершился с кодом $exit")
+            exit == 0
         }
-    }.getOrDefault(false)
+    } catch (throwable: Throwable) {
+        logger.warn(TAG, "Не удалось запустить ${command.first()}", throwable)
+        false
+    }
 }
