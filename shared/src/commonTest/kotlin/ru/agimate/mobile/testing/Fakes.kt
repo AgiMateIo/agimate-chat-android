@@ -302,6 +302,7 @@ class RecordingExternalActions(
     val openedUrls = mutableListOf<String>()
     val openedFiles = mutableListOf<Pair<CachedFile, String?>>()
     val sharedFiles = mutableListOf<Pair<CachedFile, String?>>()
+    val openedHtmlInBrowser = mutableListOf<Pair<CachedFile, String?>>()
 
     override suspend fun copyText(text: String) {
         copied += text
@@ -322,6 +323,11 @@ class RecordingExternalActions(
 
     override suspend fun shareFile(file: CachedFile, mime: String?) {
         sharedFiles += file to mime
+    }
+
+    override suspend fun openHtmlInBrowser(file: CachedFile, mime: String?): Boolean {
+        openedHtmlInBrowser += file to mime
+        return true
     }
 }
 

@@ -28,10 +28,17 @@ import java.nio.file.attribute.PosixFilePermission
  * неизвестный mime, их расхождение и макросодержащие форматы отвергаются; опасные и исполняемые
  * расширения перечислены отдельно. `shareFile` открывает каталог файла. Загрузки пишутся с
  * правами `0600` и без права запуска.
+ *
+ * [openHtmlInBrowser] — единственный путь, где активное содержимое явно уходит в системный
+ * браузер; автоматических вызовов нет. Как и у [openFile], проверка закрытая (fail-closed):
+ * только обычный не-симлинк `.html`/`.htm`/`.xhtml` без executable-бита, лежащий каноническим
+ * путём внутри `paths.cacheDir` без симлинков среди предков.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DesktopExternalActions @Inject constructor() : ExternalActions {
+class DesktopExternalActions @Inject constructor(
+    private val paths: DesktopPaths,
+) : ExternalActions {
 
     override val clipboardConfirmsItself: Boolean = false
 
@@ -67,16 +74,57 @@ class DesktopExternalActions @Inject constructor() : ExternalActions {
         runCatching { Desktop.getDesktop().open(parent) }
     }
 
+    override suspend fun openHtmlInBrowser(file: CachedFile, mime: String?): Boolean {
+        val cached = file as? DesktopCachedFile ?: return false
+        if (!isHtmlFileAllowedToOpen(cached.file)) return false
+        return runCatching { Desktop.getDesktop().browse(cached.file.toURI()) }.isSuccess
+    }
+
     // ---------------------------------------------------------------- проверка файла
 
     internal fun isSafeToOpen(file: File, mime: String?): Boolean =
         runCatching { isSafeToOpenUnchecked(file, mime) }.getOrDefault(false)
 
+    internal fun isHtmlFileAllowedToOpen(file: File): Boolean =
+        runCatching { isHtmlFileAllowedToOpenUnchecked(file) }.getOrDefault(false)
+
+    private fun isHtmlFileAllowedToOpenUnchecked(file: File): Boolean {
+        val raw = file.toPath()
+        val path = raw.toAbsolutePath().normalize()
+        // Путь с `..` или относительный может вести себя иначе при открытии браузером, чем при
+        // проверке; принимаем только уже нормализованный абсолютный путь.
+        if (raw != path) return false
+        if (Files.isSymbolicLink(path)) return false
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return false
+        if (hasExecutePermission(path)) return false
+
+        val name = path.fileName?.toString()?.lowercase() ?: return false
+        val dot = name.lastIndexOf('.')
+        if (dot <= 0 || dot == name.lastIndex) return false
+        if (name.substring(dot + 1) !in HTML_EXTENSIONS) return false
+
+        val cacheRaw = paths.cacheDir.toAbsolutePath().normalize()
+        if (Files.isSymbolicLink(cacheRaw)) return false
+        if (!Files.isDirectory(cacheRaw, LinkOption.NOFOLLOW_LINKS)) return false
+        // Системные префиксы вроде /var на macOS сами являются симлинками, поэтому корень кэша
+        // канонизируется, а каждый предок внутри кэша проверяется ниже по отдельности.
+        val canonicalCache = cacheRaw.toRealPath()
+        val canonicalFile = path.toRealPath()
+        if (canonicalFile == canonicalCache || !canonicalFile.startsWith(canonicalCache)) return false
+
+        var ancestor = path.parent
+        while (ancestor != null && ancestor != cacheRaw) {
+            if (Files.isSymbolicLink(ancestor)) return false
+            ancestor = ancestor.parent
+        }
+        return ancestor != null
+    }
+
     private fun isSafeToOpenUnchecked(file: File, mime: String?): Boolean {
         val path = file.toPath()
         if (Files.isSymbolicLink(path)) return false
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return false
-        if (hasExecutePermission(path, file)) return false
+        if (hasExecutePermission(path)) return false
 
         val name = file.name.lowercase()
         val dot = name.lastIndexOf('.')
@@ -89,18 +137,18 @@ class DesktopExternalActions @Inject constructor() : ExternalActions {
         return extensionKind == mimeKind
     }
 
-    private fun hasExecutePermission(path: Path, file: File): Boolean {
-        val posix = if (isPosix) {
-            runCatching { Files.getPosixFilePermissions(path, LinkOption.NOFOLLOW_LINKS) }.getOrNull()
-        } else {
-            null
+    private fun hasExecutePermission(path: Path): Boolean {
+        if (!isPosix) {
+            // На Windows POSIX-бита запуска нет, а `File.canExecute()` истинен для любого
+            // существующего файла и отрёзал бы все файлы; исполняемость там задаёт расширение,
+            // и его проверяют белый список и список опасных расширений.
+            return false
         }
-        if (posix != null) {
-            return PosixFilePermission.OWNER_EXECUTE in posix ||
-                PosixFilePermission.GROUP_EXECUTE in posix ||
-                PosixFilePermission.OTHERS_EXECUTE in posix
-        }
-        return runCatching { file.canExecute() }.getOrDefault(false)
+        val posix = runCatching { Files.getPosixFilePermissions(path, LinkOption.NOFOLLOW_LINKS) }
+            .getOrNull() ?: return true
+        return PosixFilePermission.OWNER_EXECUTE in posix ||
+            PosixFilePermission.GROUP_EXECUTE in posix ||
+            PosixFilePermission.OTHERS_EXECUTE in posix
     }
 
     private enum class FileKind { IMAGE, PDF, TEXT, DOCUMENT, AUDIO, VIDEO, ARCHIVE }
@@ -134,6 +182,9 @@ class DesktopExternalActions @Inject constructor() : ExternalActions {
     }
 
     private companion object {
+        /** Расширения HTML-документов, которые разрешено явно открыть в браузере. */
+        val HTML_EXTENSIONS: Set<String> = setOf("html", "htm", "xhtml")
+
         /** Расширения, которые ОС запускает как код, устанавливает или открывает как сценарий. */
         val DANGEROUS_EXTENSIONS: Set<String> = setOf(
             // macOS / Unix
