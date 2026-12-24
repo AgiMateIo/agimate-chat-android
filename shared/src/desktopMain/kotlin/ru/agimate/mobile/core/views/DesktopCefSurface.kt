@@ -17,7 +17,8 @@ import java.awt.event.MouseEvent
  *
  * Heavyweight-канвас рисуется поверх Compose и не обрезается вьюпортом `LazyColumn`, поэтому
  * поверх него нельзя полагаться на clip/оверлей Compose, а `compose.interop.blending` с JOGL даёт
- * чёрные артефакты (см. результаты спайка). Раскладку и скрытие канваса под оверлеем задаёт экран.
+ * чёрные артефакты (см. результаты спайка). Раскладку задаёт экран, а на время Compose-оверлея
+ * канвас скрывается через [LocalViewSurfaceHidden].
  */
 @Composable
 internal fun DesktopCefSurface(
@@ -25,6 +26,12 @@ internal fun DesktopCefSurface(
     modifier: Modifier = Modifier,
 ) {
     val component = browser.component
+    val hidden = LocalViewSurfaceHidden.current
+    DisposableEffect(component, hidden) {
+        val wasVisible = component.isVisible
+        component.isVisible = !hidden
+        onDispose { component.isVisible = wasVisible }
+    }
     DisposableEffect(component) {
         val focusOnClick = object : MouseAdapter() {
             override fun mousePressed(e: MouseEvent) {

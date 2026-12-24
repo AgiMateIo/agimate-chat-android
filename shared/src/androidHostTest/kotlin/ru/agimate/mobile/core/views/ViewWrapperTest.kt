@@ -49,17 +49,45 @@ class ViewWrapperTest {
 
     @Test
     fun `the host template carries every placeholder build substitutes`() {
-        // Шаблон общий для платформ и живёт в Compose Resources, а не в Android assets.
-        // Рабочий каталог юнит-тестов — каталог модуля `:shared`, но на всякий случай ищем и от корня.
+        val html = hostTemplate()
+        listOf("__TOKEN__", "__BACKGROUND__", "__VIEW_URL__").forEach { placeholder ->
+            assertTrue("в host.html нет $placeholder", html.contains(placeholder))
+        }
+    }
+
+    @Test
+    fun `desktop send branch is reachable before the native host check`() {
+        // На desktop нет window.AgimateHost: если проверка __agimateHostPost окажется после
+        // раннего if (!host) return, обёртка молча перестанет говорить с CEF.
+        val html = hostTemplate()
+        val sendStart = html.indexOf("function send(envelope)")
+        val receiveStart = html.indexOf("function receive(", sendStart)
+        assertTrue("в host.html нет функции send", sendStart >= 0)
+        assertTrue("в host.html нет функции receive после send", receiveStart > sendStart)
+
+        val send = html.substring(sendStart, receiveStart)
+        val desktopBranch = send.indexOf("window.__agimateHostPost")
+        val hostGuard = send.indexOf("if (!host)")
+        assertTrue("desktop-ветка отсутствует в send", desktopBranch >= 0)
+        assertTrue("в send нет раннего if (!host)", hostGuard >= 0)
+        assertTrue(
+            "desktop-ветка должна проверяться до if (!host)",
+            desktopBranch < hostGuard,
+        )
+        assertTrue(
+            "общий вход __agimateHostReceive должен остаться",
+            html.contains("window.__agimateHostReceive = receive"),
+        )
+    }
+
+    // Шаблон общий для платформ и живёт в Compose Resources, а не в Android assets.
+    // Рабочий каталог юнит-тестов — каталог модуля `:shared`, но на всякий случай ищем и от корня.
+    private fun hostTemplate(): String {
         val template = listOf(
             File("src/commonMain/composeResources/files/views/host.html"),
             File("shared/src/commonMain/composeResources/files/views/host.html"),
         ).firstOrNull { it.exists() }
         assertNotNull("host.html не найден от ${File(".").absolutePath}", template)
-
-        val html = template!!.readText()
-        listOf("__TOKEN__", "__BACKGROUND__", "__VIEW_URL__").forEach { placeholder ->
-            assertTrue("в host.html нет $placeholder", html.contains(placeholder))
-        }
+        return template!!.readText()
     }
 }

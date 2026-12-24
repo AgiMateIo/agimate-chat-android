@@ -41,7 +41,7 @@ val LocalDesktopCefRuntime = staticCompositionLocalOf<DesktopCefRuntime?> { null
  * показ вью не зацикливал инициализацию. [shutdown] освобождает [CefApp] ровно один раз и удаляет
  * временный `root_cache_path` процесса.
  */
-class DesktopCefRuntime private constructor(private val logger: Logger) {
+class DesktopCefRuntime private constructor(internal val logger: Logger) {
 
     /** Одиночный запуск инициализации: параллельные запросы ждут один результат. */
     private val mutex = Mutex()

@@ -45,8 +45,19 @@
   var frame = null;
 
   function send(envelope) {
-    if (!host) return;
     var text = JSON.stringify(envelope);
+    if (typeof window.__agimateHostPost === "function") {
+      // Desktop (CEF): мост CefMessageRouter инъецирует __agimateHostPost в каждый фрейм,
+      // поэтому главный фрейм и origin обёртки проверяет нативная сторона.
+      window.__agimateHostPost({
+        request: text,
+        persistent: false,
+        onSuccess: function () {},
+        onFailure: function () {}
+      });
+      return;
+    }
+    if (!host) return;
     if (overMessages) {
       host.postMessage(text);
     } else {

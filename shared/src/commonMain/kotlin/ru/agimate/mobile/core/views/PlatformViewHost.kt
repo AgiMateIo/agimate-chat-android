@@ -1,6 +1,7 @@
 package ru.agimate.mobile.core.views
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.json.JsonObject
@@ -19,8 +20,8 @@ data class ViewCallData(
  * Платформенный хост вью в Compose: песочница, мост и протокол.
  *
  * Вью — чужой документ, поэтому показ устроен по-разному на платформах: на Android это WebView,
- * на desktop движка вью нет и хост оставляет пустое место (`agentViews = false`). Экран работает
- * только с этой общей точкой входа и не знает, какой движок под ней.
+ * на iOS — `WKWebView`, на desktop — CEF. Экран работает только с этой общей точкой входа и не
+ * знает, какой движок под ней.
  */
 @Composable
 expect fun PlatformViewHost(
@@ -45,3 +46,13 @@ expect fun PlatformViewHost(
  */
 @Composable
 expect fun rememberPlatformViewAvailable(): Boolean
+
+/**
+ * Скрыть платформенные heavyweight-поверхности вью, пока поверх экрана показан Compose-оверлей
+ * (HTML-предпросмотр).
+ *
+ * На desktop канвас CEF рисуется поверх Compose и перекрыл бы оверлей; `DesktopCefSurface`
+ * читает это значение и прячет свой компонент. Android и iOS значение не читают: их
+ * WebView/UIView под Compose-оверлеем не рисуются поверх.
+ */
+val LocalViewSurfaceHidden = staticCompositionLocalOf { false }
